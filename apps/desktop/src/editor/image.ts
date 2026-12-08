@@ -3,11 +3,19 @@
 // DISPLAY URL is resolved, through the resolveSrc option the editor wires up
 // (Tauri: convertFileSrc over the notebook root; web/demo: passthrough, where
 // a missing file simply shows its alt text).
+//
+// A LINKED image (`[![build](badge.svg)](https://ci/run)`, the README badge)
+// keeps its link target in `href`: images are blocks here and a link mark
+// can't wrap one, so the link used to be dropped on save. `href` is data
+// only — written back to markdown, never rendered into the DOM.
 import { Image } from "@tiptap/extension-image";
+import { linkDestination } from "./inline-marks";
 
 export interface NsImageOptions {
   resolveSrc: (src: string) => string;
 }
+
+const stockRender = Image.config.renderMarkdown!;
 
 export const NsImage = Image.extend<NsImageOptions>({
   addOptions() {
@@ -15,6 +23,20 @@ export const NsImage = Image.extend<NsImageOptions>({
       ...this.parent?.(),
       resolveSrc: (src: string) => src,
     };
+  },
+
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      href: { default: null, parseHTML: () => null, renderHTML: () => ({}) },
+    };
+  },
+
+  renderMarkdown(node, h, ctx) {
+    const image = stockRender.call(this, node, h, ctx);
+    const href = node.attrs?.href as string | null | undefined;
+    // Without href, byte-identical to the stock image.
+    return href ? `[${image}](${linkDestination(href)})` : image;
   },
 
   renderHTML({ node }) {

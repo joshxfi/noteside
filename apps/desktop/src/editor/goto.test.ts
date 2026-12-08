@@ -52,6 +52,8 @@ describe("scanTopBlocks agrees with the parser", () => {
     "footnote definition with an indented second paragraph":
       "Text[^n]\n\n[^n]: first line\n\n  second paragraph\n\nafter",
     "footnote definitions back to back": "x[^a][^b]\n\n[^a]: one\n[^b]: two\n\nafter",
+    "linked image between paragraphs":
+      "before\n\n[![build](https://ci/badge.svg)](https://ci/run)\n\nafter",
     empty: "",
   };
   for (const [name, body] of Object.entries(CASES)) {
