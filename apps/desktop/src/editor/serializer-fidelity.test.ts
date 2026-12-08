@@ -191,6 +191,11 @@ describe("inline fidelity", () => {
 
 describe("block fidelity", () => {
   type Inline = string | JSONContent;
+  const codeBlock = (text: string): JSONContent => ({
+    type: "codeBlock",
+    attrs: { language: null },
+    content: [{ type: "text", text }],
+  });
   const row = (type: "tableHeader" | "tableCell", cells: Inline[]): JSONContent => ({
     type: "tableRow",
     content: cells.map((c) => ({ type, content: [p(c)] })),
@@ -210,6 +215,23 @@ describe("block fidelity", () => {
     const t = parse(ser(d)).content!.find((n) => n.type === "table")!;
     return t.content![1].content!;
   };
+
+  describe("code fences", () => {
+    it.each(["a\n```\nb", "```js\nx\n```"])("code text %j survives", (t) => {
+      survives(doc(codeBlock(t)));
+    });
+
+    it.each(["~~~\n```\nx\n```\n~~~", "````md\n```js\nx\n```\n````"])(
+      "a file fenced around a fence line, %j, keeps its code",
+      (md) => {
+        expect(parse(ser(parse(md)))).toEqual(parse(md));
+      },
+    );
+
+    it("a plain code block is written as before", () => {
+      expect(ser(parse("```js\nx\n```"))).toBe("```js\nx\n```");
+    });
+  });
 
   describe("table pipes", () => {
     it("a cell holding a literal backslash-pipe survives", () => {
