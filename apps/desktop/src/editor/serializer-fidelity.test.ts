@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { Editor, type JSONContent } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import { buildExtensions } from "./extensions";
+import { escapeDollars } from "./markdown-escapes";
 
 const editor = new Editor({
   element: null,
@@ -100,4 +101,44 @@ describe("paragraph block-marker escapes", () => {
       expect(ser(doc(p(t)))).toBe(t);
     },
   );
+});
+
+describe("inline fidelity", () => {
+  describe("dollars", () => {
+    it.each([
+      ["Lunch $12, dinner $30", "Lunch $12, dinner $30"],
+      ["a$b$c", "a\\$b\\$c"],
+      ["$x$", "\\$x\\$"],
+      ["$5 and $10", "$5 and $10"],
+    ])("escapeDollars(%j) is %j", (text, want) => {
+      expect(escapeDollars(text)).toBe(want);
+    });
+
+    it("prices in editor text are not math", () => {
+      survives(doc(p("Lunch $12, dinner $30")));
+    });
+
+    it("a dollar pair the math rule would read is escaped", () => {
+      survives(doc(p("a$b$c")));
+    });
+
+    it("a file with prices opens as text and saves unchanged", () => {
+      expect(parse("costs $5 and $10")).toEqual(doc(p("costs $5 and $10")));
+      expect(ser(parse("costs $5 and $10"))).toBe("costs $5 and $10");
+    });
+
+    it("a file's escaped dollars are kept", () => {
+      expect(ser(parse("\\$x\\$"))).toBe("\\$x\\$");
+    });
+
+    it("real inline math still works", () => {
+      expect(parse("$x^2$").content![0].content![0].type).toBe("inlineMath");
+      expect(ser(parse("see $x^2$ here"))).toBe("see $x^2$ here");
+    });
+
+    it("dollars inside code are not escaped", () => {
+      expect(ser(parse("`$a$`"))).toBe("`$a$`");
+      expect(ser(parse("```\n$a$\n```"))).toBe("```\n$a$\n```");
+    });
+  });
 });
