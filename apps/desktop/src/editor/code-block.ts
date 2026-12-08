@@ -15,6 +15,7 @@ import type { Editor } from "@tiptap/core";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { createLowlight } from "lowlight";
 import { codeHighlightKey, codeHighlightPlugin } from "./code-highlight";
+import { renderFencedCode } from "./code-fence";
 
 export const lowlight = createLowlight();
 
@@ -132,6 +133,8 @@ function refreshCodeBlocks(editor: Editor): void {
 }
 
 export const NsCodeBlock = CodeBlockLowlight.extend({
+  // Fence sized to the code, so a ``` line inside can't close it.
+  renderMarkdown: renderFencedCode,
   // Swap the stock lowlight plugin (a full-document rebuild on edits, two doc
   // walks on every transaction) for the incremental one in code-highlight.ts.
   // Each mount builds a fresh PluginKey("lowlight"), which ProseMirror names

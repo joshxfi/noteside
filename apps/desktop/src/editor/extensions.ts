@@ -7,6 +7,7 @@
 // not a file format).
 import { Extension } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
+import { CodeBlock } from "@tiptap/extension-code-block";
 import { Markdown } from "@tiptap/markdown";
 import { Marked, type marked } from "marked";
 import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
@@ -18,6 +19,7 @@ import { boundOrderedList, boundTaskList, orderedListFallback } from "./tokenize
 import { Callout } from "./callout";
 import { NsImage } from "./image";
 import { NsCodeBlock } from "./code-block";
+import { renderFencedCode } from "./code-fence";
 import { NsParagraph } from "./paragraph";
 import { ActiveBlock } from "./active-block";
 import { Find } from "./find";
@@ -68,6 +70,7 @@ const BoundOrderedList = OrderedList.extend({
 const BoundTaskList = TaskList.extend({
   markdownTokenizer: boundTaskList(TaskList.config.markdownTokenizer!),
 });
+const FencedCodeBlock = CodeBlock.extend({ renderMarkdown: renderFencedCode });
 
 /** The schema-bearing extension set — the exact configuration the round-trip
  *  tests exercise (round-trip.test.ts builds its MarkdownManager from THIS, so
@@ -90,7 +93,9 @@ export function markdownExtensions(opts?: {
       // Re-added below with save fidelity fixes (inline-marks.ts).
       code: false,
       link: false,
-      ...(opts?.codeBlock === false ? { codeBlock: false as const } : {}),
+      // Re-added below with a content-sized fence (code-fence.ts), unless the
+      // app brings its own (the lowlight NsCodeBlock, which shares it).
+      codeBlock: false,
       ...(opts?.undoRedo ? { undoRedo: opts.undoRedo } : {}),
       // Re-added below with a linear-time tokenizer (tokenizer-bounds.ts).
       orderedList: false,
@@ -104,6 +109,7 @@ export function markdownExtensions(opts?: {
       autolink: true,
       linkOnPaste: true,
     }),
+    ...(opts?.codeBlock === false ? [] : [FencedCodeBlock]),
     BoundOrderedList,
     Markdown.configure({
       // A private parser per editor. Left unset, every MarkdownManager uses
