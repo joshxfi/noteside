@@ -5,7 +5,7 @@
 // independent of cfg.tabWidth — the on-disk shape of a note must never churn
 // because a settings stepper moved (tabWidth is a code-block Tab convenience,
 // not a file format).
-import { Extension } from "@tiptap/core";
+import { Extension, type JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Markdown } from "@tiptap/markdown";
@@ -64,8 +64,26 @@ export function privateMarked(): typeof marked {
 
 // The stock list tokenizers re-split the whole remaining document at every
 // block boundary (quadratic opens); see tokenizer-bounds.ts.
+/** Give every content-less list item an empty paragraph, recursively. A bare
+ *  `1.` line parses to `{ type: "listItem", content: [] }`, which the schema
+ *  (`listItem: paragraph block*`) rejects, so the item was dropped and the
+ *  list renumbered on save (`Steps:\n\n1.\n2. b` came back starting at 2). */
+function fillEmptyItems(node: JSONContent): JSONContent {
+  const content = node.content?.map(fillEmptyItems);
+  if (node.type === "listItem" && !content?.length) {
+    return { ...node, content: [{ type: "paragraph" }] };
+  }
+  return content ? { ...node, content } : node;
+}
+
+const stockOrderedParse = OrderedList.config.parseMarkdown!;
 const BoundOrderedList = OrderedList.extend({
   markdownTokenizer: boundOrderedList(OrderedList.config.markdownTokenizer!),
+  parseMarkdown(token, helpers) {
+    const out = stockOrderedParse.call(this, token, helpers);
+    if (Array.isArray(out)) return out.map(fillEmptyItems);
+    return out && !("mark" in out) ? fillEmptyItems(out) : out;
+  },
 });
 const BoundTaskList = TaskList.extend({
   markdownTokenizer: boundTaskList(TaskList.config.markdownTokenizer!),
