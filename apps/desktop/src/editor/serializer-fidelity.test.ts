@@ -259,4 +259,27 @@ describe("block fidelity", () => {
       expect(cells[1].content![0].content![0].text).toBe("z");
     });
   });
+
+  describe("wide table rows", () => {
+    const md = "| a |\n| --- |\n| x | kept |";
+
+    it("cells past the header width are kept", () => {
+      expect(ser(parse(md))).toContain("kept");
+    });
+
+    it("the widened table is a fixed point", () => {
+      expect(ser(parse(ser(parse(md))))).toBe(ser(parse(md)));
+    });
+
+    it.each([
+      ["a | b\n--- | ---\nx | y | z | w\n\nafter", "after"],
+      ["| a |\n| --- |\n| x | y |\n> quote", "> quote"],
+    ])("the block after a widened table, in %j, is kept", (src, tail) => {
+      expect(ser(parse(src))).toContain(tail);
+    });
+
+    it("a pipe inside a code span does not widen the table", () => {
+      expect(ser(parse("| a |\n| --- |\n| `c|d` | e |"))).toMatch(/^\n?\| a +\| +\|\n/);
+    });
+  });
 });

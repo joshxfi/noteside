@@ -19,6 +19,7 @@
 // scanners trips the fuzz rather than silently diverging.
 import type { MarkdownTokenizer } from "@tiptap/core";
 import { ORDERED_LIST_MARKER_PATTERN } from "@tiptap/extension-list";
+import { preprocessTablePipes } from "@tiptap/extension-table";
 import { Tokenizer, type MarkedExtension, type Tokens } from "marked";
 
 // Mirrors of the stock item patterns (extension-list's ORDERED_LIST_ITEM_REGEX
@@ -124,9 +125,108 @@ export function boundTable(stock: MarkdownTokenizer): MarkdownTokenizer {
     tokenize(src, tokens, lexer) {
       const b = src.indexOf("\n\n");
       const cut = b < 0 ? src : src.slice(0, lineEnd(src, b + 2));
-      return stock.tokenize(cut, tokens, lexer);
+      return widenedTable(cut, src, tokens, lexer, stock) ?? stock.tokenize(cut, tokens, lexer);
     },
   };
+}
+
+/** GFM's cell count for a row (marked's splitCells): split on pipes preceded
+ *  by an even number of backslashes; a leading and a trailing empty cell
+ *  (the outer pipes) don't count. */
+function countCells(line: string): number {
+  const cells: string[] = [];
+  let cell = "";
+  let bs = 0;
+  for (const c of line) {
+    if (c === "|" && bs % 2 === 0) {
+      cells.push(cell);
+      cell = "";
+    } else cell += c;
+    bs = c === "\\" ? bs + 1 : 0;
+  }
+  cells.push(cell);
+  if (cells.length && !cells[0].trim()) cells.shift();
+  if (cells.length && !cells[cells.length - 1].trim()) cells.pop();
+  return cells.length;
+}
+
+/** `line` with `extra` more cells, each `cell` (e.g. " " or " --- "). */
+function addCells(line: string, extra: number, cell: string): string {
+  let s = line.trimEnd();
+  let bs = 0;
+  for (let i = s.length - 2; i >= 0 && s[i] === "\\"; i--) bs++;
+  if (!(s.endsWith("|") && bs % 2 === 0)) s += " |";
+  return s + `${cell}|`.repeat(extra);
+}
+
+/** How many lines `raw` covers, and whether it ends with their newline. */
+function coveredLines(raw: string): { lines: number; newline: boolean } {
+  const nl = raw.split("\n").length - 1;
+  return raw.endsWith("\n") ? { lines: nl, newline: true } : { lines: nl + 1, newline: false };
+}
+
+/** The first `n` lines of `src`, with the last one's newline when asked. */
+function firstLines(src: string, n: number, newline: boolean): string {
+  let end = -1;
+  for (let i = 0; i < n; i++) {
+    end = src.indexOf("\n", end + 1);
+    if (end < 0) return src;
+  }
+  return src.slice(0, newline ? end + 1 : end);
+}
+
+/** Cells past the header width: GFM ignores them, so they were never loaded
+ *  and the next save deleted them. When a row of the table is wider than its
+ *  header, tokenize the table with the header and delimiter rows padded to
+ *  the widest row (an extra, empty-headed column keeps the data), then set
+ *  the token's `raw` back to the ORIGINAL lines it consumed — the lexer
+ *  advances by `raw.length`, and padding never changes which lines those
+ *  are. Like the stock tokenizer, only the candidate before the first blank
+ *  line is tokenized, and cells are counted on the pipe-preprocessed text
+ *  that actually gets parsed (Tiptap keeps a pipe inside a code span in its
+ *  cell). A table without a wide row returns undefined (the stock path,
+ *  unchanged); this is the one deliberate difference from stock. */
+function widenedTable(
+  cut: string,
+  src: string,
+  tokens: Parameters<MarkdownTokenizer["tokenize"]>[1],
+  lexer: Parameters<MarkdownTokenizer["tokenize"]>[2],
+  stock: MarkdownTokenizer,
+) {
+  const blank = cut.indexOf("\n\n");
+  const candidate = blank < 0 ? cut : cut.slice(0, blank);
+  const lines = candidate.split("\n");
+  // The stock tokenizer's own cheap gate (runs at every block boundary).
+  if (lines.length < 3 || !lines[0].includes("|")) return undefined;
+  if (!/^[ \t|:]*-[ \t|:-]*$/.test(lines[1]) || !lines[1].includes("|")) return undefined;
+  const parsed = preprocessTablePipes(candidate).split("\n");
+  const header = countCells(parsed[0]);
+  const widest = (from: number, to: number) =>
+    Math.max(0, ...parsed.slice(from, to).map(countCells));
+  const tokenizeAt = (width: number) => {
+    const padded = [
+      addCells(lines[0], width - header, " "),
+      addCells(lines[1], width - header, " --- "),
+      ...lines.slice(2),
+    ].join("\n");
+    const tok = stock.tokenize(padded, tokens, lexer) ?? lexer.blockTokens(padded)[0];
+    return tok?.type === "table" && tok.raw ? tok : undefined;
+  };
+  // Which lines are rows doesn't depend on the header's width, so measure the
+  // whole candidate first, then re-measure over the rows the token took.
+  let width = widest(2, lines.length);
+  if (width <= header) return undefined;
+  let tok = tokenizeAt(width);
+  if (!tok) return undefined;
+  const rowsWidth = widest(2, coveredLines(tok.raw!).lines);
+  if (rowsWidth <= header) return undefined;
+  if (rowsWidth !== width) {
+    width = rowsWidth;
+    tok = tokenizeAt(width);
+    if (!tok) return undefined;
+  }
+  const covered = coveredLines(tok.raw!);
+  return { ...tok, raw: firstLines(src, covered.lines, covered.newline) };
 }
 
 /** marked's blockquote tokenizer re-parses a trailing list itself when more
