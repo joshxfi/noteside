@@ -344,23 +344,31 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
   }
 
   async function open(id: string, line = 0): Promise<void> {
-    // A successful navigation after a delete discards any edits captured while
-    // autosave was paused. A failed delete calls resumeAutosave() instead.
-    autosavePausedFor = null;
-    latestSaveRequest = null;
     const token = ++loadToken; // claimed BEFORE the flush await so :q can supersede us
-    // Land the outgoing buffer's queued save BEFORE reading the next — awaited,
-    // or a same-note reopen could read pre-flush bytes and seed a stale buffer.
-    await flush();
-    if (token !== loadToken) return; // user navigated away during the flush
     let doc: NoteDoc;
-    try {
-      doc = await backend.readNote(id);
-    } catch (e) {
-      if (token === loadToken) notify(`couldn't open note: ${e}`, "error"); // deleted under us — prior buffer intact
-      return;
+    for (let rereads = 0; ; rereads++) {
+      // Land the outgoing buffer's queued save BEFORE reading the next — awaited,
+      // or a same-note reopen could read pre-flush bytes and seed a stale buffer.
+      await flush();
+      if (token !== loadToken) return; // user navigated away during the flush
+      const seqBeforeRead = editSeq;
+      try {
+        doc = await backend.readNote(id);
+      } catch (e) {
+        if (token === loadToken) notify(`couldn't open note: ${e}`, "error"); // deleted under us — prior buffer intact
+        return;
+      }
+      if (token !== loadToken) return; // a newer navigation superseded this open
+      // The user typed into THIS note while we were reading it (e.g. a grep jump
+      // within the open note). The read is older than their edit; land the edit
+      // and read again, or the remount below shows pre-edit text over newer disk.
+      // Bounded: after 3 extra rounds, proceed with the last read. A paused
+      // note (pin/delete in flight) deliberately discards those keystrokes.
+      if (activeId === id && editSeq !== seqBeforeRead && autosavePausedFor !== id && rereads < 3) {
+        continue;
+      }
+      break;
     }
-    if (token !== loadToken) return; // a newer navigation superseded this open
     // A USER navigation landed (open() is never called by the watcher — reconcile
     // reads directly) — feed the frecency ranking. Best-effort, fire-and-forget.
     void Promise.resolve(backend.recordOpen(id)).catch(() => {});
@@ -369,6 +377,14 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     noteDirty = false;
     noteTitle = doc.title;
     activeId = id;
+    // A successful navigation discards edits captured while autosave was
+    // paused (a failed delete/pin calls resumeAutosave() instead). Lifted only
+    // now, once the next buffer is installed: until then the OLD editor is
+    // still mounted, and a keystroke there must not write the deleted/pinned
+    // note back. A failed read above leaves the pause in place for the same
+    // reason — the old buffer is still on screen.
+    autosavePausedFor = null;
+    latestSaveRequest = null;
     lastNoteId = id;
     gotoLine = line;
     // bump every open so re-opening the SAME note at the SAME line still remounts
@@ -430,6 +446,13 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       onConfigApply(text);
       commit();
     } else if (activeId) {
+      if (autosavePausedFor === activeId) {
+        // A delete/pin/move of this note is in flight. Keep the edit for
+        // resumeAutosave() (the failure path) instead of writing now: a write
+        // here would recreate a deleted file or write pre-pin text over a pin.
+        latestSaveRequest = { id: activeId, text, seq: editSeq };
+        return;
+      }
       // Capture the edit sequence NOW: the queued operation may run after a
       // further keystroke, and reading editSeq at run time would make persistNote
       // compare the sequence against itself — wrongly clearing `dirty` while the
