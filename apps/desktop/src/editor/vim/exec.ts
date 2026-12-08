@@ -276,7 +276,8 @@ function yankUnits(doc: PMNode, units: LineUnit[]): void {
       text: units.map((u) => doc.textBetween(u.from, u.to, "\n")).join("\n"),
     });
   } else {
-    setRegister({ type: "nodes", fragment: doc.slice(first.from, last.to).content });
+    // keep the open depths: a range that starts in a nested item is open
+    setRegister({ type: "nodes", slice: doc.slice(first.from, last.to) });
   }
 }
 
@@ -508,6 +509,33 @@ function pasteNodes(
   return { tr: normalCaret(tr, firstNonBlank(tr.doc, textblockPosNear(tr.doc, start))) };
 }
 
+/** Paste an OPEN slice (a yank that began or ended inside a nested list):
+ *  its bare content isn't valid on its own (an item missing its paragraph),
+ *  so ProseMirror closes and fits the open nodes at the unit boundary,
+ *  falling back to the top-level boundary. */
+function pasteSlice(
+  tr: Transaction,
+  at: number,
+  head: number,
+  before: boolean,
+  slice: Slice,
+  count: number,
+): ExecResult {
+  const $head = tr.doc.resolve(clampPos(tr.doc, head));
+  const topAt = $head.depth === 0 ? at : before ? $head.before(1) : $head.after(1);
+  const fits = (pos: number): boolean => {
+    const n = tr.steps.length;
+    for (let i = 0; i < Math.max(1, count); i++) tr.replaceRange(pos, pos, slice);
+    return tr.steps.length > n;
+  };
+  if (!fits(at) && (topAt === at || !fits(topAt))) {
+    return { tr: null, notify: "can't paste that here" };
+  }
+  const lastStep = tr.steps[tr.steps.length - 1];
+  const start = lastStep instanceof ReplaceStep ? lastStep.from : at;
+  return { tr: normalCaret(tr, firstNonBlank(tr.doc, textblockPosNear(tr.doc, start))) };
+}
+
 /** p / P at the cursor; `linewiseTarget` makes charwise text land as its own
  *  line (pasting over a visual-line selection). */
 function pasteAt(
@@ -551,8 +579,12 @@ function pasteAt(
       .map((l) => schema.nodes.paragraph.create(null, l ? [schema.text(l)] : []));
     return pasteNodes(tr, at, head, before, Fragment.from(paras));
   }
-  let frag = reg.fragment;
-  for (let i = 1; i < count; i++) frag = frag.append(reg.fragment);
+  const { slice } = reg;
+  if (slice.openStart > 0 || slice.openEnd > 0) {
+    return pasteSlice(tr, at, head, before, slice, count);
+  }
+  let frag = slice.content;
+  for (let i = 1; i < count; i++) frag = frag.append(slice.content);
   return pasteNodes(tr, at, head, before, frag);
 }
 
