@@ -317,7 +317,32 @@ describe("block fidelity", () => {
 });
 
 describe("unsupported syntax survives", () => {
-  it.each(["Hi\n\n[//]: # (private comment)"])("%j is written back as it was", (md) => {
+  it.each([
+    "Hi\n\n[//]: # (private comment)",
+    "Text[^1]\n\n[^1]: a longer footnote with spaces",
+    "Text[^n]\n\n[^n]: first line\n  continued line",
+    "Text[^n]\n\n[^n]: first line\n\n  second paragraph\n\nafter",
+  ])("%j is written back as it was", (md) => {
+    expect(ser(parse(md))).toBe(md);
+  });
+
+  it("a footnote stays a footnote", () => {
+    const out = ser(parse("Text[^a]\n\n[^a]: def"));
+    expect(out).toContain("[^a]");
+    expect(out).not.toContain("[^a](");
+    expect(out).toContain("[^a]: def");
+  });
+
+  it("a footnote reference is an inline node", () => {
+    expect(parse("Text[^a]").content![0].content![1]).toEqual({
+      type: "footnoteRef",
+      attrs: { label: "a" },
+    });
+  });
+
+  it("a link whose text looks like a footnote is still a link", () => {
+    const md = "[^x](https://e.com)";
+    expect(parse(md).content![0].content![0].marks![0].type).toBe("link");
     expect(ser(parse(md))).toBe(md);
   });
 
