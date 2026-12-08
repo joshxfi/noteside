@@ -333,10 +333,16 @@ function changeUnits(tr: Transaction, units: LineUnit[]): ExecResult {
   const node = doc.nodeAt(first.from);
   if (!node) return { tr: null };
   if (node.type.name === "tableRow") {
-    // "change the row" = clear its cells; the row structure stays
+    // "change the row" = clear its cells; the row structure stays. A range
+    // that runs past the table (cj from its last row) DELETES the units that
+    // aren't rows, as dd would — their content is not a row of cells. Back to
+    // front, so every earlier position stays valid: still one transaction.
     for (let i = units.length - 1; i >= 0; i--) {
       const row = tr.doc.nodeAt(units[i].from);
-      if (!row) continue;
+      if (!row || row.type.name !== "tableRow") {
+        deleteUnit(tr, lineUnitAt(tr.doc, units[i].from));
+        continue;
+      }
       let pos = units[i].from + 1 + row.content.size;
       for (let c = row.childCount - 1; c >= 0; c--) {
         const cell = row.child(c);
