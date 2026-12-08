@@ -577,16 +577,14 @@ fn parse_tags(v: &str) -> Vec<String> {
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+/// A temp path in the SAME directory as `abs`, so the final rename/hard link is
+/// atomic. The name is fixed-length on purpose: it never embeds the note's own
+/// name, so a note whose name is near the filesystem's 255-byte limit can still
+/// be saved. It starts with `.` so the scanner and the watcher ignore it, and it
+/// keeps `.tmp-` so a leftover from a crash is recognizable.
 fn unique_temp_path(abs: &Path) -> PathBuf {
-    let file_name = abs
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("note.md");
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    abs.with_file_name(format!(
-        ".{file_name}.tmp-{}-{sequence}",
-        std::process::id()
-    ))
+    abs.with_file_name(format!(".noteside.tmp-{}-{sequence}", std::process::id()))
 }
 
 fn create_unique_temp(abs: &Path) -> std::io::Result<(PathBuf, fs::File)> {
@@ -1332,6 +1330,25 @@ mod tests {
                 .to_string_lossy()
                 .contains(".tmp-")));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A note whose name sits near the 255-byte filename limit must still save:
+    /// the temp file's name must not grow with the note's.
+    #[test]
+    fn long_name_atomic_write_near_the_limit() {
+        let dir = test_dir("long-write");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(format!("{}.md", "a".repeat(250)));
+        fs::write(&file, "old").unwrap();
+        atomic_write(&file, "new").unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "new");
+        assert!(fs::read_dir(&dir).unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .contains(".tmp-")));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]
