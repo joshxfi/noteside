@@ -49,10 +49,14 @@ export function urlAt(line: string, col: number): string | null {
 // backend and tests so the rules live in exactly one TS place.
 
 const norm = (s: string) => s.trim().toLowerCase();
+// Every slug char is ASCII, so length === bytes.
+const MAX_SLUG_LENGTH = 80; // mirror of notebook.rs MAX_SLUG_BYTES
 const slug = (s: string) =>
   norm(s)
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(/^-|-$/g, "")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/-+$/, "");
 
 /** A filesystem-safe slug for a note title (never empty — falls back to "untitled"). */
 export const slugifyTitle = (title: string): string => slug(title) || "untitled";
