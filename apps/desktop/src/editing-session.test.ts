@@ -956,6 +956,58 @@ describe("write queue", () => {
   });
 });
 
+// The editor's clean baseline advances only when a save lands, so an undo back
+// to it while a newer write is still in flight reads "clean" too early. The
+// session must still write the reverted text, or disk keeps what was undone.
+describe("undo during an in-flight save", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function openSlow() {
+    const s = makeSession({ "a.md": "# a" }, {}, { "a.md": 100 });
+    const o = s.session.open("a.md");
+    await vi.advanceTimersByTimeAsync(100);
+    await o;
+    return s;
+  }
+
+  it("an undo during an in-flight autosave reaches disk", async () => {
+    const { session, bodies } = await openSlow();
+    session.change("# a\nT2");
+    await vi.advanceTimersByTimeAsync(800); // the write of T2 starts and takes 100ms
+    session.change("# a", false); // the editor reports clean
+    const p = session.flush();
+    await vi.runAllTimersAsync();
+    await p;
+    expect(bodies.get("a.md")).toBe("# a");
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+
+  it("clean is not reported while disk differs", async () => {
+    const { session, bodies } = await openSlow();
+    session.change("# a\nT2");
+    await vi.advanceTimersByTimeAsync(800);
+    session.change("# a\nT3");
+    await vi.advanceTimersByTimeAsync(100); // T2 lands; T3 is still debouncing
+    session.change("# a", false);
+    const p = session.flush();
+    await vi.runAllTimersAsync();
+    await p;
+    expect(bodies.get("a.md")).toBe("# a");
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+
+  it("an undo with nothing in flight still cancels the pending save", async () => {
+    const { session, calls } = makeSession({ "a.md": "# a" });
+    await session.open("a.md");
+    session.change("# a\nT2");
+    session.change("# a", false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls.filter((c) => c.startsWith("save:"))).toEqual([]);
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+});
+
 // migrateId is the rename-on-save tail exposed for App's move-to-folder and
 // folder-rename flows: the backend already produced a new id for the same
 // content, and the session must follow it without a remount.
