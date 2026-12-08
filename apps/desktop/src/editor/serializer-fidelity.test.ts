@@ -131,6 +131,14 @@ describe("inline fidelity", () => {
       expect(ser(parse("\\$x\\$"))).toBe("\\$x\\$");
     });
 
+    it("inline math edited with outer spaces reopens as math", () => {
+      const d = doc(p({ type: "inlineMath", attrs: { latex: " x " } }));
+      expect(ser(d)).toBe("$x$");
+      const node = parse(ser(d)).content![0].content![0];
+      expect(node.type).toBe("inlineMath");
+      expect(node.attrs?.latex).toBe("x");
+    });
+
     it("real inline math still works", () => {
       expect(parse("$x^2$").content![0].content![0].type).toBe("inlineMath");
       expect(ser(parse("see $x^2$ here"))).toBe("see $x^2$ here");
