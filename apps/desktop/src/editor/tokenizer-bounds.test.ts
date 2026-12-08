@@ -118,6 +118,25 @@ describe("bounded markdown tokenizers", () => {
     expectSettles(md, 2);
   });
 
+  // The one deliberate difference from stock (boundTable → widenedTable): GFM
+  // drops cells past the header width, so the next save deleted them. The fuzz
+  // above never builds such a table (every fragment row fits its header), so
+  // its bounded === stock equality still holds as written.
+  it("pads a table's header to its widest row instead of dropping cells", () => {
+    const md = "| a |\n| --- |\n| x | kept |\n> after";
+    const cells = (m: MarkdownManager) => {
+      const doc = m.parse(md);
+      const table = doc.content!.find((n) => n.type === "table")!;
+      return table.content!.map((row) => row.content!.length);
+    };
+    expect(cells(stock)).toEqual([1, 1]);
+    expect(cells(bounded)).toEqual([2, 2]);
+    const body = bounded.parse(md).content!.find((n) => n.type === "table")!.content![1];
+    expect(body.content![1].content![0].content![0].text).toBe("kept");
+    // The line after the table is still its own block, not consumed.
+    expect(bounded.parse(md).content!.map((n) => n.type)).toEqual(["table", "blockquote"]);
+  });
+
   it("parse a long list-and-table-heavy note in linear time", () => {
     const block = [
       "## Section",
