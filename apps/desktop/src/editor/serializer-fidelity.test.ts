@@ -188,3 +188,53 @@ describe("inline fidelity", () => {
     });
   });
 });
+
+describe("block fidelity", () => {
+  type Inline = string | JSONContent;
+  const row = (type: "tableHeader" | "tableCell", cells: Inline[]): JSONContent => ({
+    type: "tableRow",
+    content: cells.map((c) => ({ type, content: [p(c)] })),
+  });
+  /** A table: the header row, then body rows. */
+  const table = (header: Inline[], ...body: Inline[][]): JSONContent => ({
+    type: "table",
+    content: [row("tableHeader", header), ...body.map((r) => row("tableCell", r))],
+  });
+  const codeText = (text: string): JSONContent => ({
+    type: "text",
+    text,
+    marks: [{ type: "code" }],
+  });
+  /** The text of every cell of the table's second row, after save + reopen. */
+  const reopenedBodyRow = (d: JSONContent): JSONContent[] => {
+    const t = parse(ser(d)).content!.find((n) => n.type === "table")!;
+    return t.content![1].content!;
+  };
+
+  describe("table pipes", () => {
+    it("a cell holding a literal backslash-pipe survives", () => {
+      survives(doc(table(["h1", "h2"], ["a\\|b", "z"])));
+    });
+
+    it("a cell holding inline code with a pipe survives", () => {
+      survives(doc(table(["h1", "h2"], [codeText("a|b"), "z"])));
+    });
+
+    it("a plain pipe is written escaped", () => {
+      const d = doc(table(["h"], ["pi|pe"]));
+      expect(ser(d)).toContain("pi\\|pe");
+      survives(d);
+    });
+
+    // Code and math content is written raw, so its backslash before a pipe
+    // can't survive GFM's cell unescape; the row must still not split.
+    it.each([
+      ["inline code", codeText("a\\|b")],
+      ["inline math", { type: "inlineMath", attrs: { latex: "\\|x\\|" } }],
+    ])("a cell holding %s with a backslash-pipe keeps the row intact", (_, inl) => {
+      const cells = reopenedBodyRow(doc(table(["h1", "h2"], [inl, "z"])));
+      expect(cells).toHaveLength(2);
+      expect(cells[1].content![0].content![0].text).toBe("z");
+    });
+  });
+});
