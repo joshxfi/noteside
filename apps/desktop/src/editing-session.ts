@@ -232,12 +232,38 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     return result;
   }
 
+  // A queued note write reads its path from this record when it RUNS, not when
+  // it was queued. migrateId() retargets every live record, so a write queued
+  // before a rename-on-save (or a move) lands on the new path instead of
+  // recreating the old file.
+  type WriteTarget = { id: string };
+  const liveTargets = new Set<WriteTarget>();
+  function queueNoteWrite(
+    id: string,
+    write: (target: WriteTarget) => Promise<unknown>,
+  ): Promise<void> {
+    const target: WriteTarget = { id };
+    liveTargets.add(target);
+    return queueNoteOperation(async () => {
+      try {
+        await write(target);
+      } finally {
+        liveTargets.delete(target);
+      }
+    });
+  }
+
   const autosaver: Autosave = createAutosave(
     // Returns the promise so flush() can await the write landing (open() orders
     // its read after it).
-    (id, text, seq) => queueNoteOperation(() => persistNote(id, text, seq)),
+    (id, text, seq) => queueNoteWrite(id, (t) => persistNote(t.id, text, seq)),
     deps.autosaveMs ?? DEFAULT_AUTOSAVE_MS,
     {
+      // The session queue above already serializes every note write. A second
+      // queue inside the coordinator let a waiting autosave join this one AFTER
+      // a later explicit save (disk ended on older text), and let
+      // cancelAutosave() resolve while that autosave was still waiting.
+      serialize: false,
       // The editor's serialize thunk threw: nothing was written, the buffer is
       // still dirty (the [+] is honest), and the user hears about it — the same
       // toast persistNote raises for a failed disk write.
@@ -287,6 +313,8 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     // A keystroke during the backend round-trip queued an autosave pinned to the
     // old path — re-target it so it can't recreate the moved-away file on disk.
     autosaver.repin(oldId, meta.id);
+    // ...and every write already handed to the session queue but not yet run.
+    for (const t of liveTargets) if (t.id === oldId) t.id = meta.id;
     if (latestSaveRequest?.id === oldId) latestSaveRequest.id = meta.id;
     if (lastNoteId === oldId) lastNoteId = meta.id;
     if (activeId === oldId) {
@@ -374,17 +402,17 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       onConfigApply(text);
       commit();
     } else if (activeId) {
-      const id = activeId;
       // Capture the edit sequence NOW: the queued operation may run after a
       // further keystroke, and reading editSeq at run time would make persistNote
       // compare the sequence against itself — wrongly clearing `dirty` while the
       // working text is newer than what this save is writing.
       const seq = editSeq;
       // Rename only after the write LANDED — a failed save must not trigger a
-      // rename derived from the stale on-disk content.
-      void queueNoteOperation(async () => {
-        const meta = await persistNote(id, text, seq);
-        if (meta) await maybeRename(id, meta.title);
+      // rename derived from the stale on-disk content. The path is read from the
+      // write target when the write RUNS: a previous save's rename may land first.
+      void queueNoteWrite(activeId, async (t) => {
+        const meta = await persistNote(t.id, text, seq);
+        if (meta) await maybeRename(t.id, meta.title);
       });
     }
   }

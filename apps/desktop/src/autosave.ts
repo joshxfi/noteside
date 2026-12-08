@@ -25,6 +25,11 @@ export interface AutosaveOptions {
    *  caller surfaces the error to the user. Without this hook the throw used to
    *  reject the coordinator's tail and every later flush() with it. */
   onMaterializeError?: (id: string, error: unknown) => void;
+  /** When false, a fired or flushed save is handed to `save` immediately instead
+   *  of waiting behind the previous one. Use it when `save` already serializes
+   *  writes itself (the editing session's queue): a second queue here let a
+   *  waiting autosave join the session's queue AFTER a later explicit save. */
+  serialize?: boolean;
 }
 
 export function createAutosave(
@@ -63,10 +68,14 @@ export function createAutosave(
     };
     // Preserve the coordinator's historical synchronous start: when idle, calling
     // flush() or firing the timer invokes `save` in that same turn. Later work is
-    // chained so writes still cannot overlap.
-    const current = hasWork ? tail.catch(() => {}).then(run) : run();
+    // chained so writes still cannot overlap — unless the caller serializes them
+    // itself (`serialize: false`): then every run starts at once and `tail` only
+    // gathers them, so flush() still awaits every launched save.
+    const serialize = options.serialize !== false;
+    const current = serialize && hasWork ? tail.catch(() => {}).then(run) : run();
+    const previous = tail;
     hasWork = true;
-    tail = current
+    tail = (serialize ? current : Promise.all([previous.catch(() => {}), current]).then(() => {}))
       .finally(() => {
         queued.delete(p);
       })
