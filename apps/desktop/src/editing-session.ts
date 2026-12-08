@@ -540,6 +540,8 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       return;
     }
     if (noteDirty) return; // never clobber unsaved edits
+    const seqAtRead = editSeq;
+    const savedAtRead = noteSaved;
     try {
       const doc = await backend.readNote(id);
       // Bail if the user navigated (token) OR the active buffer changed (id) during
@@ -547,10 +549,15 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       // note's body, and the next keystroke would autosave it into the wrong file.
       // ...and bail if a newer reconcile started: its read is at least as fresh,
       // so this older/slower read must not overwrite the buffer with staler content.
+      // ...and bail if an edit or a landed save happened during the read: this
+      // read predates it and must not reseed the buffer (the buffer can be clean
+      // again by now, yet the read holds the pre-save body).
       if (
         token !== loadToken ||
         (underOverlay ? lastNoteId !== id || activeId !== CONFIG_ID : activeId !== id) ||
         noteDirty ||
+        editSeq !== seqAtRead ||
+        noteSaved !== savedAtRead ||
         myReconcile !== reconcileSeq ||
         isStale()
       )

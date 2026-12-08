@@ -1118,6 +1118,53 @@ describe("config overlay keeps the held edit", () => {
   });
 });
 
+// A watcher read that started before a newer edit+save must not reseed the
+// buffer, and no note may open while a notebook switch is in flight.
+describe("stale read and switch fences", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("reconcile() drops a read that started before an edit whose autosave landed", async () => {
+    const fb = fakeBackend({ "a.md": "# a" });
+    let slowReads = false;
+    // Local wrapper: reads are slower than saves here, without changing the
+    // shared fakeBackend that every other test uses. The body is taken when the
+    // read is ISSUED and only the reply is delayed — a stale read holds the
+    // bytes from before the save that lands while it is in flight.
+    const backend: typeof fb.backend = {
+      ...fb.backend,
+      async readNote(id) {
+        const doc = await fb.backend.readNote(id);
+        await new Promise<void>((r) => setTimeout(r, slowReads ? 2000 : 0));
+        return doc;
+      },
+    };
+    const notices: string[] = [];
+    const session = createEditingSession({
+      backend,
+      autosaveMs: 800,
+      notify: (m) => notices.push(m),
+      onConfigApply: () => {},
+      onNoteSaved: () => {},
+      onNoteRenamed: () => {},
+      onNotesChanged: () => {},
+    });
+    const o = session.open("a.md");
+    await vi.advanceTimersByTimeAsync(0);
+    await o;
+    slowReads = true;
+    const r = session.reconcile();
+    await vi.advanceTimersByTimeAsync(0); // the list resolves; the read is issued (2000ms)
+    session.change("# a\nT2");
+    await vi.advanceTimersByTimeAsync(800); // the autosave fires and lands at once
+    await vi.advanceTimersByTimeAsync(1200); // the stale read resolves
+    await r;
+    expect(session.getSnapshot().initialText).toBe("# a\nT2");
+    expect(fb.bodies.get("a.md")).toBe("# a\nT2");
+    expect(notices).not.toContain("reloaded from disk");
+  });
+});
+
 // migrateId is the rename-on-save tail exposed for App's move-to-folder and
 // folder-rename flows: the backend already produced a new id for the same
 // content, and the session must follow it without a remount.
