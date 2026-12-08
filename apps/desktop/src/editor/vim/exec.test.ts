@@ -49,6 +49,26 @@ function driveDoc(doc: PMNode, at: string | number, keys: string[], tabWidth = 2
   let mode: VimMode = "normal";
   const notes: string[] = [];
   for (const k of keys) {
+    if (mode === "insert") {
+      // insert mode never reaches the machine (index.ts watches only Esc there):
+      // a key types itself, Esc steps the caret back one place as leaveInsert
+      // does and the normal-mode clamp below settles it
+      if (k === "Escape") {
+        const $h = state.selection.$head;
+        if (state.selection.empty && $h.parent.isTextblock && $h.parentOffset > 0) {
+          state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, $h.pos - 1)));
+        }
+        mode = "normal";
+        vim = { ...vim, mode };
+        const c = clampNormalPos(state.doc, state.selection.head);
+        if (c !== state.selection.head) {
+          state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, c)));
+        }
+      } else {
+        state = state.apply(state.tr.insertText(k));
+      }
+      continue;
+    }
     // "S-Tab" spells a shifted key (the machine looks through the Shift keydown itself)
     const shift = k.startsWith("S-");
     const key = shift ? k.slice(2) : k;
@@ -547,6 +567,99 @@ describe("visual mode", () => {
     expect(r.mode).toBe("insert");
     expect(r.doc.child(0).textContent).toBe("");
     expect(r.head).toBe(1);
+  });
+});
+
+// ProseMirror positions count UTF-16 code units; 😀 is two of them. Every vim
+// step must move by whole code points, or a broken half-character lands on disk.
+const ATOM = String.fromCharCode(0xfffc); // an inline atom reads as one char
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/** True when `pos` sits between the two halves of a surrogate pair. */
+function midPair(doc: PMNode, pos: number): boolean {
+  if (pos <= 0 || pos >= doc.content.size) return false;
+  const before = doc.textBetween(pos - 1, pos, "\n", ATOM);
+  const after = doc.textBetween(pos, pos + 1, "\n", ATOM);
+  return /^[\uD800-\uDBFF]$/.test(before) && /^[\uDC00-\uDFFF]$/.test(after);
+}
+
+/** Every text node of the doc is valid Unicode (no lone surrogate). */
+function loneSurrogate(doc: PMNode): string | null {
+  let bad: string | null = null;
+  doc.descendants((node) => {
+    if (node.isText && node.text && LONE.test(node.text)) bad = node.text;
+    return bad === null;
+  });
+  return bad;
+}
+
+/** Seeded PRNG (mulberry32 — well-mixed low bits, unlike a bare LCG). */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("surrogate pairs", () => {
+  it("x / l / $ / r / ~ / s / 2x / v d step over a whole emoji", () => {
+    expect(drive("a😀b", "a", keys("lx")).text).toBe("ab");
+    expect(drive("a😀b", "a", keys("llx")).text).toBe("a😀");
+    expect(drive("ok 😀", "ok", keys("$x")).text).toBe("ok ");
+    expect(drive("😀", 1, keys("rZ")).text).toBe("Z");
+    const t = drive("😀a", 1, keys("~"));
+    expect(t.text).toBe("😀a");
+    expect(t.under).toBe("a");
+    expect(drive("a😀b", "a", [..."lsX", "Escape"]).text).toBe("aXb");
+    expect(drive("x😀😀y", "x", keys("l2x")).text).toBe("xy");
+    expect(drive("a😀b", "a", keys("lvd")).text).toBe("ab");
+  });
+
+  it("fuzz: no command leaves a lone surrogate or parks the cursor inside a pair", () => {
+    const rand = mulberry32(0x0e3f1a);
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+    const alphabet = ["a", "b", "😀", "🇰🇷", "é", " "] as const;
+    const commands = [
+      "x",
+      "X",
+      "l",
+      "h",
+      "$",
+      "0",
+      "rZ",
+      "~",
+      "D",
+      "s",
+      "dl",
+      "dh",
+      "cw",
+      "2x",
+      "vd",
+      "ve~",
+    ] as const;
+    for (let n = 0; n < 2000; n++) {
+      const len = 1 + Math.floor(rand() * 8);
+      let text = "";
+      for (let i = 0; i < len; i++) text += pick(alphabet);
+      // a normal-mode cursor sits ON a code point (the clamp in index.ts
+      // guarantees it before any command runs) — never inside a pair
+      const starts: number[] = [];
+      let off = 0;
+      for (const ch of text) {
+        starts.push(off);
+        off += ch.length;
+      }
+      const at = 1 + pick(starts);
+      const cmd = pick(commands);
+      const r = driveDoc(para(text), at, Array.from(cmd));
+      const where = `${JSON.stringify(text)} @${at} ${cmd}`;
+      expect(loneSurrogate(r.doc), where).toBeNull();
+      expect(midPair(r.doc, r.state.selection.head), where).toBe(false);
+    }
   });
 });
 

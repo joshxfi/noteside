@@ -12,6 +12,8 @@ import { ReplaceStep, replaceStep } from "@tiptap/pm/transform";
 import type { Intent, Motion, Operator, VisualKind } from "./machine";
 import {
   blockStart,
+  charBackward,
+  charForward,
   clampNormalPos,
   firstNonBlank,
   firstTextblockInside,
@@ -86,7 +88,7 @@ function insertCaret(tr: Transaction, pos: number): Transaction {
 export function visualCharRange(doc: PMNode, v: VisualSel): Range {
   const lo = Math.min(v.anchor, v.head);
   const hi = Math.max(v.anchor, v.head);
-  const end = Math.min(hi + 1, lineTextRange(doc, hi).to);
+  const end = charForward(doc, hi, 1, lineTextRange(doc, hi).to);
   return { from: lo, to: Math.max(lo, end) };
 }
 
@@ -112,10 +114,11 @@ export function visualSelection(doc: PMNode, v: VisualSel): Selection {
 /** Adopt a ranged ProseMirror selection (a mouse drag) as a charwise visual
  *  selection such that visualCharRange gives back exactly that range. */
 export function adoptSelection(sel: Selection): VisualSel {
+  const doc = sel.$head.doc;
   if (sel.head >= sel.anchor) {
-    return { anchor: sel.anchor, head: Math.max(sel.anchor, sel.head - 1), kind: "char" };
+    return { anchor: sel.anchor, head: charBackward(doc, sel.head, 1, sel.anchor), kind: "char" };
   }
-  return { anchor: Math.max(sel.head, sel.anchor - 1), head: sel.head, kind: "char" };
+  return { anchor: charBackward(doc, sel.anchor, 1, sel.head), head: sel.head, kind: "char" };
 }
 
 /** The units a visual selection covers. */
@@ -141,7 +144,9 @@ export function motionTarget(
   switch (motion.t) {
     case "char": {
       const r = lineTextRange(doc, pos);
-      return motion.dir === 1 ? Math.min(pos + count, r.to) : Math.max(pos - count, r.from);
+      return motion.dir === 1
+        ? charForward(doc, pos, count, r.to)
+        : charBackward(doc, pos, count, r.from);
     }
     case "line": {
       if (!forOp && env?.vertical) {
@@ -228,7 +233,7 @@ function operatorRange(
     motion.t === "matchPair";
   const from = Math.min(head, target);
   let to = Math.max(head, target);
-  if (inclusive) to = Math.min(to + 1, lineTextRange(doc, to).to);
+  if (inclusive) to = charForward(doc, to, 1, lineTextRange(doc, to).to);
   return { from, to };
 }
 
@@ -522,9 +527,9 @@ function pasteAt(
       return pasteNodes(tr, at, head, before, Fragment.from(para));
     }
     const r = lineTextRange(doc, head);
-    const at = before || head >= r.to ? head : head + 1;
+    const at = before || head >= r.to ? head : charForward(doc, head, 1, r.to);
     tr.insertText(text, at);
-    return { tr: normalCaret(tr, at + text.length - 1) };
+    return { tr: normalCaret(tr, charBackward(tr.doc, at + text.length, 1, r.from)) };
   }
   const unit = lineUnitAt(doc, head);
   const at = before ? unit.from : unit.to;
@@ -669,7 +674,7 @@ export function execIntent(state: EditorState, intent: Intent, env: ExecEnv): Ex
           } else {
             const r = textObjectRange(doc, head, m.obj, m.around);
             if (!r || r.from >= r.to) return { tr: null };
-            next = { ...vsel, anchor: r.from, head: Math.max(r.from, r.to - 1) };
+            next = { ...vsel, anchor: r.from, head: charBackward(doc, r.to, 1, r.from) };
           }
         } else {
           const target = motionTarget(doc, head, m, intent.count, env);
@@ -720,8 +725,8 @@ export function execIntent(state: EditorState, intent: Intent, env: ExecEnv): Ex
     case "deleteChar": {
       const r = lineTextRange(doc, head);
       const range = intent.before
-        ? { from: Math.max(r.from, head - intent.count), to: head }
-        : { from: head, to: Math.min(r.to, head + intent.count) };
+        ? { from: charBackward(doc, head, intent.count, r.from), to: head }
+        : { from: head, to: charForward(doc, head, intent.count, r.to) };
       if (range.from >= range.to) return { tr: null };
       yankRange(doc, range);
       const tr = state.tr.delete(range.from, range.to);
@@ -754,10 +759,12 @@ export function execIntent(state: EditorState, intent: Intent, env: ExecEnv): Ex
     }
 
     case "replaceChar": {
+      // replace exactly `count` CHARACTERS (code points), never half a pair
       const r = lineTextRange(doc, head);
-      if (head + intent.count > r.to) return { tr: null };
-      const tr = state.tr.insertText(intent.ch.repeat(intent.count), head, head + intent.count);
-      return { tr: normalCaret(tr, head + intent.count - 1) };
+      if (charForward(doc, head, intent.count - 1, r.to) >= r.to) return { tr: null };
+      const to = charForward(doc, head, intent.count, r.to);
+      const tr = state.tr.insertText(intent.ch.repeat(intent.count), head, to);
+      return { tr: normalCaret(tr, head + intent.ch.length * (intent.count - 1)) };
     }
 
     case "caseChange": {
@@ -771,7 +778,7 @@ export function execIntent(state: EditorState, intent: Intent, env: ExecEnv): Ex
         }
       } else {
         const line = lineTextRange(doc, head);
-        r = { from: head, to: Math.min(line.to, head + intent.count) };
+        r = { from: head, to: charForward(doc, head, intent.count, line.to) };
       }
       if (r.from >= r.to) return { tr: null, vsel: intent.selection ? null : undefined };
       const tr = state.tr;
@@ -818,7 +825,7 @@ export function execIntent(state: EditorState, intent: Intent, env: ExecEnv): Ex
       }
       const r = lineTextRange(doc, head);
       let target = head;
-      if (intent.where === "after") target = Math.min(head + 1, r.to);
+      if (intent.where === "after") target = charForward(doc, head, 1, r.to);
       else if (intent.where === "lineStart") target = firstNonBlank(doc, head);
       else if (intent.where === "lineEnd") target = r.to;
       if (target === state.selection.head && state.selection.empty) return { tr: null };

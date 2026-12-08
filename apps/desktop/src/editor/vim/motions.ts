@@ -25,6 +25,63 @@ const isCode = ($pos: ResolvedPos): boolean =>
 const isItem = (name: string): boolean =>
   name === "listItem" || name === "taskItem" || name === "tableRow";
 
+// ── code points ───────────────────────────────────────────────────────
+// ProseMirror positions count UTF-16 code units, and every character outside
+// the BMP (😀, 🇰, 𝑥) is TWO of them — a surrogate pair. A vim step of one
+// position cuts such a character in half and writes a lone surrogate into the
+// note. These helpers step by whole code points; an inline atom (math, a hard
+// break) occupies one position and counts as one character.
+
+const isHigh = (c: number): boolean => c >= 0xd800 && c <= 0xdbff;
+const isLow = (c: number): boolean => c >= 0xdc00 && c <= 0xdfff;
+
+/** The textblock's code units in [from, to) of parent offsets — one char per
+ *  position (an inline atom reads as U+FFFC), so a pair split across two text
+ *  nodes (a mark boundary) still reads as a pair. */
+const ATOM = String.fromCharCode(0xfffc);
+const unitsAt = (block: PMNode, from: number, to: number): string =>
+  block.textBetween(Math.max(0, from), Math.min(to, block.content.size), "", ATOM);
+
+/** Code units the character starting at `pos` spans (2 for a pair, else 1). */
+function widthAfter(doc: PMNode, pos: number): number {
+  const $p = doc.resolve(pos);
+  if (!$p.parent.isTextblock) return 1;
+  const t = unitsAt($p.parent, $p.parentOffset, $p.parentOffset + 2);
+  return t.length === 2 && isHigh(t.charCodeAt(0)) && isLow(t.charCodeAt(1)) ? 2 : 1;
+}
+
+/** Code units the character ending at `pos` spans (2 for a pair, else 1). */
+function widthBefore(doc: PMNode, pos: number): number {
+  const $p = doc.resolve(pos);
+  if (!$p.parent.isTextblock) return 1;
+  const t = unitsAt($p.parent, $p.parentOffset - 2, $p.parentOffset);
+  return t.length === 2 && isHigh(t.charCodeAt(0)) && isLow(t.charCodeAt(1)) ? 2 : 1;
+}
+
+/** Position `count` code points after `pos`, not past `limit`. */
+export function charForward(doc: PMNode, pos: number, count: number, limit: number): number {
+  let p = pos;
+  for (let i = 0; i < count && p < limit; i++) p += widthAfter(doc, p);
+  return Math.min(p, limit);
+}
+
+/** Position `count` code points before `pos`, not before `limit`. */
+export function charBackward(doc: PMNode, pos: number, count: number, limit: number): number {
+  let p = pos;
+  for (let i = 0; i < count && p > limit; i++) p -= widthBefore(doc, p);
+  return Math.max(p, limit);
+}
+
+/** Snap `pos` back onto a code-point boundary (never between a surrogate pair). */
+export function snapToChar(doc: PMNode, pos: number): number {
+  const p = clamp(doc, pos);
+  const $p = doc.resolve(p);
+  if (!$p.parent.isTextblock) return p;
+  const off = $p.parentOffset;
+  const t = unitsAt($p.parent, off - 1, off + 1);
+  return off > 0 && t.length === 2 && isHigh(t.charCodeAt(0)) && isLow(t.charCodeAt(1)) ? p - 1 : p;
+}
+
 /** Inside-start of the first textblock within `node` (at `nodePos`), or null
  *  when the node is a leaf block (rule, image, raw-HTML chip). */
 export function firstTextblockInside(node: PMNode, nodePos: number): number | null {
@@ -198,15 +255,18 @@ export function clampNormalPos(doc: PMNode, pos: number): number {
   const $pos = doc.resolve(clamp(doc, pos));
   if (!$pos.parent.isTextblock) return $pos.pos;
   const off = $pos.parentOffset;
+  const lineStart = $pos.start();
   if (isCode($pos)) {
     const text = $pos.parent.textContent;
     const atLineEnd = off === text.length || text[off] === "\n";
-    if (atLineEnd && off > 0 && text[off - 1] !== "\n") return $pos.pos - 1;
-    return $pos.pos;
+    if (atLineEnd && off > 0 && text[off - 1] !== "\n") {
+      return charBackward(doc, $pos.pos, 1, lineStart);
+    }
+    return snapToChar(doc, $pos.pos);
   }
   const size = $pos.parent.content.size;
-  if (off === size && size > 0) return $pos.pos - 1;
-  return $pos.pos;
+  if (off === size && size > 0) return charBackward(doc, $pos.pos, 1, lineStart);
+  return snapToChar(doc, $pos.pos);
 }
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -327,9 +387,9 @@ export function seekTarget(
     i = forward ? text.indexOf(ch, i + 1) : text.lastIndexOf(ch, i - 1);
     if (i === -1) return null;
   }
-  if (cmd === "t") i -= 1;
-  if (cmd === "T") i += 1;
-  if (i < 0 || i > text.length) return null;
+  // t / T stop one CHARACTER short of the match (a pair is two positions)
+  if (cmd === "t") return charBackward(doc, range.from + i, 1, range.from);
+  if (cmd === "T") return charForward(doc, range.from + i, 1, range.to);
   return range.from + i;
 }
 
