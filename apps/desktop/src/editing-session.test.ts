@@ -997,6 +997,21 @@ describe("undo during an in-flight save", () => {
     expect(session.getSnapshot().dirty).toBe(false);
   });
 
+  // The editor's thunk returns the CANONICAL serialization, which can differ
+  // from a never-saved note's raw disk text (`*em*` vs `_em_`). An undo back to
+  // the opened doc must not land that reformat: opening never writes.
+  it("an undo back to the opened text writes no reformat", async () => {
+    const { session, calls } = makeSession({ "a.md": "# a\n*em*" });
+    await session.open("a.md");
+    const thunk = () => "# a\n_em_";
+    session.change(thunk, true);
+    session.change(thunk, false);
+    await vi.advanceTimersByTimeAsync(2000);
+    await session.flush();
+    expect(calls.filter((c) => c.startsWith("save:"))).toEqual([]);
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+
   it("an undo with nothing in flight still cancels the pending save", async () => {
     const { session, calls } = makeSession({ "a.md": "# a" });
     await session.open("a.md");
