@@ -111,7 +111,11 @@ describe("bounded markdown tokenizers", () => {
   it("parses a blockquote whose lazy continuation is a lettered list", () => {
     const md = "> [!NOTE]\na. alpha item\n> quote line\na. alpha item";
     expect(() => stock.parse(md)).toThrow(); // the stock crash this guards
-    expectSettles(md);
+    // Two passes, like the fuzz loop above for this same shape: pass 1 moves
+    // the lazy list into the callout as `> a. alpha item`, the callout re-lexes
+    // its first paragraph inline, and pass 2 writes that paragraph escaped
+    // (`a\. alpha item`, paragraph.ts). Stable from then on.
+    expectSettles(md, 2);
   });
 
   it("parse a long list-and-table-heavy note in linear time", () => {

@@ -18,6 +18,7 @@ import { boundOrderedList, boundTaskList, orderedListFallback } from "./tokenize
 import { Callout } from "./callout";
 import { NsImage } from "./image";
 import { NsCodeBlock } from "./code-block";
+import { NsParagraph } from "./paragraph";
 import { ActiveBlock } from "./active-block";
 import { Find } from "./find";
 import { HoverHandle } from "./hover-handle";
@@ -86,7 +87,10 @@ export function markdownExtensions(opts?: {
       ...(opts?.undoRedo ? { undoRedo: opts.undoRedo } : {}),
       // Re-added below with a linear-time tokenizer (tokenizer-bounds.ts).
       orderedList: false,
+      // Re-added below with block-marker escapes on save (paragraph.ts).
+      paragraph: false,
     }),
+    NsParagraph,
     BoundOrderedList,
     Markdown.configure({
       // A private parser per editor. Left unset, every MarkdownManager uses
