@@ -26,7 +26,17 @@ export function matchInlineMath(src: string): { raw: string; latex: string } | u
   return { raw: src.slice(0, close + 1), latex: src.slice(1, close) };
 }
 
+const stockInlineRender = InlineMath.config.renderMarkdown!;
+
 export const NsInlineMath = InlineMath.extend({
+  // Written trimmed: by the Pandoc rule `$ x$` is not math, so latex edited
+  // to start or end with a space would otherwise reopen as text. (Trimming
+  // once lost spaces only because the stock tokenizer swallowed prices.)
+  renderMarkdown(node, h, ctx) {
+    const latex = ((node.attrs?.latex as string | undefined) ?? "").trim();
+    if (!latex) return stockInlineRender.call(this, node, h, ctx);
+    return `$${latex}$`;
+  },
   markdownTokenizer: {
     name: "inlineMath",
     level: "inline",
