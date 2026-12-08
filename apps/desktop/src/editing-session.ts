@@ -103,6 +103,13 @@ export interface EditingSession {
    *  `:q`/reopenLast can't aim at a dead path. A no-op for unrelated ids and
    *  for the ACTIVE note (callers navigate away from that one instead). */
   forgetNote(id: string): void;
+  /** A notebook switch is in flight: refuse every open() until released. The
+   *  sidebar still lists the OLD notebook, and a note opened now would autosave
+   *  its text into the new one after the backend swaps roots. */
+  holdNavigation(): void;
+  /** End a holdNavigation() (idempotent). The switch's token owner calls it
+   *  on every exit, or open() stays a no-op for the rest of the session. */
+  releaseNavigation(): void;
 }
 
 export function createEditingSession(deps: EditingSessionDeps): EditingSession {
@@ -132,6 +139,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
   type SaveRequest = { id: string; text: string | (() => string); seq: number };
   let latestSaveRequest: SaveRequest | null = null;
   let autosavePausedFor: string | null = null;
+  let navigationHeld = false; // holdNavigation(): a notebook switch is in flight
 
   const listeners = new Set<() => void>();
 
@@ -344,6 +352,9 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
   }
 
   async function open(id: string, line = 0): Promise<void> {
+    // A notebook switch is in flight: the sidebar still lists the old notebook,
+    // and an open now would autosave its text into the new one.
+    if (navigationHeld) return;
     const token = ++loadToken; // claimed BEFORE the flush await so :q can supersede us
     let doc: NoteDoc;
     for (let rereads = 0; ; rereads++) {
@@ -623,5 +634,11 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     },
     migrateId,
     forgetNote,
+    holdNavigation() {
+      navigationHeld = true;
+    },
+    releaseNavigation() {
+      navigationHeld = false;
+    },
   };
 }

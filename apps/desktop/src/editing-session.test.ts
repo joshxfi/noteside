@@ -1163,6 +1163,28 @@ describe("stale read and switch fences", () => {
     expect(fb.bodies.get("a.md")).toBe("# a\nT2");
     expect(notices).not.toContain("reloaded from disk");
   });
+
+  it("holdNavigation() refuses open() until releaseNavigation()", async () => {
+    const { session, calls } = makeSession({ "a.md": "# a", "b.md": "# b" });
+    await session.open("a.md");
+    session.close();
+    session.holdNavigation();
+    await session.open("b.md");
+    expect(session.getSnapshot().activeId).toBe(null);
+    expect(calls).not.toContain("read:b.md");
+    session.releaseNavigation();
+    await session.open("b.md");
+    expect(session.getSnapshot().activeId).toBe("b.md");
+  });
+
+  it("releaseNavigation() is idempotent", async () => {
+    const { session } = makeSession({ "a.md": "# a", "b.md": "# b" });
+    session.holdNavigation();
+    session.releaseNavigation();
+    session.releaseNavigation();
+    await session.open("b.md");
+    expect(session.getSnapshot().activeId).toBe("b.md");
+  });
 });
 
 // migrateId is the rename-on-save tail exposed for App's move-to-folder and

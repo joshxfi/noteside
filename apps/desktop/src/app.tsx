@@ -1320,32 +1320,42 @@ export function App() {
   // COMMIT; this covers a commit that landed just before the swap).
   const notebookChangedSince = (gen: number) => gen !== notebookLoad.current;
   const openNotebook = async (path: string, token = ++notebookLoad.current) => {
-    let metas: NoteMeta[];
+    // The token's owner releases the navigation hold a switch placed, on every
+    // exit (a throw included); a superseded call leaves it to the newer owner.
+    // At boot and from pickNotebook nothing is held and the release is a no-op.
     try {
-      metas = await backend.openNotebook(path);
-    } catch (e) {
-      // Superseded opens fail quietly (the newer open owns the UI — a late
-      // rejection must not knock boot/switch recovery into the wrong state).
-      if (token !== notebookLoad.current) return;
-      throw e;
+      let metas: NoteMeta[];
+      try {
+        metas = await backend.openNotebook(path);
+      } catch (e) {
+        // Superseded opens fail quietly (the newer open owns the UI — a late
+        // rejection must not knock boot/switch recovery into the wrong state).
+        if (token !== notebookLoad.current) return;
+        throw e;
+      }
+      // Folders ride along with the open (empty folders aren't derivable from
+      // note paths); a failure here degrades to the note-derived groups.
+      const folderList = await backend.listFolders().catch(() => []);
+      if (token !== notebookLoad.current) return; // a newer open owns the UI
+      setNotes(metas);
+      setFolders(folderList);
+      void backend
+        .setLastNotebook(path)
+        .catch((e) => flash(`couldn't remember notebook: ${e}`, "error"));
+      // feed the switcher's recents (MRU)
+      void backend
+        .rememberNotebook(path)
+        .catch((e) => flash(`couldn't update recents: ${e}`, "error"));
+      setNotebookPath(path);
+      setStatus("ready");
+      // The backend now serves the new notebook and the sidebar lists it: opens
+      // are safe again (released before the branch so an empty notebook is too).
+      session.releaseNavigation();
+      if (metas.length) await session.open(metas[0].id);
+      else session.close();
+    } finally {
+      if (token === notebookLoad.current) session.releaseNavigation();
     }
-    // Folders ride along with the open (empty folders aren't derivable from
-    // note paths); a failure here degrades to the note-derived groups.
-    const folderList = await backend.listFolders().catch(() => []);
-    if (token !== notebookLoad.current) return; // a newer open owns the UI
-    setNotes(metas);
-    setFolders(folderList);
-    void backend
-      .setLastNotebook(path)
-      .catch((e) => flash(`couldn't remember notebook: ${e}`, "error"));
-    // feed the switcher's recents (MRU)
-    void backend
-      .rememberNotebook(path)
-      .catch((e) => flash(`couldn't update recents: ${e}`, "error"));
-    setNotebookPath(path);
-    setStatus("ready");
-    if (metas.length) await session.open(metas[0].id);
-    else session.close();
   };
 
   // Switch to another notebook (from the switcher). A no-op when it's already open.
@@ -1363,19 +1373,31 @@ export function App() {
     // autosaver and flush() still lands it in the OLD notebook (the index is
     // unchanged until openNotebook).
     session.close();
-    await session.flush();
-    if (token !== notebookLoad.current) return; // a newer switch superseded us
+    // The sidebar keeps listing the OLD notebook until openNotebook swaps it: a
+    // row clicked in that window would open an old note whose autosave then
+    // lands in the NEW notebook. Refuse opens until the switch settles.
+    session.holdNavigation();
     try {
-      await openNotebook(path, token);
-    } catch (e) {
-      // Superseded (incl. the Rust side rejecting an out-of-date open): the
-      // newer switch owns the UI and the folder isn't at fault — do nothing.
-      if (token !== notebookLoad.current) return;
-      // a folder that's gone shouldn't linger in recents; best-effort cleanup —
-      // the open failure is already toasted below
-      void backend.removeRecentNotebook(path).catch(() => {});
-      session.reopenLast(); // the old backend context remains authoritative when open fails
-      flash(`couldn't open notebook: ${e}`, "error");
+      await session.flush();
+      if (token !== notebookLoad.current) return; // a newer switch superseded us
+      try {
+        await openNotebook(path, token);
+      } catch (e) {
+        // Superseded (incl. the Rust side rejecting an out-of-date open): the
+        // newer switch owns the UI and the folder isn't at fault — do nothing.
+        if (token !== notebookLoad.current) return;
+        // a folder that's gone shouldn't linger in recents; best-effort cleanup —
+        // the open failure is already toasted below
+        void backend.removeRecentNotebook(path).catch(() => {});
+        // Released here, not in the finally: reopenLast() calls open() now.
+        session.releaseNavigation();
+        session.reopenLast(); // the old backend context remains authoritative when open fails
+        flash(`couldn't open notebook: ${e}`, "error");
+      }
+    } finally {
+      // Only the token's owner releases: a superseded switch leaves the hold
+      // to the newer one, which releases it on its own exit.
+      if (token === notebookLoad.current) session.releaseNavigation();
     }
   };
   // Switcher "Open folder…": native dialog → switch to the chosen folder.
