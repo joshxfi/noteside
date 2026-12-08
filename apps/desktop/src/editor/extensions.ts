@@ -10,7 +10,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { Marked, type marked } from "marked";
 import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
-import { Mathematics } from "@tiptap/extension-mathematics";
+import { mathExtensions } from "./math";
 import { Chords, type ChordsOptions } from "./chords";
 import { HtmlBlock } from "./html-passthrough";
 import { tableExtensions } from "./table";
@@ -26,6 +26,12 @@ import { LinkClick } from "./link-click";
 import { SlashMenu } from "./slash-menu";
 import { TableToolbar } from "./table-toolbar";
 import { Vim, type VimOptions } from "./vim";
+import { installMarkdownEscapes } from "./markdown-escapes";
+
+// Text escapes @tiptap/markdown has no hook for (a `$` pair that would reopen
+// as math). A global prototype wrap, so bare test managers serialize like the
+// app's; see markdown-escapes.ts.
+installMarkdownEscapes();
 
 export interface ExtensionOpts {
   chords: ChordsOptions;
@@ -105,7 +111,7 @@ export function markdownExtensions(opts?: {
     ...tableExtensions(),
     BoundTaskList,
     TaskItem.configure({ nested: true }),
-    Mathematics.configure({ katexOptions: { throwOnError: false } }),
+    ...mathExtensions({ throwOnError: false }),
     NsImage.configure({ resolveSrc: opts?.resolveImageSrc ?? ((src) => src) }),
     Callout,
     HtmlBlock,
