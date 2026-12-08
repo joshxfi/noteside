@@ -885,6 +885,77 @@ describe("editingSession", () => {
   });
 });
 
+// Every note write goes through the session's one queue and reads its target
+// path when it RUNS: a write queued before a rename-on-save follows the rename,
+// and an autosave can never overtake (or outlive the barrier of) a later write.
+describe("write queue", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("a double save after a retitle writes only the new path", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a", "b.md": "# b" });
+    await session.open("a.md");
+    session.change("# New");
+    session.save("# New");
+    session.save("# New"); // queued before the first save's rename landed
+    await vi.runAllTimersAsync();
+    await session.flush();
+    expect([...bodies.keys()].sort()).toEqual(["b.md", "new.md"]);
+    expect(session.getSnapshot().activeId).toBe("new.md");
+  });
+
+  it("an autosave that fires during the rename IPC follows the rename", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a" }, {}, { "rename:a.md": 1000 });
+    await session.open("a.md");
+    session.change("# New");
+    session.save("# New");
+    await vi.advanceTimersByTimeAsync(0); // the write lands, the rename is in flight
+    session.change("# New\nmore");
+    await vi.advanceTimersByTimeAsync(800); // the debounce fires while the rename is in flight
+    await vi.advanceTimersByTimeAsync(200); // the rename lands
+    await vi.runAllTimersAsync();
+    await session.flush();
+    expect(bodies.has("a.md")).toBe(false);
+    expect(bodies.get("new.md")).toBe("# New\nmore");
+  });
+
+  it("writes land in edit order when the first write is slow", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a" }, {}, { "a.md": 1000 });
+    const o = session.open("a.md");
+    await vi.advanceTimersByTimeAsync(1000);
+    await o;
+    session.change("# a\n1");
+    await vi.advanceTimersByTimeAsync(800); // write 1 starts and takes 1000ms
+    session.change("# a\n2");
+    await vi.advanceTimersByTimeAsync(800); // autosave 2 fires while write 1 is in flight
+    session.change("# a\n3");
+    session.save("# a\n3");
+    const p = session.flush();
+    await vi.runAllTimersAsync();
+    await p;
+    expect(bodies.get("a.md")).toBe("# a\n3");
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+
+  it("cancelAutosave() waits for an autosave that is waiting behind a slow write", async () => {
+    const { session, calls } = makeSession({ "a.md": "# a" }, {}, { "a.md": 1000 });
+    const o = session.open("a.md");
+    await vi.advanceTimersByTimeAsync(1000);
+    await o;
+    session.change("# a\n1");
+    await vi.advanceTimersByTimeAsync(800);
+    session.change("# a\n2");
+    await vi.advanceTimersByTimeAsync(800);
+    let callsAtBarrier = -1;
+    const b = session.cancelAutosave().then(() => {
+      callsAtBarrier = calls.length;
+    });
+    await vi.runAllTimersAsync();
+    await b;
+    expect(calls.slice(callsAtBarrier).filter((c) => c.startsWith("save:"))).toEqual([]);
+  });
+});
+
 // migrateId is the rename-on-save tail exposed for App's move-to-folder and
 // folder-rename flows: the backend already produced a new id for the same
 // content, and the session must follow it without a remount.

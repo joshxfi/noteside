@@ -195,6 +195,40 @@ describe("createAutosave", () => {
     expect(flushed).toBe(true);
   });
 
+  // The editing session serializes note writes in its own queue. A second queue
+  // here let an autosave waiting behind it join the session queue late, after a
+  // newer explicit save, so `serialize: false` hands every save off at once.
+  it("serialize: false hands each save off immediately and flush() awaits them all", async () => {
+    const started: string[] = [];
+    const finishers: Array<() => void> = [];
+    const a = createAutosave(
+      (_id, text) => {
+        started.push(text);
+        return new Promise<void>((resolve) => {
+          finishers.push(resolve);
+        });
+      },
+      800,
+      { serialize: false },
+    );
+    a.schedule("a.md", "one");
+    await vi.advanceTimersByTimeAsync(800);
+    a.schedule("a.md", "two");
+    await vi.advanceTimersByTimeAsync(800);
+    expect(started).toEqual(["one", "two"]); // the second did not wait for the first
+
+    let flushed = false;
+    const flush = a.flush().then(() => {
+      flushed = true;
+    });
+    finishers[1]?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flushed).toBe(false); // "one" is still in flight
+    finishers[0]?.();
+    await flush;
+    expect(flushed).toBe(true);
+  });
+
   it("cancel() drops the queued save", () => {
     const saved: Array<[string, string]> = [];
     const a = createAutosave((id, text) => saved.push([id, text]), 800);
