@@ -649,6 +649,10 @@ pub fn remove_note(abs: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Longest slug, in bytes (all ASCII). Leaves room for `-NNN.md` and keeps names readable.
+/// Mirrored by `MAX_SLUG_LENGTH` in links.ts.
+const MAX_SLUG_BYTES: usize = 80;
+
 /// Build a filesystem-safe slug from a title. ASCII-only: mirrors the JS
 /// `slugifyTitle` byte-for-byte (so the rename pre-check agrees across the IPC
 /// boundary — see src/test-vectors/parity.json). Non-ASCII and punctuation
@@ -665,11 +669,13 @@ pub fn slugify(title: &str) -> String {
             in_dash = true;
         }
     }
-    let slug = out.trim_matches('-').to_string();
+    let slug = out.trim_matches('-');
+    // Byte slicing is safe: `out` holds only ASCII (alphanumerics and '-').
+    let slug = slug[..slug.len().min(MAX_SLUG_BYTES)].trim_end_matches('-');
     if slug.is_empty() {
         "untitled".to_string()
     } else {
-        slug
+        slug.to_string()
     }
 }
 
@@ -1349,6 +1355,37 @@ mod tests {
             .to_string_lossy()
             .contains(".tmp-")));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn long_name_create_unique_long_slug() {
+        let dir = test_dir("long-create");
+        let _ = fs::remove_dir_all(&dir);
+        let created = atomic_create_unique(&dir, &slugify(&"word ".repeat(60)), "x").unwrap();
+        let name = created.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.len() <= 90, "created name is {} bytes", name.len());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn long_name_slugify_caps_length() {
+        let slug = slugify(&"word ".repeat(60));
+        assert!(slug.len() <= 80, "slug is {} bytes", slug.len());
+        assert!(!slug.ends_with('-'));
+        assert_eq!(slugify(&"a".repeat(200)), "a".repeat(80));
+    }
+
+    /// A note named before the cap (a 120-byte stem) renames once to the capped
+    /// slug on its next explicit save, and then stops: the capped name and its
+    /// collision variants match, the old long stem does not.
+    #[test]
+    fn long_name_rename_on_save_converges() {
+        let old_stem = "a".repeat(120);
+        let capped = slugify(&old_stem);
+        assert_eq!(capped, "a".repeat(80));
+        assert!(stem_matches_slug(&capped, &capped));
+        assert!(stem_matches_slug(&format!("{capped}-2"), &capped));
+        assert!(!stem_matches_slug(&old_stem, &capped));
     }
 
     #[cfg(unix)]

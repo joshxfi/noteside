@@ -9,7 +9,19 @@
     { "in": "UPPER Case", "out": "upper-case" },
     { "in": "Café Notes", "out": "caf-notes" },
     { "in": "naïve—dash", "out": "na-ve-dash" },
-    { "in": "日本語", "out": "untitled" }
+    { "in": "日本語", "out": "untitled" },
+    {
+      "in": "word word word word word word word word word word word word word word word word word ",
+      "out": "word-word-word-word-word-word-word-word-word-word-word-word-word-word-word-word"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bcccccccccc",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
   ],
   "pin": [
     { "in": "# Note\n\nbody\n", "pinned": true, "out": "---\npinned: true\n---\n# Note\n\nbody\n" },
