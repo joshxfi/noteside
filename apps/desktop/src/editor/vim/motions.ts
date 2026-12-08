@@ -131,7 +131,9 @@ export function lineUnitAt(doc: PMNode, pos: number): LineUnit {
     const start = $pos.start();
     const text = $pos.parent.textContent;
     const off = $pos.parentOffset;
-    const lineStart = text.lastIndexOf("\n", Math.max(0, off - 1)) + 1;
+    // off 0 is the first line even when that line is empty: lastIndexOf from
+    // index 0 would find the line's OWN newline and resolve to line 2
+    const lineStart = off === 0 ? 0 : text.lastIndexOf("\n", off - 1) + 1;
     let lineEnd = text.indexOf("\n", off);
     if (lineEnd === -1) lineEnd = text.length;
     if (lineEnd < lineStart) lineEnd = lineStart; // caret sitting on the \n
