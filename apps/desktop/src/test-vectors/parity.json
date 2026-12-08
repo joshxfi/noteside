@@ -56,7 +56,10 @@
       "in": "---\r\ntitle: T\r\n---\r\nbody\r\n",
       "pinned": true,
       "out": "---\r\npinned: true\r\ntitle: T\r\n---\r\nbody\r\n"
-    }
+    },
+    { "in": "---\nx: 1\npinned: true\n---", "pinned": false, "out": "---\nx: 1\n---" },
+    { "in": "---\npinned: true\n---", "pinned": false, "out": "" },
+    { "in": "---\r\nx: 1\r\npinned: true\r\n---", "pinned": false, "out": "---\r\nx: 1\r\n---" }
   ],
   "pinRoundTrip": [
     "# Note\n\nbody\n",

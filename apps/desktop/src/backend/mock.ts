@@ -236,8 +236,12 @@ export function setPinnedBody(text: string, pinned: boolean): string {
   }
   const stripped = lines.slice(0, idx).join("") + lines.slice(idx + 1).join("") + text.slice(start);
   // The key was the block's only content — drop the empty `---\n---\n` husk.
+  // Take the lines strictly between the fences: the closing `---` may be the
+  // file's last line with no newline after it, so the split may not end in "".
   const reStart = bodyStart(stripped);
-  const inner = reStart ? stripped.slice(0, reStart).split(/\r?\n/).slice(1, -2).join("") : "x";
+  const headerLines = reStart ? stripped.slice(0, reStart).split(/\r?\n/) : [];
+  if (headerLines.at(-1) === "") headerLines.pop(); // header ended with a newline
+  const inner = reStart ? headerLines.slice(1, -1).join("") : "x";
   return inner.trim() === "" ? stripped.slice(reStart) : stripped;
 }
 
