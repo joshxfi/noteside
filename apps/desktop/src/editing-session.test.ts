@@ -1008,6 +1008,83 @@ describe("undo during an in-flight save", () => {
   });
 });
 
+// app.tsx's delete/pin/move flows pause autosave across their IPC (flush →
+// cancelAutosave → IPC → open on success / resumeAutosave on failure). These
+// tests play the IPC themselves by mutating "disk" between the two calls.
+describe("autosave pause", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("Mod-s during the pause writes nothing; a failed delete still keeps the edit", async () => {
+    const { session, bodies, calls } = makeSession({ "a.md": "# a" });
+    await session.open("a.md");
+    await session.cancelAutosave();
+    session.save("# a\nX");
+    await vi.runAllTimersAsync();
+    expect(calls.filter((c) => c.startsWith("save:"))).toEqual([]);
+    session.resumeAutosave();
+    await vi.runAllTimersAsync();
+    await session.flush();
+    expect(bodies.get("a.md")).toBe("# a\nX");
+  });
+
+  it("typing during the post-delete open does not recreate the note", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a", "b.md": "# b" }, {}, { "b.md": 100 });
+    await session.open("a.md");
+    await session.cancelAutosave();
+    bodies.delete("a.md"); // the delete IPC landed
+    const p = session.open("b.md");
+    session.change("# a\nT3"); // the old editor is still mounted until the read resolves
+    await vi.runAllTimersAsync();
+    await p;
+    expect(bodies.has("a.md")).toBe(false);
+    expect(session.getSnapshot().activeId).toBe("b.md");
+  });
+
+  it("typing during the post-pin reopen does not unpin", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a" }, {}, { "a.md": 100 });
+    const o = session.open("a.md");
+    await vi.advanceTimersByTimeAsync(100);
+    await o;
+    await session.cancelAutosave();
+    bodies.set("a.md", "---\npinned: true\n---\n# a"); // the pin IPC landed
+    const p = session.open("a.md");
+    await vi.advanceTimersByTimeAsync(0);
+    session.change("# a\nT3");
+    await vi.runAllTimersAsync();
+    await p;
+    expect(bodies.get("a.md")).toBe("---\npinned: true\n---\n# a");
+  });
+
+  it("a same-note goto keeps typing done during the read", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a" }, {}, { "a.md": 100 });
+    const o = session.open("a.md");
+    await vi.advanceTimersByTimeAsync(100);
+    await o;
+    // What the editor SHOWS is the seed it last remounted on (a landed save
+    // advances initialText without a remount), so record it per editorKey.
+    let key = session.getSnapshot().editorKey;
+    let mountedOn = session.getSnapshot().initialText;
+    session.subscribe(() => {
+      const s = session.getSnapshot();
+      if (s.editorKey !== key) {
+        key = s.editorKey;
+        mountedOn = s.initialText;
+      }
+    });
+    const p = session.open("a.md", 3);
+    await vi.advanceTimersByTimeAsync(0);
+    session.change("# a\nT2");
+    await vi.runAllTimersAsync();
+    await p;
+    await session.flush();
+    expect(session.getSnapshot().initialText).toBe(bodies.get("a.md"));
+    expect(bodies.get("a.md")).toBe("# a\nT2");
+    expect(mountedOn).toBe("# a\nT2"); // the goto remount shows the typed text
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+});
+
 // migrateId is the rename-on-save tail exposed for App's move-to-folder and
 // folder-rename flows: the backend already produced a new id for the same
 // content, and the session must follow it without a remount.
