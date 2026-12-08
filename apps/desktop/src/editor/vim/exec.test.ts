@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getSchema } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { history, undo } from "@tiptap/pm/history";
 import { EditorState, type Selection, TextSelection } from "@tiptap/pm/state";
 import { markdownExtensions } from "../extensions";
 import { execIntent, visualSelection, type VisualSel } from "./exec";
@@ -685,6 +686,47 @@ describe("structural edits", () => {
     const end = driveDoc(code, start, keys("$"));
     expect(end.head).toBe(start);
     expect(end.doc.child(0).textContent).toBe("\nkeep\nlast");
+  });
+
+  it("cj from a table's last row clears the row and deletes the block below — never splits it", () => {
+    const tableThen = (block: string) => `| ab |\n| --- |\n\n${block}`;
+    for (const below of ["tail text", "# cd", "tail\\\ntext"]) {
+      const doc = docOf(tableThen(below));
+      expect(doc.childCount).toBe(2);
+      const r = driveDoc(doc, "ab", [..."cjNEW", "Escape"]);
+      expect(() => r.doc.check(), below).not.toThrow();
+      expect(r.doc.childCount, below).toBe(1);
+      expect(r.doc.child(0).type.name).toBe("table");
+      expect(r.doc.textContent, below).toBe("NEW");
+    }
+    // the hard-break case really has a hard break to trip over
+    const hb = docOf(tableThen("tail\\\ntext")).child(1);
+    expect(hb.childCount).toBe(3);
+    expect(hb.child(1).type.name).toBe("hardBreak");
+  });
+
+  it("cj from a table row is ONE transaction: one undo restores the original", () => {
+    for (const below of ["tail text", "# cd", "tail\\\ntext"]) {
+      const doc = docOf(`| ab |\n| --- |\n\n${below}`);
+      let state = EditorState.create({
+        doc,
+        selection: TextSelection.create(doc, posOf(doc, "ab")),
+        plugins: [history()],
+      });
+      const res = execIntent(
+        state,
+        { kind: "operate", op: "c", motion: { t: "line", dir: 1 }, count: 1 },
+        { vsel: null, tabWidth: 2 },
+      );
+      expect(res?.tr, below).toBeTruthy();
+      state = state.apply(res!.tr!);
+      expect(() => state.doc.check()).not.toThrow();
+      expect(state.doc.textContent, below).toBe("");
+      undo(state, (tr) => {
+        state = state.apply(tr);
+      });
+      expect(state.doc.eq(doc), below).toBe(true);
+    }
   });
 });
 
