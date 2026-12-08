@@ -318,6 +318,10 @@ describe("block fidelity", () => {
 
 describe("unsupported syntax survives", () => {
   it.each([
+    "[![build](https://ci/badge.svg)](https://ci/run)",
+    "See [![b](x.png)](https://e.com) here",
+    "![plain](x.png)",
+    '![titled](x.png "T")',
     "Hi\n\n[//]: # (private comment)",
     "Text[^1]\n\n[^1]: a longer footnote with spaces",
     "Text[^n]\n\n[^n]: first line\n  continued line",

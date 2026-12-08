@@ -121,7 +121,21 @@ export function linkDestination(rawHref: string): string {
   return `<${href.replace(/[<>\\]/g, "\\$&")}>`;
 }
 
+const stockLinkParse = Link.config.parseMarkdown!;
+
 export const NsLink = Link.extend({
+  // A link whose ONLY child is an image is a linked image: the image node
+  // carries the target in `href` (image.ts), since a mark can't wrap a block
+  // image. Any other link parses as stock. (A link title on a linked image
+  // is not kept.)
+  parseMarkdown(token, helpers) {
+    const kids = token.tokens ?? [];
+    if (kids.length === 1 && kids[0].type === "image" && token.href) {
+      const [img] = helpers.parseChildren([kids[0]]);
+      if (img?.type === "image") return { ...img, attrs: { ...img.attrs, href: token.href } };
+    }
+    return stockLinkParse.call(this, token, helpers);
+  },
   renderMarkdown(node, h) {
     const href = (node.attrs?.href as string | null | undefined) ?? "";
     const title = (node.attrs?.title as string | null | undefined) ?? "";
