@@ -440,12 +440,14 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
   }
 
   function save(text: string): void {
-    autosaver.cancel(); // kill any pending debounce racing this explicit save
     if (activeId === CONFIG_ID) {
+      // No autosaver call here: the pending autosave belongs to the note held
+      // under the overlay, and cancelling it dropped that note's last edit.
       configSaved = text;
       onConfigApply(text);
       commit();
     } else if (activeId) {
+      autosaver.cancel(); // kill any pending debounce racing this explicit save
       if (autosavePausedFor === activeId) {
         // A delete/pin/move of this note is in flight. Keep the edit for
         // resumeAutosave() (the failure path) instead of writing now: a write
@@ -487,6 +489,18 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     configText = text;
     configSaved = text;
     configKey += 1;
+    // The note under the overlay may have an edit still debouncing. Seed its
+    // remount with that edit, or :q shows the older text while the pending
+    // autosave writes the newer one underneath (screen ≠ disk, buffer "clean").
+    // This serializes once per config open, never on the typing path.
+    if (activeId !== null && activeId !== CONFIG_ID && latestSaveRequest?.id === activeId) {
+      try {
+        const t = latestSaveRequest.text;
+        noteInitial = typeof t === "function" ? t() : t;
+      } catch {
+        // A serializer failure surfaces when the autosave runs; keep the old seed.
+      }
+    }
     activeId = CONFIG_ID; // overlay — the note buffer underneath is preserved for :q
     commit();
   }

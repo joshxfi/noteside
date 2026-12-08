@@ -1085,6 +1085,39 @@ describe("autosave pause", () => {
   });
 });
 
+// The config buffer is an overlay over the held note: the note's debouncing
+// edit must survive a config save, and :q must remount on that newest edit.
+describe("config overlay keeps the held edit", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("saving the config keeps the note's pending autosave", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a" });
+    await session.open("a.md");
+    session.change("# a\nT2");
+    session.openConfig("cfg");
+    session.save("cfg2");
+    const q = session.quit();
+    await vi.runAllTimersAsync();
+    await q;
+    expect(bodies.get("a.md")).toBe("# a\nT2");
+  });
+
+  it(":q before the autosave lands remounts on the newest text", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# a" });
+    await session.open("a.md");
+    session.change("# a\nT2");
+    session.openConfig("cfg");
+    const q = session.quit();
+    expect(session.getSnapshot().initialText).toBe("# a\nT2");
+    expect(session.getSnapshot().dirty).toBe(true);
+    await vi.runAllTimersAsync();
+    await q;
+    expect(bodies.get("a.md")).toBe("# a\nT2");
+    expect(session.getSnapshot().dirty).toBe(false);
+  });
+});
+
 // migrateId is the rename-on-save tail exposed for App's move-to-folder and
 // folder-rename flows: the backend already produced a new id for the same
 // content, and the session must follow it without a remount.
