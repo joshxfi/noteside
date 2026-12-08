@@ -47,6 +47,11 @@ describe("scanTopBlocks agrees with the parser", () => {
     "reference definition between paragraphs": "a [x][r]\n\n[r]: https://e.com\n\nb",
     "definition run with a repeated label":
       "para\n\n[r]: https://a.dev\n[R]: https://b.dev\n[//]: # (note)\n\nafter",
+    "footnote definition with a continuation line":
+      "Text[^n]\n\n[^n]: first line\n  continued line\n\nafter",
+    "footnote definition with an indented second paragraph":
+      "Text[^n]\n\n[^n]: first line\n\n  second paragraph\n\nafter",
+    "footnote definitions back to back": "x[^a][^b]\n\n[^a]: one\n[^b]: two\n\nafter",
     empty: "",
   };
   for (const [name, body] of Object.entries(CASES)) {

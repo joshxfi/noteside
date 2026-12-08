@@ -758,7 +758,8 @@ body {
 .av-editor.is-mod .tiptap a {
   cursor: pointer;
 }
-.av-cm .tiptap code {
+.av-cm .tiptap code,
+.av-cm .tiptap .av-fnref {
   font-family: var(--mono);
   font-size: 0.85em;
   color: var(--ink-soft);

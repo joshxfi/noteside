@@ -14,7 +14,7 @@ import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { mathExtensions } from "./math";
 import { Chords, type ChordsOptions } from "./chords";
 import { HtmlBlock } from "./html-passthrough";
-import { RefDefinition } from "./source-blocks";
+import { FootnoteDefinition, FootnoteRef, RefDefinition } from "./source-blocks";
 import { tableExtensions } from "./table";
 import { boundOrderedList, boundTaskList, orderedListFallback } from "./tokenizer-bounds";
 import { Callout } from "./callout";
@@ -148,6 +148,8 @@ export function markdownExtensions(opts?: {
     Callout,
     HtmlBlock,
     RefDefinition,
+    FootnoteDefinition,
+    FootnoteRef,
   ];
 }
 

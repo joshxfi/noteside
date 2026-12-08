@@ -129,6 +129,9 @@ const ORDERED_LEAD = /^ {0,3}\d{1,9}[.)]\s/;
 // doc as one source-chip block each (editor/source-blocks.ts).
 const LINK_DEF = /^ {0,3}\[[^\]]+\]:\s/;
 const LINK_DEF_LABEL = /^ {0,3}\[([^\]]+)\]:/;
+// GFM footnote definitions (one block each, with indented continuations).
+const FOOTNOTE_DEF = /^\[\^[^\]\s]+\]:/;
+const FOOTNOTE_CONT = /^ {2,}\S/;
 const isBlank = (l: string) => l.trim() === "";
 
 /**
@@ -163,7 +166,17 @@ export function scanTopBlocks(lines: readonly string[]): TopBlock[] {
     const line = lines[i];
     let emit = true;
 
-    if (LINK_DEF.test(line)) {
+    if (FOOTNOTE_DEF.test(line)) {
+      // a footnote definition: its line, then lines indented 2+, with blank
+      // runs only BETWEEN such lines (editor/source-blocks.ts)
+      i++;
+      for (;;) {
+        let j = i;
+        while (j < lines.length && isBlank(lines[j])) j++;
+        if (j < lines.length && FOOTNOTE_CONT.test(lines[j])) i = j + 1;
+        else break;
+      }
+    } else if (LINK_DEF.test(line)) {
       // one definition = one doc child (a refDefinition source chip), except
       // a repeated label: marked keeps only the first and drops the rest
       const label = (LINK_DEF_LABEL.exec(line) as RegExpExecArray)[1]
