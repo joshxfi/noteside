@@ -118,7 +118,10 @@ describe("scanTopBlocks (pure segmentation — parser agreement lives in goto.te
     ]);
   });
 
-  it("link reference definitions produce no block", () => {
-    expect(ranges("[ref]: https://x.dev\n\npara")).toEqual([[2, 2]]);
+  it("a link reference definition is one block", () => {
+    expect(ranges("[ref]: https://x.dev\n\npara")).toEqual([
+      [0, 0],
+      [2, 2],
+    ]);
   });
 });

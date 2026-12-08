@@ -125,8 +125,10 @@ const HR = /^ {0,3}((\* *){3,}|(- *){3,}|(_ *){3,})$/;
 const HTML_OPEN = /^ {0,3}</;
 const MATH_FENCE = /^\s*\$\$\s*$/;
 const ORDERED_LEAD = /^ {0,3}\d{1,9}[.)]\s/;
-// Link reference definitions ([ref]: url) parse into link attrs, not blocks.
+// Link reference definitions ([ref]: url) resolve their links AND stay in the
+// doc as one source-chip block each (editor/source-blocks.ts).
 const LINK_DEF = /^ {0,3}\[[^\]]+\]:\s/;
+const LINK_DEF_LABEL = /^ {0,3}\[([^\]]+)\]:/;
 const isBlank = (l: string) => l.trim() === "";
 
 /**
@@ -138,6 +140,7 @@ const isBlank = (l: string) => l.trim() === "";
  */
 export function scanTopBlocks(lines: readonly string[]): TopBlock[] {
   const blocks: TopBlock[] = [];
+  const defLabels = new Set<string>();
   // Implicit empty paragraphs for a blank-line run: interior gaps of B blanks
   // yield floor((B+1)/2)−1, boundary (leading/trailing) gaps floor(B/2) —
   // mirrors the manager's paragraph-separator counting.
@@ -161,10 +164,14 @@ export function scanTopBlocks(lines: readonly string[]): TopBlock[] {
     let emit = true;
 
     if (LINK_DEF.test(line)) {
-      // definition run — consumed by the parser, no doc child
-      emit = false;
+      // one definition = one doc child (a refDefinition source chip), except
+      // a repeated label: marked keeps only the first and drops the rest
+      const label = (LINK_DEF_LABEL.exec(line) as RegExpExecArray)[1]
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+      emit = !defLabels.has(label);
+      defLabels.add(label);
       i++;
-      while (i < lines.length && LINK_DEF.test(lines[i])) i++;
     } else if (FENCE.test(line)) {
       const marker = (FENCE.exec(line) as RegExpExecArray)[1];
       i++;

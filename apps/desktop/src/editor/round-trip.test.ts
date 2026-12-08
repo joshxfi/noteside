@@ -124,8 +124,10 @@ describe("documented normalizations (deliberate, pinned so they never surprise)"
     expect(roundTrip("Title\n=====\n\nbody")).toBe("# Title\n\nbody");
   });
 
-  it("reference links are inlined", () => {
-    expect(roundTrip("[ref][1]\n\n[1]: https://x.dev")).toBe("[ref](https://x.dev)");
+  it("used reference definitions are kept and their links inlined", () => {
+    const once = roundTrip("[ref][1]\n\n[1]: https://x.dev");
+    expect(once).toBe("[ref](https://x.dev)\n\n[1]: https://x.dev");
+    expect(roundTrip(once)).toBe(once);
   });
 
   it("bare autolinked URLs gain explicit link syntax", () => {

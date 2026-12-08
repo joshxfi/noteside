@@ -315,3 +315,15 @@ describe("block fidelity", () => {
     });
   });
 });
+
+describe("unsupported syntax survives", () => {
+  it.each(["Hi\n\n[//]: # (private comment)"])("%j is written back as it was", (md) => {
+    expect(ser(parse(md))).toBe(md);
+  });
+
+  it("a used reference definition is kept (its link is inlined)", () => {
+    const out = ser(parse("See [x][r].\n\n[r]: https://e.com"));
+    expect(out).toContain("[r]: https://e.com");
+    expect(ser(parse(out))).toBe(out);
+  });
+});
