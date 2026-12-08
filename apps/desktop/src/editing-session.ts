@@ -121,6 +121,9 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
   let noteTitle: string | null = null;
   let noteInitial = ""; // mount seed: body read at open/reload time
   let noteSaved = ""; // dirty baseline
+  // True only while noteSaved is text WE wrote (the editor's canonical
+  // serialization). A disk read seeds raw bytes, which may be non-canonical.
+  let savedIsOurs = false;
   let noteDirty = false;
   let gotoLine = 0;
   let reloadNonce = 0;
@@ -194,6 +197,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     noteTitle = null;
     noteInitial = "";
     noteSaved = "";
+    savedIsOurs = false;
     noteDirty = false;
   }
 
@@ -213,6 +217,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       // the next autosave would overwrite the newer disk content.
       if (activeId === id || (activeId === CONFIG_ID && lastNoteId === id)) {
         noteSaved = text;
+        savedIsOurs = true;
         // Keep the mount seed in lockstep with the baseline: a later remount
         // (vim toggle) must reseed from the last-saved text, not open-time text.
         noteInitial = text;
@@ -347,6 +352,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     noteTitle = null;
     noteInitial = "";
     noteSaved = "";
+    savedIsOurs = false;
     noteDirty = false;
     commit();
   }
@@ -385,6 +391,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     void Promise.resolve(backend.recordOpen(id)).catch(() => {});
     noteInitial = doc.body;
     noteSaved = doc.body;
+    savedIsOurs = false;
     noteDirty = false;
     noteTitle = doc.title;
     activeId = id;
@@ -432,7 +439,9 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       if (autosavePausedFor !== activeId) {
         autosaver.schedule(activeId, text, seq); // pinned to the buffer being edited
       }
-    } else if (writePendingFor(activeId) || differsFromSaved(text)) {
+    } else if (writePendingFor(activeId) || (savedIsOurs && differsFromSaved(text))) {
+      // The text comparison is only meaningful against text we wrote: a raw
+      // disk baseline can differ from the canonical thunk on an untouched note.
       // The editor's clean baseline lags an in-flight save: it says "clean"
       // because the doc equals the last save IT saw land, but a newer write
       // is still on its way (or already landed). Save the reverted text like
@@ -576,6 +585,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       if (doc.body !== noteSaved) {
         noteInitial = doc.body;
         noteSaved = doc.body;
+        savedIsOurs = false;
         noteTitle = doc.title;
         // Under the overlay the editor shows `config-N`, so there is nothing to
         // remount and nothing the user did to explain a toast — `:q` reseeds
