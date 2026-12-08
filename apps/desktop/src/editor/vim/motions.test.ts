@@ -8,6 +8,8 @@ import { markdownExtensions } from "../extensions";
 import { motionTarget } from "./exec";
 import {
   blockStart,
+  charBackward,
+  charForward,
   clampNormalPos,
   lineStep,
   lineUnitAt,
@@ -15,6 +17,7 @@ import {
   lineUnitSpan,
   matchPairTarget,
   seekTarget,
+  snapToChar,
   textObjectRange,
   wordTarget,
 } from "./motions";
@@ -295,5 +298,69 @@ describe("motionTarget", () => {
   it("blockStart skips a leading rule onto the first textblock", () => {
     const rule = docOf("---\n\ntext");
     expect(rule.resolve(blockStart(rule, 1)).parent.textContent).toBe("text");
+  });
+});
+
+describe("code points: charForward / charBackward / snapToChar", () => {
+  // "😀ab😀" — positions: 1 = 😀 (two units), 3 = a, 4 = b, 5 = 😀, 7 = end
+  const para = (...inline: PMNode[]): PMNode =>
+    schema.node("doc", null, [schema.node("paragraph", null, inline)]);
+  const doc = para(schema.text("😀ab😀"));
+
+  it("steps over a pair at the start, in the middle and at the end", () => {
+    expect(charForward(doc, 1, 1, 7)).toBe(3);
+    expect(charForward(doc, 3, 1, 7)).toBe(4);
+    expect(charForward(doc, 4, 1, 7)).toBe(5);
+    expect(charForward(doc, 5, 1, 7)).toBe(7);
+    expect(charForward(doc, 1, 3, 7)).toBe(5);
+    expect(charBackward(doc, 7, 1, 1)).toBe(5);
+    expect(charBackward(doc, 5, 1, 1)).toBe(4);
+    expect(charBackward(doc, 3, 1, 1)).toBe(1);
+    expect(charBackward(doc, 7, 3, 1)).toBe(3);
+  });
+
+  it("never passes its limit", () => {
+    expect(charForward(doc, 5, 9, 7)).toBe(7);
+    expect(charForward(doc, 1, 1, 2)).toBe(2);
+    expect(charBackward(doc, 3, 9, 1)).toBe(1);
+    expect(charBackward(doc, 7, 1, 6)).toBe(6);
+    expect(charForward(doc, 7, 1, 7)).toBe(7);
+    expect(charBackward(doc, 1, 1, 1)).toBe(1);
+  });
+
+  it("snaps a position inside a pair back onto the pair's start", () => {
+    expect(snapToChar(doc, 2)).toBe(1);
+    expect(snapToChar(doc, 6)).toBe(5);
+    for (const p of [0, 1, 3, 4, 5, 7, 8]) expect(snapToChar(doc, p)).toBe(p);
+  });
+
+  it("a pair split across two text nodes (a mark boundary) is still one character", () => {
+    const [hi, lo] = ["😀".charAt(0), "😀".charAt(1)];
+    const bold = schema.marks.bold.create();
+    const split = para(schema.text("a" + hi), schema.text(lo + "b", [bold]));
+    expect(charForward(split, 2, 1, 5)).toBe(4);
+    expect(charBackward(split, 4, 1, 1)).toBe(2);
+    expect(snapToChar(split, 3)).toBe(2);
+  });
+
+  it("an inline atom counts as one character", () => {
+    const math = schema.nodes.inlineMath.create({ latex: "x" });
+    const atoms = para(schema.text("a"), math, schema.text("😀"));
+    // 1 = a, 2 = math, 3 = 😀, 5 = end
+    expect(charForward(atoms, 1, 1, 5)).toBe(2);
+    expect(charForward(atoms, 2, 1, 5)).toBe(3);
+    expect(charForward(atoms, 3, 1, 5)).toBe(5);
+    expect(charBackward(atoms, 5, 1, 1)).toBe(3);
+    expect(charBackward(atoms, 3, 1, 1)).toBe(2);
+    expect(snapToChar(atoms, 3)).toBe(3);
+    expect(snapToChar(atoms, 4)).toBe(3);
+  });
+
+  it("clampNormalPos steps back over a whole emoji at the line end", () => {
+    expect(clampNormalPos(doc, 7)).toBe(5);
+    expect(clampNormalPos(doc, 6)).toBe(5);
+    const code = docOf("```\nok😀\nx\n```");
+    const nl = posOf(code, "ok") + 4; // on the \n after the emoji
+    expect(clampNormalPos(code, nl)).toBe(nl - 2);
   });
 });

@@ -28,7 +28,7 @@ import {
   type VimState,
   type VisualKind,
 } from "./machine";
-import { clampNormalPos, lineUnitAt, textblockPosNear } from "./motions";
+import { charBackward, charForward, clampNormalPos, lineUnitAt, textblockPosNear } from "./motions";
 
 export interface VimOptions {
   /** Insert-escape sequence (e.g. "jk"); read live per keypress. */
@@ -431,7 +431,8 @@ export const Vim = Extension.create<VimOptions>({
         const s = editor.state;
         const $h = s.selection.$head;
         if (s.selection.empty && $h.parent.isTextblock && $h.parentOffset > 0) {
-          editor.view.dispatch(mark(s.tr.setSelection(TextSelection.create(s.doc, $h.pos - 1))));
+          const back = charBackward(s.doc, $h.pos, 1, $h.start());
+          editor.view.dispatch(mark(s.tr.setSelection(TextSelection.create(s.doc, back))));
         }
       }
       editor.view.dispatch(mark(closeHistory(editor.state.tr)));
@@ -505,7 +506,9 @@ export const Vim = Extension.create<VimOptions>({
       const $head = state.selection.$head;
       const tr = state.tr;
       if (state.selection.empty && $head.parent.isTextblock && $head.parentOffset > 0) {
-        tr.setSelection(TextSelection.create(state.doc, $head.pos - 1));
+        tr.setSelection(
+          TextSelection.create(state.doc, charBackward(state.doc, $head.pos, 1, $head.start())),
+        );
       }
       setMode("normal", tr);
     };
@@ -657,7 +660,10 @@ export const Vim = Extension.create<VimOptions>({
           const $head = state.doc.resolve(head);
           if ($head.parent.isTextblock && $head.parentOffset < $head.parent.content.size) {
             return DecorationSet.create(state.doc, [
-              Decoration.inline(head, head + 1, { class: "av-vim-caret" }),
+              // the whole character: a surrogate pair is two positions wide
+              Decoration.inline(head, charForward(state.doc, head, 1, $head.end()), {
+                class: "av-vim-caret",
+              }),
             ]);
           }
           const widget = document.createElement("span");
