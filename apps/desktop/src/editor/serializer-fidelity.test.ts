@@ -215,6 +215,10 @@ describe("block fidelity", () => {
     const t = parse(ser(d)).content!.find((n) => n.type === "table")!;
     return t.content![1].content!;
   };
+  const listItems = (md: string): number => {
+    const list = parse(md).content!.find((n) => /List$/.test(n.type ?? ""))!;
+    return list.content!.length;
+  };
 
   describe("code fences", () => {
     it.each(["a\n```\nb", "```js\nx\n```"])("code text %j survives", (t) => {
@@ -280,6 +284,26 @@ describe("block fidelity", () => {
 
     it("a pipe inside a code span does not widen the table", () => {
       expect(ser(parse("| a |\n| --- |\n| `c|d` | e |"))).toMatch(/^\n?\| a +\| +\|\n/);
+    });
+  });
+
+  describe("empty list items", () => {
+    it("an empty ordered item keeps its place", () => {
+      const out = ser(parse("Steps:\n\n1.\n2. b"));
+      expect(out).toMatch(/^Steps:\n\n1\.\s*\n2\. b/);
+      expect(listItems(out)).toBe(2);
+    });
+
+    it("a task list with an empty item keeps 2 items", () => {
+      expect(listItems(ser(parse("- [ ]\n- [ ] b")))).toBe(2);
+    });
+
+    // Known, separate bug (not the ordered-list parse gap): the bullet parse
+    // already keeps the empty item, but it is WRITTEN as `- ` with a trailing
+    // space, and `- \n- b` reopens as paragraph text `- ` plus a one-item
+    // list. Flip to `it` when the bullet serializer is fixed.
+    it.fails("an empty bullet item keeps 2 items", () => {
+      expect(listItems(ser(parse("-\n- b")))).toBe(2);
     });
   });
 });
