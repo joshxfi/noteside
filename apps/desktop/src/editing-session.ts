@@ -378,6 +378,24 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     commit();
   }
 
+  // Serializes only on a clean report (an undo back to the saved doc), never
+  // on an ordinary keystroke — see AGENTS.md's "no serialization on the typing path".
+  const materialize = (text: string | (() => string)): string =>
+    typeof text === "function" ? text() : text;
+  // A serializer throw counts as "differs": the save is scheduled and the
+  // autosaver's onMaterializeError reports the failure when it runs.
+  const differsFromSaved = (text: string | (() => string)): boolean => {
+    try {
+      return materialize(text) !== noteSaved;
+    } catch {
+      return true;
+    }
+  };
+  const writePendingFor = (id: string): boolean => {
+    for (const t of liveTargets) if (t.id === id) return true;
+    return false;
+  };
+
   function change(text: string | (() => string), dirty?: boolean): void {
     if (activeId === null || activeId === CONFIG_ID) return; // config never autosaves
     const seq = ++editSeq;
@@ -387,6 +405,16 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       if (autosavePausedFor !== activeId) {
         autosaver.schedule(activeId, text, seq); // pinned to the buffer being edited
       }
+    } else if (writePendingFor(activeId) || differsFromSaved(text)) {
+      // The editor's clean baseline lags an in-flight save: it says "clean"
+      // because the doc equals the last save IT saw land, but a newer write
+      // is still on its way (or already landed). Save the reverted text like
+      // any edit, or disk keeps the text the user just undid.
+      latestSaveRequest = { id: activeId, text, seq };
+      if (autosavePausedFor !== activeId) autosaver.schedule(activeId, text, seq);
+      noteDirty = true;
+      commit();
+      return;
     } else {
       autosaver.cancel(); // undo-to-saved should not land a redundant autosave
       latestSaveRequest = null;
