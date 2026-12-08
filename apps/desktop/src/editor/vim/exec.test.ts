@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getSchema } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { EditorState, type Selection, TextSelection } from "@tiptap/pm/state";
 import { markdownExtensions } from "../extensions";
 import { execIntent, visualSelection, type VisualSel } from "./exec";
 import { feedKey, initialVimState, type VimMode, type VimState } from "./machine";
@@ -41,9 +41,15 @@ function drive(source: string, at: string | number, keys: string[], tabWidth = 2
   return driveDoc(docOf(source), at, keys, tabWidth);
 }
 
-function driveDoc(doc: PMNode, at: string | number, keys: string[], tabWidth = 2) {
+function driveDoc(
+  doc: PMNode,
+  at: string | number,
+  keys: string[],
+  tabWidth = 2,
+  select: (doc: PMNode, pos: number) => Selection = (d, p) => TextSelection.create(d, p),
+) {
   const pos = typeof at === "number" ? at : posOf(doc, at);
-  let state = EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
+  let state = EditorState.create({ doc, selection: select(doc, pos) });
   let vim: VimState = initialVimState;
   let vsel = null as VisualSel | null;
   let mode: VimMode = "normal";
@@ -660,6 +666,25 @@ describe("surrogate pairs", () => {
       expect(loneSurrogate(r.doc), where).toBeNull();
       expect(midPair(r.doc, r.state.selection.head), where).toBe(false);
     }
+  });
+});
+
+describe("structural edits", () => {
+  it("an empty FIRST line of a code block is its own line (dd, J, $)", () => {
+    const code = schema.node("doc", null, [
+      schema.node("codeBlock", null, [schema.text("\nkeep\nlast")]),
+    ]);
+    const start = 1; // the block's first position: the empty line
+    const dd = driveDoc(code, start, keys("dd"));
+    expect(() => dd.doc.check()).not.toThrow();
+    expect(dd.doc.child(0).textContent).toBe("keep\nlast");
+    // vim's J on an empty line joins the next one with no separator
+    const j = driveDoc(code, start, keys("J"));
+    expect(() => j.doc.check()).not.toThrow();
+    expect(j.doc.child(0).textContent).toBe("keep\nlast");
+    const end = driveDoc(code, start, keys("$"));
+    expect(end.head).toBe(start);
+    expect(end.doc.child(0).textContent).toBe("\nkeep\nlast");
   });
 });
 

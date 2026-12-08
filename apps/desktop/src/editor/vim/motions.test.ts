@@ -71,6 +71,14 @@ describe("lineUnitAt", () => {
     expect(doc.textBetween(unit.from, unit.to)).toBe("line two");
   });
 
+  it("an empty FIRST source line of a code block is its own line, not line 2", () => {
+    const doc = schema.node("doc", null, [
+      schema.node("codeBlock", null, [schema.text("\nkeep\nlast")]),
+    ]);
+    const start = 1;
+    expect(lineUnitAt(doc, start)).toEqual({ from: start, to: start, kind: "codeline" });
+  });
+
   it("a table row is the unit inside tables", () => {
     const doc = docOf("| a | b |\n| --- | --- |\n| one | two |");
     const unit = lineUnitAt(doc, posOf(doc, "one"));
