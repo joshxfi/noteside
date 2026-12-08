@@ -671,6 +671,18 @@ describe("surrogate pairs", () => {
 });
 
 describe("structural edits", () => {
+  /** A paragraph's text for every paragraph sitting directly in a list item. */
+  const itemTexts = (doc: PMNode): string[] => {
+    const out: string[] = [];
+    doc.descendants((node, _pos, parent) => {
+      if (node.type.name === "paragraph" && parent?.type.name === "listItem") {
+        out.push(node.textContent);
+      }
+      return true;
+    });
+    return out;
+  };
+  const count = (xs: string[], x: string): number => xs.filter((t) => t === x).length;
   it("an empty FIRST line of a code block is its own line (dd, J, $)", () => {
     const code = schema.node("doc", null, [
       schema.node("codeBlock", null, [schema.text("\nkeep\nlast")]),
@@ -726,6 +738,26 @@ describe("structural edits", () => {
         state = state.apply(tr);
       });
       expect(state.doc.eq(doc), below).toBe(true);
+    }
+  });
+
+  it("yank / delete + paste across list nesting depths keeps the document valid", () => {
+    const src = "- a\n  - b\n- c";
+    for (const k of [["2", "y", "y", "p"], keys("yjp"), keys("Vjyp")]) {
+      const r = drive(src, "b", k);
+      expect(() => r.doc.check(), k.join("")).not.toThrow();
+      const items = itemTexts(r.doc);
+      expect(count(items, "b"), k.join("")).toBe(2);
+      expect(count(items, "c"), k.join("")).toBe(2);
+      expect(count(items, "a"), k.join("")).toBe(1);
+    }
+    for (const k of [["2", "d", "d", "p"], keys("Vjdp")]) {
+      const r = drive(src, "b", k);
+      expect(() => r.doc.check(), k.join("")).not.toThrow();
+      const items = itemTexts(r.doc);
+      expect(count(items, "b"), k.join("")).toBe(1);
+      expect(count(items, "c"), k.join("")).toBe(1);
+      expect(count(items, "a"), k.join("")).toBe(1);
     }
   });
 });
