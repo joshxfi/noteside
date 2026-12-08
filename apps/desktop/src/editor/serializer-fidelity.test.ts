@@ -141,4 +141,50 @@ describe("inline fidelity", () => {
       expect(ser(parse("```\n$a$\n```"))).toBe("```\n$a$\n```");
     });
   });
+
+  describe("marks around code", () => {
+    it.each(["*`x`*", "~~`x`~~", "**`x`**"])("%j is written back as it was", (md) => {
+      expect(ser(parse(md))).toBe(md);
+    });
+  });
+
+  describe("backticks in code", () => {
+    const code = (text: string): JSONContent => ({
+      type: "text",
+      text,
+      marks: [{ type: "code" }],
+    });
+
+    it.each(["a`b", "`x`"])("code text %j survives", (t) => {
+      survives(doc(p(code(t))));
+    });
+
+    it("a double-backtick span is kept", () => {
+      expect(ser(parse("Use `` `x` `` here"))).toBe("Use `` `x` `` here");
+    });
+
+    it("code without backticks keeps single-backtick fences", () => {
+      expect(ser(doc(p("see ", code("a b"), " ok")))).toBe("see `a b` ok");
+    });
+  });
+
+  describe("link destinations", () => {
+    const link = (text: string, href: string): JSONContent => ({
+      type: "text",
+      text,
+      marks: [{ type: "link", attrs: { href } }],
+    });
+
+    it.each(["my file.md", "a(b).md", "a)b.md", "tab\there.md"])("href %j survives", (href) => {
+      survives(doc(p(link("doc", href))));
+    });
+
+    it("an angle-bracket destination is kept", () => {
+      expect(ser(parse("[doc](<my file.md>)"))).toBe("[doc](<my file.md>)");
+    });
+
+    it("a plain destination is written bare", () => {
+      expect(ser(parse("[doc](https://e.com/a(b))"))).toBe("[doc](https://e.com/a(b))");
+    });
+  });
 });

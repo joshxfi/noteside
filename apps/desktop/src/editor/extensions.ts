@@ -27,11 +27,14 @@ import { SlashMenu } from "./slash-menu";
 import { TableToolbar } from "./table-toolbar";
 import { Vim, type VimOptions } from "./vim";
 import { installMarkdownEscapes } from "./markdown-escapes";
+import { NsCode, NsLink, installCodeFences } from "./inline-marks";
 
-// Text escapes @tiptap/markdown has no hook for (a `$` pair that would reopen
-// as math). A global prototype wrap, so bare test managers serialize like the
-// app's; see markdown-escapes.ts.
+// Serializer fixes @tiptap/markdown has no hook for: a `$` pair that would
+// reopen as math, and a code span's fence sized to its text. Global prototype
+// wraps, so bare test managers serialize like the app's; see
+// markdown-escapes.ts and inline-marks.ts.
 installMarkdownEscapes();
+installCodeFences();
 
 export interface ExtensionOpts {
   chords: ChordsOptions;
@@ -84,11 +87,9 @@ export function markdownExtensions(opts?: {
 }) {
   return [
     StarterKit.configure({
-      link: {
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
-      },
+      // Re-added below with save fidelity fixes (inline-marks.ts).
+      code: false,
+      link: false,
       ...(opts?.codeBlock === false ? { codeBlock: false as const } : {}),
       ...(opts?.undoRedo ? { undoRedo: opts.undoRedo } : {}),
       // Re-added below with a linear-time tokenizer (tokenizer-bounds.ts).
@@ -97,6 +98,12 @@ export function markdownExtensions(opts?: {
       paragraph: false,
     }),
     NsParagraph,
+    NsCode,
+    NsLink.configure({
+      openOnClick: false,
+      autolink: true,
+      linkOnPaste: true,
+    }),
     BoundOrderedList,
     Markdown.configure({
       // A private parser per editor. Left unset, every MarkdownManager uses
