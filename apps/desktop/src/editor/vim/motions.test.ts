@@ -12,6 +12,7 @@ import {
   charForward,
   clampNormalPos,
   lineStep,
+  lineTextRange,
   lineUnitAt,
   lineUnits,
   lineUnitSpan,
@@ -77,6 +78,18 @@ describe("lineUnitAt", () => {
     ]);
     const start = 1;
     expect(lineUnitAt(doc, start)).toEqual({ from: start, to: start, kind: "codeline" });
+  });
+
+  it("ON a leaf block the text line is empty — even inside a list item", () => {
+    const rule = docOf("---\n\nfoo bar");
+    expect(lineTextRange(rule, 0)).toEqual({ from: 0, to: 0 });
+    const listed = docOf("- hello\n\n  ![i](a.png)");
+    let img = -1;
+    listed.descendants((node, pos) => {
+      if (node.type.name === "image") img = pos;
+      return img === -1;
+    });
+    expect(lineTextRange(listed, img)).toEqual({ from: img, to: img });
   });
 
   it("a table row is the unit inside tables", () => {

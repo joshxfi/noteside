@@ -7,7 +7,13 @@
 // scrolling, undo/redo and `.` are the extension's business.
 import { Fragment, Slice, type Node as PMNode, type NodeType } from "@tiptap/pm/model";
 import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
-import { EditorState, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import {
+  EditorState,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { ReplaceStep, replaceStep } from "@tiptap/pm/transform";
 import type { Intent, Motion, Operator, VisualKind } from "./machine";
 import {
@@ -697,7 +703,12 @@ function wordAtCaret(doc: PMNode, pos: number): string | null {
 export function execIntent(state: EditorState, intent: Intent, env: ExecEnv): ExecResult | null {
   const doc = state.doc;
   const vsel = env.vsel;
-  const head = vsel ? vsel.head : state.selection.head;
+  // A selected leaf BLOCK (rule, image, math, raw-HTML chip) is the cursor's
+  // line: its NodeSelection head sits AFTER it, which resolves into the next
+  // textblock and let charwise commands edit the neighbouring line.
+  const sel = state.selection;
+  const onLeaf = sel instanceof NodeSelection && sel.node.isLeaf && sel.node.isBlock;
+  const head = vsel ? vsel.head : onLeaf ? sel.from : sel.head;
 
   switch (intent.kind) {
     case "move": {

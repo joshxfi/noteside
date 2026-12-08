@@ -7,7 +7,7 @@ import { getSchema } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { history, undo } from "@tiptap/pm/history";
-import { EditorState, type Selection, TextSelection } from "@tiptap/pm/state";
+import { EditorState, NodeSelection, type Selection, TextSelection } from "@tiptap/pm/state";
 import { markdownExtensions } from "../extensions";
 import { execIntent, visualSelection, type VisualSel } from "./exec";
 import { feedKey, initialVimState, type VimMode, type VimState } from "./machine";
@@ -683,6 +683,16 @@ describe("structural edits", () => {
     return out;
   };
   const count = (xs: string[], x: string): number => xs.filter((t) => t === x).length;
+  /** Some textblock reads exactly `text`. */
+  const hasBlock = (doc: PMNode, text: string): boolean => {
+    let found = false;
+    doc.descendants((node) => {
+      if (node.isTextblock && node.textContent === text) found = true;
+      return !found;
+    });
+    return found;
+  };
+
   it("an empty FIRST line of a code block is its own line (dd, J, $)", () => {
     const code = schema.node("doc", null, [
       schema.node("codeBlock", null, [schema.text("\nkeep\nlast")]),
@@ -759,6 +769,32 @@ describe("structural edits", () => {
       expect(count(items, "c"), k.join("")).toBe(1);
       expect(count(items, "a"), k.join("")).toBe(1);
     }
+  });
+
+  it("with a leaf block selected, charwise commands leave the neighbouring line alone", () => {
+    const doc = docOf("---\n\nfoo bar");
+    expect(doc.child(0).type.name).toBe("horizontalRule");
+    const onRule = (d: PMNode, p: number) => NodeSelection.create(d, p);
+    // x included: it never reaches into the paragraph below either
+    for (const k of [["D"], ["x"], keys("de"), [..."cwX", "Escape"], keys("rZ")]) {
+      const r = driveDoc(doc, 0, k, 2, onRule);
+      expect(() => r.doc.check(), k.join("")).not.toThrow();
+      expect(hasBlock(r.doc, "foo bar"), k.join("")).toBe(true);
+    }
+    // linewise commands still act on the leaf's own line
+    const dd = driveDoc(doc, 0, keys("dd"), 2, onRule);
+    expect(dd.md).toBe("foo bar");
+    const listed = docOf("- hello\n\n  ![i](a.png)");
+    let imgPos = -1;
+    listed.descendants((node, pos) => {
+      if (node.type.name === "image") imgPos = pos;
+      return imgPos === -1;
+    });
+    expect(imgPos).toBeGreaterThan(-1);
+    expect(listed.resolve(imgPos).parent.type.name).toBe("listItem");
+    const r = driveDoc(listed, imgPos, keys("d0"), 2, onRule);
+    expect(() => r.doc.check()).not.toThrow();
+    expect(hasBlock(r.doc, "hello")).toBe(true);
   });
 });
 

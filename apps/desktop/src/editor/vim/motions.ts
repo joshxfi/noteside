@@ -238,6 +238,11 @@ export function lineTextRange(doc: PMNode, pos: number): Range {
     return { from: u.from, to: u.to };
   }
   if (!$pos.parent.isTextblock) {
+    // ON a leaf block (a selected rule or image): a line with no text, even
+    // when the leaf sits in a list item whose unit would resolve to the
+    // item's paragraph — charwise commands must have nothing to act on
+    const after = $pos.nodeAfter;
+    if (after && after.isLeaf && after.isBlock) return { from: $pos.pos, to: $pos.pos };
     const u = lineUnitAt(doc, pos);
     const inner = firstTextblockInside(doc.nodeAt(u.from) ?? doc, u.from);
     if (inner === null) return { from: u.from, to: u.from };
