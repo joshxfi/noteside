@@ -1089,11 +1089,11 @@ body {
   color: var(--ink);
   font: inherit;
 }
-.av-slash-row:hover {
-  background: var(--paper-2);
-}
+/* Hover moves the selection (slash-menu.ts), so there is no separate hover
+   style: one row is lit at a time, the way .fnd-row.is-sel looks. */
 .av-slash-row.is-selected {
-  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
 }
 .av-slash-hint {
   font-family: var(--mono);
