@@ -43,8 +43,11 @@ import { Onboarding } from "./components/onboarding";
 import { scrollRowIntoView } from "./components/list-nav";
 import {
   cheatsheetCommands,
+  type ChordOverrides,
   chordLabel,
+  COMMAND_BY_ID,
   type Command,
+  effectiveChord,
   leaderCommands,
   paletteCommands,
   withChordOverrides,
@@ -179,6 +182,20 @@ function readLastNote(notebook: string): string | null {
   } catch {
     return null;
   }
+}
+
+// Tooltips and hints show the chord the user actually has: a `bind` override,
+// the platform's modifier glyphs, or nothing at all for an unbound command.
+/** A command's current chord as a label ("⌘P", "Ctrl+P"); "" when unbound. */
+function shortcutFor(id: string, chords?: ChordOverrides): string {
+  const c = COMMAND_BY_ID[id];
+  const chord = c ? effectiveChord(c, chords) : undefined;
+  return chord ? chordLabel(chord) : "";
+}
+/** "search (⌘P)", or plain "search" when the command has no chord. */
+function tip(label: string, id: string, chords?: ChordOverrides): string {
+  const keys = shortcutFor(id, chords);
+  return keys ? `${label} (${keys})` : label;
 }
 
 type Status = "boot" | "no-notebook" | "ready";
@@ -777,6 +794,7 @@ const Sidebar = memo(function Sidebar({
   onNew,
   onNewFolder,
   onSettings,
+  chords,
   notebookName,
   onSwitchNotebook,
   updateAvailable,
@@ -786,6 +804,8 @@ const Sidebar = memo(function Sidebar({
   open: boolean;
   rows: SidebarRow[];
   activeId: string | null;
+  /** The user's chord overrides, for the tooltips (a stable reference). */
+  chords?: ChordOverrides;
   /** The open notebook's folder name (null before one loads) — the brand's subline. */
   notebookName: string | null;
   onSwitchNotebook: () => void;
@@ -876,7 +896,7 @@ const Sidebar = memo(function Sidebar({
             <button
               type="button"
               className="av-brandsub av-notebook"
-              title="switch notebook (⌘O)"
+              title={tip("switch notebook", "notebooks", chords)}
               onClick={onSwitchNotebook}
             >
               <IconFolderOpen size={11} aria-hidden="true" />
@@ -897,7 +917,7 @@ const Sidebar = memo(function Sidebar({
               path to a FIRST folder (every other one hangs off an existing
               folder header or a note's menu). */}
           <div className="av-sidefoot-row">
-            <button className="av-config" onClick={onNew}>
+            <button className="av-config" title={tip("New note", "new", chords)} onClick={onNew}>
               <IconPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
               New note
             </button>
@@ -910,7 +930,11 @@ const Sidebar = memo(function Sidebar({
               <IconFolderPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
             </button>
           </div>
-          <button className="av-config" onClick={onSettings}>
+          <button
+            className="av-config"
+            title={tip("Settings", "settings", chords)}
+            onClick={onSettings}
+          >
             <IconAdjustmentsHorizontal className="av-cfg-glyph" size={15} aria-hidden="true" />
             Settings
             {updateAvailable && (
@@ -958,6 +982,7 @@ function EmptyState({
   onNew,
   onFind,
   onCommands,
+  chords,
 }: {
   onReopen: () => void;
   hasClosed: boolean;
@@ -966,7 +991,19 @@ function EmptyState({
   onNew: () => void;
   onFind: () => void;
   onCommands: () => void;
+  chords?: ChordOverrides;
 }) {
+  // Each hint follows a rebind and drops out when its command is unbound.
+  const hints = (
+    [
+      ["find", "find a note"],
+      ["new", "new note"],
+      ["cheatsheet", "all shortcuts"],
+    ] as const
+  )
+    .filter(([id]) => !(notebookEmpty && id === "find"))
+    .map(([id, label]) => ({ keys: shortcutFor(id, chords), label }))
+    .filter((h) => h.keys);
   return (
     <div className="av-empty">
       <div className="av-mark" aria-label="Noteside">
@@ -1011,10 +1048,16 @@ function EmptyState({
           All commands
         </button>
       </div>
-      <div className="av-empty-keys">
-        <kbd>{chordLabel("Mod-p")}</kbd> find a note · <kbd>{chordLabel("Mod-n")}</kbd> new note ·{" "}
-        <kbd>{chordLabel("Mod-/")}</kbd> all shortcuts
-      </div>
+      {hints.length > 0 && (
+        <div className="av-empty-keys">
+          {hints.map((h, i) => (
+            <span key={h.label}>
+              {i > 0 && " · "}
+              <kbd>{h.keys}</kbd> {h.label}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -2384,7 +2427,7 @@ export function App() {
           <button
             className="av-iconbtn av-navtoggle"
             onClick={toggleNav}
-            title={`toggle sidebar (${chordLabel("Mod-b")})`}
+            title={tip("toggle sidebar", "nav", cfg.chords)}
             aria-label="toggle sidebar"
           >
             <IconLayoutSidebar size={15} aria-hidden="true" />
@@ -2392,7 +2435,7 @@ export function App() {
           <button
             className="av-iconbtn"
             onClick={() => openFinder("all")}
-            title={`search (${chordLabel("Mod-p")})`}
+            title={tip("search", "find", cfg.chords)}
             aria-label="search"
           >
             <IconSearch size={15} aria-hidden="true" />
@@ -2400,7 +2443,7 @@ export function App() {
           <button
             className="av-iconbtn"
             onClick={() => setNotebookSwitcherOpen(true)}
-            title={`switch notebook (${chordLabel("Mod-o")})`}
+            title={tip("switch notebook", "notebooks", cfg.chords)}
             aria-label="switch notebook"
           >
             <IconBooks size={15} aria-hidden="true" />
@@ -2408,7 +2451,7 @@ export function App() {
           <button
             className="av-iconbtn"
             onClick={() => setCmdSearchOpen(true)}
-            title={`commands (${chordLabel("Mod-Shift-P")})`}
+            title={tip("commands", "commands", cfg.chords)}
             aria-label="commands"
           >
             <IconSquareChevronRight size={15} aria-hidden="true" />
@@ -2417,7 +2460,7 @@ export function App() {
             <button
               className="av-iconbtn"
               onClick={onNewNote}
-              title={`new note (${chordLabel("Mod-n")})`}
+              title={tip("new note", "new", cfg.chords)}
               aria-label="new note"
             >
               <IconPlus size={15} aria-hidden="true" />
@@ -2429,7 +2472,7 @@ export function App() {
             <button
               className="av-iconbtn"
               onClick={openSettings}
-              title="settings"
+              title={tip("settings", "settings", cfg.chords)}
               aria-label="settings"
             >
               <IconAdjustmentsHorizontal size={15} aria-hidden="true" />
@@ -2470,6 +2513,7 @@ export function App() {
               onNew={onNewNote}
               onNewFolder={onNewFolder}
               onSettings={openSettings}
+              chords={cfg.chords}
               updateAvailable={update?.kind === "available"}
               width={cfg.sidebarWidth}
               onResizeEnd={onSidebarResize}
@@ -2525,6 +2569,7 @@ export function App() {
               <EmptyState
                 hasClosed={!!s.lastNoteId}
                 notebookEmpty={notes.length === 0}
+                chords={cfg.chords}
                 onReopen={() => session.reopenLast()}
                 onNew={onNewNote}
                 onFind={() => openFinder("all")}
