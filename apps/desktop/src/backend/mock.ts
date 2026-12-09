@@ -27,7 +27,27 @@ interface Notebook {
   folders: Set<string>;
   lastOpened: number;
 }
-type Seed = { path: string; title: string; body: string; tag?: string };
+/** `updated` is the seed's relative age ("2h ago", "yesterday"), as data.ts writes it. */
+type Seed = { path: string; title: string; body: string; tag?: string; updated?: string };
+
+const MINUTE = 60_000;
+const AGE_UNIT: Record<string, number> = {
+  m: MINUTE,
+  h: 60 * MINUTE,
+  d: 24 * 60 * MINUTE,
+  w: 7 * 24 * 60 * MINUTE,
+};
+
+/** A seed's age in ms ("just now" → 0, "3d ago" → 3 days). Null when the
+ *  text isn't one of those shapes. */
+export function seedAge(updated: string | undefined): number | null {
+  if (updated === undefined) return null;
+  const t = updated.trim().toLowerCase();
+  if (t === "just now") return 0;
+  if (t === "yesterday") return AGE_UNIT.d;
+  const m = /^(\d+)\s*([mhdw]) ago$/.exec(t);
+  return m ? Number(m[1]) * AGE_UNIT[m[2]] : null;
+}
 
 /** "a/b/c" → ["a", "a/b", "a/b/c"]; "" → []. */
 function dirPrefixes(dir: string): string[] {
@@ -62,7 +82,10 @@ function seedRecs(notes: Seed[], baseTime: number): Map<string, Rec> {
         title: n.title,
         tags: n.tag ? [n.tag] : [],
         created: null,
-        updated: baseTime - i * 3_600_000,
+        // The seed's own age when it has one (so the sidebar's "3d ago"
+        // matches the demo copy), else one hour per position. Minus `i` ms so
+        // two seeds of the same age keep their array order.
+        updated: baseTime - (seedAge(n.updated) ?? i * 3_600_000) - i,
         pinned: false,
       },
       body: n.body,

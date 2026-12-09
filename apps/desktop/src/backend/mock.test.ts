@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mockBackend, setPinnedBody } from "./mock";
+import { mockBackend, seedAge, setPinnedBody } from "./mock";
 
 // The mock backs browser dev + the landing demo; the live Rust search is tested
 // separately (cargo test). These cover the mock's behavioral parity.
@@ -8,6 +8,24 @@ describe("mock backend", () => {
     const notes = await mockBackend.listNotes();
     expect(notes.length).toBeGreaterThan(0);
     expect(notes.some((n) => n.path === "welcome.md")).toBe(true);
+  });
+
+  it("seeds each note's age from its data.ts label, welcome newest", async () => {
+    const notes = await mockBackend.listNotes();
+    expect(notes[0]?.path).toBe("welcome.md");
+    const age = (path: string) => notes.find((n) => n.path === path)?.updated ?? 0;
+    // "1d ago" is newer than "3d ago", whatever the array order says
+    expect(age("work/meeting-notes.md")).toBeGreaterThan(age("work/lighthouse.md"));
+    expect(age("journal/morning-pages.md")).toBeGreaterThan(age("journal/2026-06-11.md"));
+  });
+
+  it("seedAge reads the demo's relative ages", () => {
+    expect(seedAge("just now")).toBe(0);
+    expect(seedAge("30m ago")).toBe(30 * 60_000);
+    expect(seedAge("yesterday")).toBe(seedAge("1d ago"));
+    expect(seedAge("2w ago")).toBe(14 * 86_400_000);
+    expect(seedAge("soon")).toBeNull();
+    expect(seedAge(undefined)).toBeNull();
   });
 
   it("fuzzy file search matches by path with positions", async () => {
