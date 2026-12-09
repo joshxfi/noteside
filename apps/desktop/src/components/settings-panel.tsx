@@ -68,6 +68,44 @@ function Row({
   );
 }
 
+/** A −/value/+/reset stepper. `step` is the row's own keyboard cycle (which
+ *  clamps), so a click and an h/l press always land on the same value. */
+function Stepper({
+  name,
+  value,
+  step,
+  isDefault,
+  reset,
+}: {
+  /** Lowercase setting name for the buttons' accessible labels. */
+  name: string;
+  value: string;
+  step: (d: number) => void;
+  isDefault: boolean;
+  reset: () => void;
+}) {
+  return (
+    <div className="set-stepper">
+      <button tabIndex={-1} aria-label={"Decrease " + name} onClick={() => step(-1)}>
+        −
+      </button>
+      <span>{value}</span>
+      <button tabIndex={-1} aria-label={"Increase " + name} onClick={() => step(1)}>
+        +
+      </button>
+      <button
+        tabIndex={-1}
+        title="Reset to default"
+        aria-label={"Reset " + name}
+        disabled={isDefault}
+        onClick={reset}
+      >
+        ⟲
+      </button>
+    </div>
+  );
+}
+
 export interface SettingsPanelProps {
   cfg: Config;
   setCfg: (patch: Partial<Config>) => void;
@@ -310,31 +348,20 @@ export function SettingsPanel({
               <span className="set-selectarrow">▾</span>
             </span>
           </Row>
-          <Row idx={idx("fontSize")} focus={cur} setFocus={setFocus} label="Font size">
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ fontSize: Math.max(16, cfg.fontSize - 1) })}
-              >
-                −
-              </button>
-              <span>{cfg.fontSize}px</span>
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ fontSize: Math.min(28, cfg.fontSize + 1) })}
-              >
-                +
-              </button>
-              <button
-                tabIndex={-1}
-                title="reset to default"
-                aria-label="reset font size"
-                disabled={cfg.fontSize === CONFIG_DEFAULTS.fontSize}
-                onClick={() => setCfg({ fontSize: CONFIG_DEFAULTS.fontSize })}
-              >
-                ⟲
-              </button>
-            </div>
+          <Row
+            idx={idx("fontSize")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Font size"
+            hint="text in your notes"
+          >
+            <Stepper
+              name="font size"
+              value={cfg.fontSize + "px"}
+              step={cycles.fontSize}
+              isDefault={cfg.fontSize === CONFIG_DEFAULTS.fontSize}
+              reset={() => setCfg({ fontSize: CONFIG_DEFAULTS.fontSize })}
+            />
           </Row>
           <Row
             idx={idx("uiScale")}
@@ -343,92 +370,43 @@ export function SettingsPanel({
             label="Interface size"
             hint="scales the app, not the editor"
           >
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    uiScale: Math.max(
-                      0.9,
-                      Math.min(1.3, Math.round((cfg.uiScale - 0.05) * 20) / 20),
-                    ),
-                  })
-                }
-              >
-                −
-              </button>
-              <span>{Math.round(cfg.uiScale * 100)}%</span>
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    uiScale: Math.max(
-                      0.9,
-                      Math.min(1.3, Math.round((cfg.uiScale + 0.05) * 20) / 20),
-                    ),
-                  })
-                }
-              >
-                +
-              </button>
-              <button
-                tabIndex={-1}
-                title="reset to default"
-                aria-label="reset interface size"
-                disabled={cfg.uiScale === CONFIG_DEFAULTS.uiScale}
-                onClick={() => setCfg({ uiScale: CONFIG_DEFAULTS.uiScale })}
-              >
-                ⟲
-              </button>
-            </div>
+            <Stepper
+              name="interface size"
+              value={Math.round(cfg.uiScale * 100) + "%"}
+              step={cycles.uiScale}
+              isDefault={cfg.uiScale === CONFIG_DEFAULTS.uiScale}
+              reset={() => setCfg({ uiScale: CONFIG_DEFAULTS.uiScale })}
+            />
           </Row>
-          <Row idx={idx("lineHeight")} focus={cur} setFocus={setFocus} label="Line height">
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    lineHeight: Math.max(1.4, Math.round((cfg.lineHeight - 0.05) * 100) / 100),
-                  })
-                }
-              >
-                −
-              </button>
-              <span>{cfg.lineHeight.toFixed(2)}</span>
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    lineHeight: Math.min(2.1, Math.round((cfg.lineHeight + 0.05) * 100) / 100),
-                  })
-                }
-              >
-                +
-              </button>
-            </div>
+          <Row
+            idx={idx("lineHeight")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Line height"
+            hint="space between lines"
+          >
+            <Stepper
+              name="line height"
+              value={cfg.lineHeight.toFixed(2)}
+              step={cycles.lineHeight}
+              isDefault={cfg.lineHeight === CONFIG_DEFAULTS.lineHeight}
+              reset={() => setCfg({ lineHeight: CONFIG_DEFAULTS.lineHeight })}
+            />
           </Row>
           <Row
             idx={idx("tabWidth")}
             focus={cur}
             setFocus={setFocus}
             label="Tab width"
-            hint="spaces per Tab in code blocks"
+            hint="spaces Tab inserts"
           >
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ tabWidth: Math.max(TAB_WIDTH_MIN, cfg.tabWidth - 1) })}
-              >
-                −
-              </button>
-              <span>{cfg.tabWidth}</span>
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ tabWidth: Math.min(TAB_WIDTH_MAX, cfg.tabWidth + 1) })}
-              >
-                +
-              </button>
-            </div>
+            <Stepper
+              name="tab width"
+              value={String(cfg.tabWidth)}
+              step={cycles.tabWidth}
+              isDefault={cfg.tabWidth === CONFIG_DEFAULTS.tabWidth}
+              reset={() => setCfg({ tabWidth: CONFIG_DEFAULTS.tabWidth })}
+            />
           </Row>
 
           <div className="set-sec">Keys</div>
