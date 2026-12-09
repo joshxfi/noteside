@@ -204,7 +204,12 @@ test.describe("wysiwyg blocks", () => {
   test("the palette toggles the caret's task (keyboard twin of the checkbox)", async ({ page }) => {
     await boot(page);
     await openRich(page);
+    // wait for the editor to take the click's caret (the line:col readout
+    // moves) before the palette opens, or the command sees the old selection
+    const pos = page.locator(".av-stat").nth(1);
+    const before = (await pos.textContent()) ?? "";
     await page.locator('ul[data-type="taskList"] li[data-checked="false"] p').click();
+    await expect(pos).not.toHaveText(before);
     await page.keyboard.press("ControlOrMeta+Shift+p");
     await page.keyboard.type("toggle task");
     await page.keyboard.press("Enter");
@@ -228,7 +233,9 @@ test.describe("wysiwyg blocks", () => {
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
     const content = page.locator(".av-cm .tiptap");
     await expect(content.locator("h1")).toHaveText("Untitled");
-    await caretToEnd(page);
+    // a fresh note opens with its title selected: type over it, then go on
+    await page.keyboard.type("Moves");
+    await expect(content.locator("h1")).toHaveText("Moves");
     await page.keyboard.press("Enter");
     await page.keyboard.type("first");
     await page.keyboard.press("Enter");
@@ -236,13 +243,14 @@ test.describe("wysiwyg blocks", () => {
 
     const paras = content.locator(":scope > p");
     await page.keyboard.press("ControlOrMeta+Shift+ArrowUp");
-    await expect(paras).toHaveText(["second", "first"]);
+    // a fresh note keeps its trailing empty paragraph below the typed ones
+    await expect(paras).toHaveText(["second", "first", ""]);
     // the caret stayed at the end of "second": typing lands there
     await page.keyboard.type("!");
-    await expect(paras).toHaveText(["second!", "first"]);
+    await expect(paras).toHaveText(["second!", "first", ""]);
 
     await page.keyboard.press("ControlOrMeta+Shift+ArrowDown");
-    await expect(paras).toHaveText(["first", "second!"]);
+    await expect(paras).toHaveText(["first", "second!", ""]);
   });
 
   test("typing [text](url) makes a link", async ({ page }) => {

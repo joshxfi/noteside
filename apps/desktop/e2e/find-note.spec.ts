@@ -36,13 +36,24 @@ test.describe("find in note", () => {
 
   test("a one-line selection seeds the query", async ({ page }) => {
     await boot(page);
-    await page.locator(".av-cm .tiptap h1").dblclick();
-    const word = await page.evaluate(() => window.getSelection()?.toString() ?? "");
-    expect(word.trim()).not.toBe("");
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("h1")).toHaveText("Untitled");
+    await page.keyboard.type("Seeds");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("alpha beta alpha");
+    // select the last word; the line:col readout moves once the editor has the
+    // selection, so Mod-f can't race a not-yet-processed selectionchange
+    const pos = page.locator(".av-stat").nth(1);
+    const [line, col] = ((await pos.textContent()) ?? "").split(":").map(Number);
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await expect(pos).toHaveText(`${line}:${col - 5}`);
 
     await page.keyboard.press("ControlOrMeta+f");
-    await expect(page.locator(".av-find-input")).toHaveValue(word);
-    await expect(page.locator(".ProseMirror-search-match").first()).toBeVisible();
+    await expect(page.locator(".av-find-input")).toHaveValue("alpha");
+    await expect(
+      page.locator(".ProseMirror-search-match, .ProseMirror-active-search-match"),
+    ).toHaveCount(2);
   });
 
   test("the command palette opens the bar with its input focused", async ({ page }) => {
