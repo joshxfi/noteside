@@ -18,7 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Selection, TextSelection } from "@tiptap/pm/state";
+import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import "katex/dist/katex.min.css";
 import { isTauri } from "../use-window-controls";
@@ -29,6 +29,8 @@ import { FindBar } from "./find-bar";
 import { clearFind, findNext, findPrev } from "./find";
 import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
+import { syncDomSelection } from "./dom-selection";
+import { toggleTaskTr } from "./block-ops";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -222,6 +224,22 @@ function RichEditor(props: EditorProps) {
     if (!chained.run()) propsRef.current.onNotify?.("not in a table");
   }, []);
 
+  // Block ops (block-ops.ts) build a transaction from state; null means the
+  // caret isn't where the op applies. The DOM selection is synced after the
+  // dispatch (the WebKit rule for programmatic selection on the keyboard path).
+  const runBlockOp = useCallback((tr: Transaction | null, failMsg: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (!tr) {
+      propsRef.current.onNotify?.(failMsg);
+      return;
+    }
+    editor.view.dispatch(tr.scrollIntoView());
+    // A node selection stays PM's to draw: a forced DOM range over the node
+    // could read back as a text selection.
+    if (editor.state.selection instanceof TextSelection) syncDomSelection(editor);
+  }, []);
+
   // Run a table command in the editor's context: AppCommands go to onCommand,
   // editor actions act on the live editor. Powers the always-on Mod- chords.
   //
@@ -254,6 +272,8 @@ function RichEditor(props: EditorProps) {
         findNext(editor);
       } else if (cmd.editor === "searchPrev") {
         findPrev(editor);
+      } else if (cmd.editor === "toggleTask") {
+        runBlockOp(toggleTaskTr(editor.state), "not in a task list");
       } else if (cmd.editor === "tableAddRow") {
         runTableOp(editor.chain().focus().addRowAfter());
       } else if (cmd.editor === "tableDelRow") {
@@ -264,7 +284,7 @@ function RichEditor(props: EditorProps) {
         runTableOp(editor.chain().focus().deleteColumn());
       }
     },
-    [setFindOpen, runTableOp, serializeNow],
+    [setFindOpen, runTableOp, runBlockOp, serializeNow],
   );
 
   // Built ONCE per mount. @tiptap/react compares `extensions` by element

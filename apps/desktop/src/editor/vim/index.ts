@@ -29,6 +29,7 @@ import {
   type VisualKind,
 } from "./machine";
 import { charBackward, charForward, clampNormalPos, lineUnitAt, textblockPosNear } from "./motions";
+import { syncDomSelection } from "../dom-selection";
 
 export interface VimOptions {
   /** Insert-escape sequence (e.g. "jk"); read live per keypress. */
@@ -127,31 +128,6 @@ function scrollCaret(editor: Editor, where: "center" | "top" | "bottom"): void {
   const target =
     where === "center" ? r.top + r.height / 2 : where === "top" ? r.top + 24 : r.bottom - 24;
   el.scrollBy({ top: c.top - target, behavior: "auto" });
-}
-
-/** Force the DOM selection to match state. A selectionchange task queued
- *  BEFORE our dispatch (a click, a stale native caret) otherwise fires after
- *  the keydown handler, and ProseMirror's observer "repairs" the state
- *  selection back to wherever the DOM still pointed — teleporting the caret
- *  out from under a motion. Handlers read the LIVE DOM, so making it match
- *  state now defuses every queued stale event. */
-function syncDomSelection(editor: Editor): void {
-  const view = editor.view;
-  if (!view.hasFocus()) return;
-  try {
-    const { anchor, head } = view.state.selection;
-    const sel = window.getSelection();
-    if (!sel) return;
-    const $head = view.domAtPos(head);
-    if (anchor === head) {
-      sel.collapse($head.node, $head.offset);
-    } else {
-      const $anchor = view.domAtPos(anchor);
-      sel.setBaseAndExtent($anchor.node, $anchor.offset, $head.node, $head.offset);
-    }
-  } catch {
-    /* atom boundaries etc. — PM's own sync already handled those */
-  }
 }
 
 /** WebKit fires a stale selectionchange after a keydown that inserted a node

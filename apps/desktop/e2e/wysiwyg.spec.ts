@@ -178,6 +178,16 @@ test.describe("wysiwyg blocks", () => {
     await expect(content.locator("blockquote")).toContainText("a quote");
   });
 
+  test("the palette toggles the caret's task (keyboard twin of the checkbox)", async ({ page }) => {
+    await boot(page);
+    await openRich(page);
+    await page.locator('ul[data-type="taskList"] li[data-checked="false"] p').click();
+    await page.keyboard.press("ControlOrMeta+Shift+p");
+    await page.keyboard.type("toggle task");
+    await page.keyboard.press("Enter");
+    await expect(page.locator('ul[data-type="taskList"] li[data-checked="true"]')).toHaveCount(2);
+  });
+
   test("a grip click selects the block and keeps the editor focused", async ({ page }) => {
     await boot(page);
     await openRich(page);

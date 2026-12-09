@@ -56,6 +56,7 @@ export type EditorAction =
   | "quit"
   | "saveQuit"
   | "follow"
+  | "toggleTask"
   | "search"
   | "searchNext"
   | "searchPrev"
@@ -365,6 +366,18 @@ export const COMMANDS: Command[] = [
     editor: "follow",
     needsNote: true,
     inPalette: false,
+  },
+  // No default chord: Mod-Enter, the usual one, is the hard break and the
+  // code block exit, and the chord layer would take it everywhere. Pointer
+  // path: the checkbox itself.
+  {
+    id: "toggleTask",
+    title: "Toggle task",
+    group: "Note",
+    ex: ["task"],
+    editor: "toggleTask",
+    needsNote: true,
+    paletteHint: ":task",
   },
   // Table structure ops. Palette-listed (the palette can run editor actions
   // through editor/handlers.ts) and ex-named; the pointer path is the floating
