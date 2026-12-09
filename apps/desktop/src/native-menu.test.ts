@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+type ItemOpts = { id: string; text: string; action: () => void };
+type MockItem = { id: string; setText: () => Promise<void>; close: () => Promise<void> };
+
 const menu = vi.hoisted(() => ({
   close: vi.fn(async () => {}),
   create: vi.fn(),
   popup: vi.fn(async () => {}),
-  // The pin row is the one item built separately (its label depends on the
-  // right-clicked note), so the mock has to hand back a real-ish MenuItem.
   setText: vi.fn(async () => {}),
+  itemClose: vi.fn(async () => {}),
   itemNew: vi.fn(),
 }));
 
@@ -35,33 +37,105 @@ const folderActions = () => ({
   onExpandAll: vi.fn(),
 });
 
-describe("native note context menu lifecycle", () => {
+/** The options a MenuItem was built with, found by its id. */
+const itemOpts = (id: string): ItemOpts => {
+  const call = menu.itemNew.mock.calls.find((c) => (c[0] as ItemOpts).id === id);
+  if (!call) throw new Error(`no MenuItem built with id ${id}`);
+  return call[0] as ItemOpts;
+};
+
+describe("native context menus", () => {
   beforeEach(() => {
     menu.close.mockClear();
     menu.create.mockReset();
     menu.popup.mockClear();
     menu.setText.mockClear();
+    menu.itemClose.mockClear();
     menu.itemNew.mockReset();
     menu.create.mockResolvedValue({ close: menu.close, popup: menu.popup });
-    menu.itemNew.mockResolvedValue({ setText: menu.setText });
+    menu.itemNew.mockImplementation(async (o: ItemOpts): Promise<MockItem> => ({
+      id: o.id,
+      setText: menu.setText,
+      close: menu.itemClose,
+    }));
   });
 
-  it("reuses one menu, disposes it, and creates a fresh resource afterward", async () => {
+  // Issue #64: Tauri 2.12 drops an inline item's Rust wrapper right after
+  // Menu.new appends it, and the drop removes the item's action channel. The
+  // menu shows but no click does anything. Every actionable row must be a
+  // retained MenuItem, so nothing handed to Menu.new may carry an action.
+  it("passes Menu.new only retained items and separators, never inline actions", async () => {
+    const { disposeNativeMenus, showFolderContextMenu, showNoteContextMenu } =
+      await import("./native-menu");
+    await showNoteContextMenu("a.md", "A", false, noteActions());
+    await showFolderContextMenu("work", folderActions());
+    expect(menu.create).toHaveBeenCalledTimes(2);
+    for (const [opts] of menu.create.mock.calls as [{ items: unknown[] }][]) {
+      for (const item of opts.items) {
+        expect(item).not.toHaveProperty("action");
+        const isRetained = typeof item === "object" && item !== null && "close" in item;
+        const isSeparator =
+          typeof item === "object" && item !== null && "item" in item && item.item === "Separator";
+        expect(isRetained || isSeparator).toBe(true);
+      }
+    }
+    // 7 note rows + 6 folder rows, each its own resource
+    expect(menu.itemNew).toHaveBeenCalledTimes(13);
+    await disposeNativeMenus();
+  });
+
+  it("reuses one menu, disposes it with its items, and builds fresh afterward", async () => {
     const { disposeNativeMenus, showNoteContextMenu } = await import("./native-menu");
     const actions = noteActions();
 
     await showNoteContextMenu("one.md", "One", false, actions);
     await showNoteContextMenu("two.md", "Two", false, actions);
     expect(menu.create).toHaveBeenCalledOnce();
+    expect(menu.itemNew).toHaveBeenCalledTimes(7);
     expect(menu.popup).toHaveBeenCalledTimes(2);
 
     await disposeNativeMenus();
     expect(menu.close).toHaveBeenCalledOnce();
+    expect(menu.itemClose).toHaveBeenCalledTimes(7);
 
     await showNoteContextMenu("three.md", "Three", false, actions);
     expect(menu.create).toHaveBeenCalledTimes(2);
     await disposeNativeMenus();
     expect(menu.close).toHaveBeenCalledTimes(2);
+  });
+
+  it("a rebuild waits for a disposal in flight, so a late close can't drop the new item's action", async () => {
+    const { disposeNativeMenus, showNoteContextMenu } = await import("./native-menu");
+    await showNoteContextMenu("a.md", "A", false, noteActions());
+    const order: string[] = [];
+    // a close that takes real time, like an IPC round-trip
+    menu.itemClose.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      order.push("close");
+    });
+    menu.itemNew.mockImplementation(async (o: ItemOpts): Promise<MockItem> => {
+      order.push("new");
+      return { id: o.id, setText: menu.setText, close: menu.itemClose };
+    });
+
+    const disposed = disposeNativeMenus(); // not awaited: the right-click races it
+    await showNoteContextMenu("b.md", "B", false, noteActions());
+    await disposed;
+    expect(order).toEqual([...Array(7).fill("close"), ...Array(7).fill("new")]);
+    await disposeNativeMenus();
+  });
+
+  it("forgets a failed build so the next right-click retries", async () => {
+    const { disposeNativeMenus, showNoteContextMenu } = await import("./native-menu");
+    menu.create.mockRejectedValueOnce(new Error("denied"));
+    await expect(showNoteContextMenu("a.md", "A", false, noteActions())).rejects.toThrow("denied");
+    // the items built for the failed menu are released, not leaked
+    expect(menu.itemClose).toHaveBeenCalledTimes(7);
+
+    await showNoteContextMenu("a.md", "A", false, noteActions());
+    expect(menu.create).toHaveBeenCalledTimes(2);
+    expect(menu.popup).toHaveBeenCalledOnce();
+    await disposeNativeMenus();
   });
 
   it("retargets the pin item's label per right-clicked note", async () => {
@@ -72,31 +146,33 @@ describe("native note context menu lifecycle", () => {
     expect(menu.setText).toHaveBeenLastCalledWith("Pin");
     await showNoteContextMenu("pinned.md", "Pinned", true, actions);
     expect(menu.setText).toHaveBeenLastCalledWith("Unpin");
-    // one menu AND one item, reused across both popups
-    expect(menu.itemNew).toHaveBeenCalledOnce();
+    expect(menu.setText).toHaveBeenCalledTimes(2); // only the pin row is retargeted
 
     // The item's action toggles away from the right-clicked note's current state.
-    const built = menu.itemNew.mock.calls[0][0] as { action: () => void };
-    built.action();
+    itemOpts("note-pin").action();
     expect(actions.onTogglePin).toHaveBeenCalledWith("pinned.md", false);
 
     await disposeNativeMenus();
   });
 
-  it("the note menu carries a Move to folder item dispatching the handler", async () => {
+  it("each note item dispatches its handler for the last right-clicked note", async () => {
     const { disposeNativeMenus, showNoteContextMenu } = await import("./native-menu");
     const actions = noteActions();
     await showNoteContextMenu("a.md", "A", false, actions);
-    const built = menu.create.mock.calls[0][0] as {
-      items: ({ id?: string; text?: string; action?: () => void } | unknown)[];
-    };
-    const move = built.items.find(
-      (i): i is { id: string; action: () => void } =>
-        typeof i === "object" && i !== null && (i as { id?: string }).id === "note-move",
-    );
-    expect(move).toBeDefined();
-    move?.action();
-    expect(actions.onMove).toHaveBeenCalledWith("a.md", "A");
+    await showNoteContextMenu("b.md", "B", false, actions);
+
+    itemOpts("note-open").action();
+    expect(actions.onOpen).toHaveBeenCalledWith("b.md");
+    itemOpts("note-reveal").action();
+    expect(actions.onReveal).toHaveBeenCalledWith("b.md");
+    itemOpts("note-duplicate").action();
+    expect(actions.onDuplicate).toHaveBeenCalledWith("b.md");
+    itemOpts("note-move").action();
+    expect(actions.onMove).toHaveBeenCalledWith("b.md", "B");
+    itemOpts("note-rename").action();
+    expect(actions.onRename).toHaveBeenCalledWith("b.md", "B");
+    itemOpts("note-delete").action();
+    expect(actions.onDelete).toHaveBeenCalledWith("b.md", "B");
     await disposeNativeMenus();
   });
 
@@ -113,29 +189,22 @@ describe("native note context menu lifecycle", () => {
     await showNoteContextMenu("a.md", "A", false, noteActions());
     expect(menu.create).toHaveBeenCalledTimes(2);
 
-    const built = menu.create.mock.calls[0][0] as {
-      items: ({ id?: string; action?: () => void } | unknown)[];
-    };
-    const byId = (id: string) =>
-      built.items.find(
-        (i): i is { id: string; action: () => void } =>
-          typeof i === "object" && i !== null && (i as { id?: string }).id === id,
-      );
-    byId("folder-new-note")?.action();
+    itemOpts("folder-new-note").action();
     expect(actions.onNewNote).toHaveBeenCalledWith("journal"); // the LAST popped folder
-    byId("folder-rename")?.action();
+    itemOpts("folder-rename").action();
     expect(actions.onRename).toHaveBeenCalledWith("journal");
-    byId("folder-delete")?.action();
+    itemOpts("folder-delete").action();
     expect(actions.onDelete).toHaveBeenCalledWith("journal");
-    byId("folder-new-subfolder")?.action();
+    itemOpts("folder-new-subfolder").action();
     expect(actions.onNewSubfolder).toHaveBeenCalledWith("journal");
-    byId("folder-collapse-all")?.action();
+    itemOpts("folder-collapse-all").action();
     expect(actions.onCollapseAll).toHaveBeenCalledOnce();
-    byId("folder-expand-all")?.action();
+    itemOpts("folder-expand-all").action();
     expect(actions.onExpandAll).toHaveBeenCalledOnce();
 
-    // dispose closes BOTH retained menus
+    // dispose closes BOTH retained menus and all 13 items
     await disposeNativeMenus();
     expect(menu.close).toHaveBeenCalledTimes(2);
+    expect(menu.itemClose).toHaveBeenCalledTimes(13);
   });
 });
