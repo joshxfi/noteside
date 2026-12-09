@@ -17,6 +17,28 @@ async function noteWithLine(page: Page, text: string): Promise<void> {
   await expect(content.locator("p").first()).toHaveText(text);
 }
 
+/** Move the caret (or, with `extend`, the selection head) `n` columns left,
+ *  one key at a time, waiting on the editor's line:col readout after each.
+ *  Playwright input can outrun ProseMirror's selectionchange handling, and in
+ *  WebKit a key pressed just after a popover hands focus back can be dropped,
+ *  so a press that didn't move the readout is repeated. Arrow keys are setup
+ *  here, not the behaviour under test. */
+async function left(page: Page, n: number, extend: boolean): Promise<void> {
+  await expect(page.locator(".av-cm .tiptap")).toBeFocused();
+  const pos = page.locator(".av-stat").nth(1);
+  const col = async () => Number(((await pos.textContent()) ?? "").split(":")[1]);
+  const target = (await col()) - n;
+  for (let tries = 0; tries < n * 3 && (await col()) > target; tries++) {
+    const before = await col();
+    await page.keyboard.press(extend ? "Shift+ArrowLeft" : "ArrowLeft");
+    await expect
+      .poll(col, { timeout: 1000 })
+      .toBeLessThan(before)
+      .catch(() => {});
+  }
+  expect(await col()).toBe(target);
+}
+
 async function runFromPalette(page: Page, query: string): Promise<void> {
   await page.keyboard.press("ControlOrMeta+Shift+p");
   await page.locator(".fnd-input").fill(query);
@@ -27,10 +49,7 @@ test.describe("link editing", () => {
   test("links the selected text from the palette", async ({ page }) => {
     await boot(page);
     await noteWithLine(page, "see docs");
-    const pos = page.locator(".av-stat").nth(1);
-    const before = (await pos.textContent()) ?? "";
-    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
-    await expect(pos).not.toHaveText(before);
+    await left(page, 4, true);
     await page.waitForFunction(() => window.getSelection()?.toString() === "docs");
 
     await runFromPalette(page, "edit link");
@@ -49,7 +68,7 @@ test.describe("link editing", () => {
   test("edits and then removes the link under the caret", async ({ page }) => {
     await boot(page);
     await noteWithLine(page, "see docs");
-    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await left(page, 4, true);
     await page.waitForFunction(() => window.getSelection()?.toString() === "docs");
     await runFromPalette(page, "edit link");
     await page.locator(".av-linkedit-input").fill("https://one.example");
@@ -59,11 +78,7 @@ test.describe("link editing", () => {
 
     // a caret inside the link: the popover prefills its address, and a new
     // one applies to the whole link
-    const pos = page.locator(".av-stat").nth(1);
-    const before = (await pos.textContent()) ?? "";
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
-    await expect(pos).not.toHaveText(before);
+    await left(page, 2, false);
     await runFromPalette(page, "edit link");
     const input = page.locator(".av-linkedit-input");
     await expect(input).toHaveValue("https://one.example");
@@ -128,7 +143,7 @@ test.describe("link editing", () => {
   test("a word selected inside a link edits the whole link", async ({ page }) => {
     await boot(page);
     await noteWithLine(page, "the docs page");
-    for (let i = 0; i < 13; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await left(page, 13, true);
     await page.waitForFunction(() => window.getSelection()?.toString() === "the docs page");
     await runFromPalette(page, "edit link");
     await page.locator(".av-linkedit-input").fill("https://whole.example");
@@ -137,7 +152,7 @@ test.describe("link editing", () => {
     await expect(content.locator("a")).toHaveText("the docs page");
 
     // select just "page" (the link's last word) and change the address
-    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await left(page, 4, true);
     await page.waitForFunction(() => window.getSelection()?.toString() === "page");
     await runFromPalette(page, "edit link");
     await page.locator(".av-linkedit-input").fill("https://other.example");
