@@ -935,12 +935,15 @@ function NotebookPicker({ onPick }: { onPick: () => void }) {
 function EmptyState({
   onReopen,
   hasClosed,
+  notebookEmpty,
   onNew,
   onFind,
   onCommands,
 }: {
   onReopen: () => void;
   hasClosed: boolean;
+  /** The notebook holds no notes: there is nothing to pick or reopen. */
+  notebookEmpty: boolean;
   onNew: () => void;
   onFind: () => void;
   onCommands: () => void;
@@ -951,28 +954,40 @@ function EmptyState({
         <span className="n">N</span>
         <span className="cur" />
       </div>
-      <div className="av-empty-title">No note open</div>
-      <div className="av-empty-sub">
-        {hasClosed ? "You closed the buffer with :q." : "Pick a note to begin."} Choose one from the
-        sidebar
-        {hasClosed && (
-          <>
-            {" "}
-            — or{" "}
-            <button className="av-link" onClick={onReopen}>
-              reopen the last one
-            </button>
-          </>
-        )}
-        .
-      </div>
+      {notebookEmpty ? (
+        <>
+          <div className="av-empty-title">This notebook is empty</div>
+          <div className="av-empty-sub">
+            Each note you create is saved as a Markdown file in this folder.
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="av-empty-title">No note open</div>
+          <div className="av-empty-sub">
+            {hasClosed ? "You closed the note." : "Pick a note to begin."} Choose one from the
+            sidebar
+            {hasClosed && (
+              <>
+                , or{" "}
+                <button className="av-link" onClick={onReopen}>
+                  reopen the last one
+                </button>
+              </>
+            )}
+            .
+          </div>
+        </>
+      )}
       <div className="av-empty-actions">
         <button type="button" className="set-done" onClick={onNew}>
           New note
         </button>
-        <button type="button" className="av-emptybtn" onClick={onFind}>
-          Find a note
-        </button>
+        {!notebookEmpty && (
+          <button type="button" className="av-emptybtn" onClick={onFind}>
+            Find a note
+          </button>
+        )}
         <button type="button" className="av-emptybtn" onClick={onCommands}>
           All commands
         </button>
@@ -1324,6 +1339,12 @@ export function App() {
   // phantom rows/folders (Rust's ensure_context already fails a mid-switch
   // COMMIT; this covers a commit that landed just before the swap).
   const notebookChangedSince = (gen: number) => gen !== notebookLoad.current;
+  // Drop the closed buffer's "reopen" target (a deleted note, another notebook's
+  // note). A no-op while that note is the open one.
+  const forgetLastNote = () => {
+    const last = session.getSnapshot().lastNoteId;
+    if (last) session.forgetNote(last);
+  };
   const openNotebook = async (path: string, token = ++notebookLoad.current) => {
     // The token's owner releases the navigation hold a switch placed, on every
     // exit (a throw included); a superseded call leaves it to the newer owner.
@@ -1353,6 +1374,9 @@ export function App() {
         .catch((e) => flash(`couldn't update recents: ${e}`, "error"));
       setNotebookPath(path);
       setStatus("ready");
+      // The previous notebook's last note is no reopen target here: its path
+      // may not exist, or may name a different note in this notebook.
+      forgetLastNote();
       // The backend now serves the new notebook and the sidebar lists it: opens
       // are safe again (released before the branch so an empty notebook is too).
       session.releaseNavigation();
@@ -1623,7 +1647,10 @@ export function App() {
         const remaining = notesRef.current.filter((n) => n.id !== id).sort(metaOrder);
         const next = remaining[0]?.id ?? null;
         if (next) await session.open(next);
-        else session.close();
+        else {
+          session.close();
+          session.forgetNote(id); // nothing to reopen: the note is gone
+        }
       } else if (held) {
         session.forgetNote(id);
       }
@@ -1985,7 +2012,10 @@ export function App() {
           .sort(metaOrder);
         const next = remaining[0]?.id ?? null;
         if (next) await session.open(next);
-        else session.close();
+        else {
+          session.close();
+          if (heldId) session.forgetNote(heldId); // nothing to reopen: the folder is gone
+        }
       } else if (heldInside && heldId) {
         session.forgetNote(heldId);
       }
@@ -2419,6 +2449,7 @@ export function App() {
             ) : (
               <EmptyState
                 hasClosed={!!s.lastNoteId}
+                notebookEmpty={notes.length === 0}
                 onReopen={() => session.reopenLast()}
                 onNew={onNewNote}
                 onFind={() => openFinder("all")}

@@ -576,6 +576,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       if (underOverlay) forgetNote(id); // :q lands on the empty state, not a dead path
       else {
         clearNoteBuffer(); // the active note vanished out from under us
+        if (lastNoteId === id) lastNoteId = null; // nothing left to reopen
         commit();
       }
       return;

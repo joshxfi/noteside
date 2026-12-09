@@ -41,6 +41,9 @@ test.describe("notebook switcher", () => {
 
     await expect(page.locator(".nb-panel")).toHaveCount(0);
     await expect(page.locator(".av-item")).toHaveCount(0); // brand-new notebook is empty
+    // ...and the empty state says so, with no "reopen" link into the old notebook
+    await expect(page.locator(".av-empty-title")).toHaveText("This notebook is empty");
+    await expect(page.locator(".av-empty .av-link")).toHaveCount(0);
 
     // reopening the switcher shows it as the current notebook
     await page.locator('button[aria-label="switch notebook"]').click();

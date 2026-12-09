@@ -574,6 +574,16 @@ describe("editingSession", () => {
     await session.reconcile();
     expect(session.getSnapshot().status).toBe("empty");
     expect(notesChanged.at(-1)).toEqual([]); // sidebar list refreshed too
+    expect(session.getSnapshot().lastNoteId).toBe(null); // no dead "reopen" target
+  });
+
+  it("close() then forgetNote() drops a deleted note's reopen target", async () => {
+    const { session } = makeSession({ "a.md": "A" });
+    await session.open("a.md");
+    session.close();
+    expect(session.getSnapshot().lastNoteId).toBe("a.md");
+    session.forgetNote("a.md");
+    expect(session.getSnapshot().lastNoteId).toBe(null);
   });
 
   it("C6: open() failure leaves the prior buffer intact and notifies", async () => {
