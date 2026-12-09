@@ -7,6 +7,8 @@ test.describe("new note", () => {
     // A fresh note is titled "Untitled" and opens in the editor.
     await expect(page.locator(".av-file")).toContainText("Untitled");
     await expect(page.locator(".av-item.is-active")).toContainText("Untitled");
+    // the window title names the open note and its notebook
+    await expect(page).toHaveTitle("Untitled · demo-notebook");
   });
 
   // The mount selects the "Untitled" heading, so typing replaces it instead of

@@ -2358,6 +2358,21 @@ export function App() {
   );
 
   const titleText = s.title;
+  const notebookName = notebookPath ? folderName(notebookPath) : null;
+  // The OS window title (Window menu, Mission Control, the taskbar): the open
+  // note, then its notebook. Plain DOM in the browser/demo build.
+  const windowTitle = s.title
+    ? notebookName
+      ? `${s.title} · ${notebookName}`
+      : s.title
+    : (notebookName ?? "Noteside");
+  useEffect(() => {
+    document.title = windowTitle;
+    if (!isTauri()) return;
+    void import("@tauri-apps/api/window")
+      .then(({ getCurrentWindow }) => getCurrentWindow().setTitle(windowTitle))
+      .catch(() => {}); // cosmetic: a denied/failed call keeps the old title
+  }, [windowTitle]);
   const showEditor = s.status !== "empty";
   const vimSuffix = cfg.vimMode ? "v" : "t";
 
@@ -2450,7 +2465,7 @@ export function App() {
               onToggleFolder={toggleFolder}
               onFolderContext={openFolderMenu}
               onDropNote={onDropNote}
-              notebookName={notebookPath ? (notebookPath.split(/[\\/]/).pop() ?? null) : null}
+              notebookName={notebookName}
               onSwitchNotebook={openNotebookSwitcher}
               onNew={onNewNote}
               onNewFolder={onNewFolder}
