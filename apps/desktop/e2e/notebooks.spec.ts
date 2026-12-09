@@ -64,6 +64,21 @@ test.describe("notebook switcher", () => {
     await expect(page.locator(".av-item")).toHaveCount(before); // nothing switched
   });
 
+  test("switching back reopens the note that notebook had open", async ({ page }) => {
+    await boot(page);
+    const target = page.locator('.av-item[data-dir=""]').nth(1);
+    const title = await target.locator(".av-item-titletext").innerText();
+    await target.click();
+    await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(title);
+
+    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".nb-list .fnd-row").filter({ hasText: "demo-journal" }).click();
+    await expect(page.locator(".av-item").filter({ hasText: "Monday" })).toHaveCount(1);
+    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".nb-list .fnd-row").filter({ hasText: "demo-notebook" }).click();
+    await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(title);
+  });
+
   // Pins the switch-flow invariant: a pending edit must flush into the ORIGIN
   // notebook before the index swaps. Reorder/drop the flush in switchNotebook and
   // the marker would land in the new notebook (or be lost) → this fails.

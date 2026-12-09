@@ -169,6 +169,18 @@ function writeUpdateCache(c: UpdateCache): void {
   }
 }
 
+// The note each notebook had open last, so reopening the notebook (launch, a
+// switch back) lands where the user left off. Machine state in localStorage,
+// like the folder-collapse set: never the config file.
+const lastNoteKey = (notebook: string) => `noteside:last-note:${notebook}`;
+function readLastNote(notebook: string): string | null {
+  try {
+    return localStorage.getItem(lastNoteKey(notebook));
+  } catch {
+    return null;
+  }
+}
+
 type Status = "boot" | "no-notebook" | "ready";
 
 /** A notebook path's folder name, for toasts ("/Users/me/Notes" → "Notes"). */
@@ -1234,6 +1246,19 @@ export function App() {
     dirsRef.current = dirs;
   }, [dirs]);
 
+  // Remember the open note per notebook (see readLastNote). Keyed on the id,
+  // so a rename or move that migrates the buffer updates it too. A notebook
+  // switch closes the buffer before the path changes, so an old note is never
+  // filed under the new notebook.
+  useEffect(() => {
+    if (s.status !== "note" || !s.activeId || !notebookPath) return;
+    try {
+      localStorage.setItem(lastNoteKey(notebookPath), s.activeId);
+    } catch {
+      /* private mode / quota — the notebook just opens on its first note */
+    }
+  }, [s.status, s.activeId, notebookPath]);
+
   // Opening a note inside a collapsed group expands it — the active note must
   // always be visible (it also keeps Mod-j/k's visual-order stepping defined).
   useEffect(() => {
@@ -1387,7 +1412,9 @@ export function App() {
       // The backend now serves the new notebook and the sidebar lists it: opens
       // are safe again (released before the branch so an empty notebook is too).
       session.releaseNavigation();
-      if (metas.length) await session.open(metas[0].id);
+      const remembered = readLastNote(path);
+      const first = metas.some((m) => m.id === remembered) ? remembered : (metas[0]?.id ?? null);
+      if (first) await session.open(first);
       else session.close();
     } finally {
       if (token === notebookLoad.current) session.releaseNavigation();
