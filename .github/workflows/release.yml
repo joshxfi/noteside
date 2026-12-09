@@ -118,6 +118,15 @@ jobs:
       - uses: tauri-apps/tauri-action@v0.6 # latest line; there is no v1 tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # macOS legs sign with the Developer ID Application certificate and
+          # notarize with Apple. The Tauri CLI imports APPLE_CERTIFICATE into a
+          # temporary keychain and picks the signing identity from it. The other
+          # legs get empty values and stay unsigned.
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
         with:
           projectPath: apps/desktop
           # The draft already exists; each matrix leg uploads its platform's bundles.
