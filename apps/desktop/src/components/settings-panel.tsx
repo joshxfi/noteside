@@ -160,11 +160,11 @@ export function SettingsPanel({
     setManual({ kind: "checking" });
     setManual(await onCheckUpdate());
   };
-  // The About row's keyboard/click action: once an update is found (or the check
-  // failed) it opens the landing's OS-aware download section; otherwise it
-  // (re-)runs the check.
+  // The About row's keyboard action: once an update is found it opens the
+  // landing's OS-aware download section; otherwise (never checked, up to date,
+  // or the last check failed) it runs the check again.
   const onAboutAction = () => {
-    if (about.kind === "available" || about.kind === "error") void openExternal(DOWNLOAD_PAGE);
+    if (about.kind === "available") void openExternal(DOWNLOAD_PAGE);
     else void runCheck();
   };
   const aboutControl = () => {
@@ -172,7 +172,19 @@ export function SettingsPanel({
       case "checking":
         return <span className="set-updnote">Checking…</span>;
       case "current":
-        return <span className="set-updnote">You're up to date</span>;
+        return (
+          <>
+            <span className="set-updnote">You're up to date</span>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="set-editfile"
+              onClick={() => void runCheck()}
+            >
+              Check again
+            </button>
+          </>
+        );
       case "available":
         return (
           <button
@@ -185,10 +197,28 @@ export function SettingsPanel({
           </button>
         );
       case "error":
+        // Retry is the row's action; the downloads page stays one click away
+        // for someone whose network blocks the GitHub API.
         return (
-          <button type="button" tabIndex={-1} className="set-editfile" onClick={onAboutAction}>
-            Couldn't check — open downloads&nbsp;→
-          </button>
+          <>
+            <span className="set-updnote">Couldn't check</span>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="set-editfile"
+              onClick={() => void runCheck()}
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="set-editfile"
+              onClick={() => void openExternal(DOWNLOAD_PAGE)}
+            >
+              Downloads&nbsp;→
+            </button>
+          </>
         );
       default:
         return (
@@ -504,15 +534,15 @@ export function SettingsPanel({
             idx={idx("autoUpdate")}
             focus={cur}
             setFocus={setFocus}
-            label="Automatic updates"
-            hint="check on launch"
+            label="Check for updates on launch"
+            hint="at most once a day, never installs"
           >
             <button
               type="button"
               tabIndex={-1}
               role="switch"
               aria-checked={cfg.autoUpdateCheck}
-              aria-label="Automatic updates"
+              aria-label="Check for updates on launch"
               className={"set-switch" + (cfg.autoUpdateCheck ? " is-on" : "")}
               onClick={() => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck })}
             >
