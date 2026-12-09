@@ -2587,6 +2587,7 @@ export function App() {
             onConfirm={() => {
               const { id } = pendingDelete;
               setPendingDelete(null);
+              setRefocus((r) => r + 1);
               void deleteNoteById(id);
             }}
             onCancel={() => {
@@ -2604,6 +2605,7 @@ export function App() {
             onConfirm={(value) => {
               const { id } = pendingRename;
               setPendingRename(null);
+              setRefocus((r) => r + 1);
               void renameNote(id, value);
             }}
             onCancel={() => {
@@ -2739,6 +2741,7 @@ export function App() {
             onConfirm={(value) => {
               const { dir } = pendingFolderRename;
               setPendingFolderRename(null);
+              setRefocus((r) => r + 1);
               void renameFolder(dir, value);
             }}
             onCancel={() => {
@@ -2762,6 +2765,7 @@ export function App() {
             onConfirm={() => {
               const { dir } = pendingFolderDelete;
               setPendingFolderDelete(null);
+              setRefocus((r) => r + 1);
               void deleteFolder(dir);
             }}
             onCancel={() => {
