@@ -17,17 +17,18 @@ test.describe("keyboard shortcuts search", () => {
     const rows = page.locator(".cheat-row");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Duplicate note");
-    // it starts unbound ("add chord")
+    // it starts with no shortcut ("Add shortcut")
     await expect(rows.first().locator(".cheat-key")).toHaveClass(/is-none/);
+    await expect(rows.first().locator(".cheat-key")).toHaveText("Add shortcut");
 
     // Enter records; press a free modified chord to bind it.
     await page.keyboard.press("Enter");
     await expect(page.locator(".cheat-key.is-recording")).toBeVisible();
     await page.keyboard.press("Alt+d");
 
-    // the row is now bound (no longer the "add chord" placeholder)
+    // the row is now bound (no longer the "Add shortcut" placeholder)
     await expect(rows.first().locator(".cheat-key")).not.toHaveClass(/is-none/);
-    await expect(rows.first().locator(".cheat-key")).not.toHaveText(/add chord/);
+    await expect(rows.first().locator(".cheat-key")).not.toHaveText(/Add shortcut/);
   });
 
   test("bare typing keys are rejected while recording", async ({ page }) => {
@@ -39,7 +40,7 @@ test.describe("keyboard shortcuts search", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("a");
     await expect(page.locator(".cheat-unsafe")).toContainText(
-      "add Cmd/Ctrl, Alt, or a function key",
+      "Include ⌘, Ctrl or Alt, or use a function key",
     );
 
     // Escape stops recording, then closes the shortcut editor.
@@ -50,6 +51,23 @@ test.describe("keyboard shortcuts search", () => {
 
     await expect(page.locator(".av-item")).toHaveCount(before);
     await expect(page.locator(".av-cm .tiptap")).toContainText("a");
+  });
+
+  test("holding Backspace to clear the search never unbinds a row", async ({ page }) => {
+    await boot(page, { vimMode: false });
+    await page.keyboard.press("ControlOrMeta+/");
+    await page.locator(".cheat-search-input").fill("new");
+
+    // Key repeat: the first press edits the query, the rest arrive with
+    // e.repeat set and must stop at the empty field.
+    for (let i = 0; i < 8; i++) await page.keyboard.down("Backspace");
+    await page.keyboard.up("Backspace");
+    await expect(page.locator(".cheat-search-input")).toHaveValue("");
+    await expect(page.locator(".cheat-key.is-unbound")).toHaveCount(0);
+
+    // A fresh press on the empty field still unbinds the selected row.
+    await page.keyboard.press("Backspace");
+    await expect(page.locator(".cheat-key.is-unbound")).toHaveCount(1);
   });
 
   test("unsafe persisted overrides are removed on boot", async ({ page }) => {

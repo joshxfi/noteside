@@ -1,6 +1,7 @@
 // Keyboard shortcuts — the cheatsheet IS the keymap editor. A grouped, keyboard-
 // navigable reference of every command's chord that you can also rebind in place:
-// focus a row (j/k), press Enter to record a new chord, Del to unbind, r to reset.
+// select a row (arrows), press Enter to record a new chord, Backspace (empty
+// search) to unbind, the row's reset button to restore the default.
 // Edits write cfg.chords (via onSetOverrides), which App persists + serializes to
 // ~/.notesiderc as `bind` lines — so there is no separate data model here.
 //
@@ -17,6 +18,7 @@ import {
   eventChord,
 } from "../editor/commands";
 import { isSafeChord } from "../shortcut";
+import { trapTab } from "./focus-trap";
 import { pointerMoved, subseq } from "./list-nav";
 
 const GROUP_ORDER: Command["group"][] = ["Find", "Note", "View", "Settings", "Help"];
@@ -28,17 +30,31 @@ interface CheatsheetProps {
   overrides: ChordOverrides;
   onSetOverrides: (next: ChordOverrides) => void;
   onClose: () => void;
+  /** Show (and search) each command's ex name, like `:find`. Only vim users
+   *  have an ex bar; defaults on so an unwired caller keeps today's list. */
+  vimMode?: boolean;
 }
 
 type Slot = { kind: "bound" | "unbound" | "none"; label: string };
 function slotFor(c: Command, overrides: ChordOverrides): Slot {
   const eff = effectiveChord(c, overrides);
   if (eff) return { kind: "bound", label: chordLabel(eff) };
-  if (overrides[c.id] === "") return { kind: "unbound", label: "unbound" };
-  return { kind: "none", label: "add chord" };
+  if (overrides[c.id] === "") return { kind: "unbound", label: "None" };
+  return { kind: "none", label: "Add shortcut" };
 }
 
-export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: CheatsheetProps) {
+/** Why a recorded chord was refused: isSafeChord wants a modifier or an F-key. */
+const unsafeMessage = (chord: string) =>
+  `${chordLabel(chord)} would get in the way of typing. Include ⌘, Ctrl or Alt, or use a function key.`;
+
+export function Cheatsheet({
+  commands,
+  overrides,
+  onSetOverrides,
+  onClose,
+  vimMode = true,
+}: CheatsheetProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [query, setQuery] = useState("");
@@ -66,14 +82,16 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
   const q = query.trim().toLowerCase();
   const { groups, flat } = useMemo(() => {
     const match = (c: Command) =>
-      subseq(q, c.title) || subseq(q, c.group) || (c.ex?.some((e) => subseq(q, e)) ?? false);
+      subseq(q, c.title) ||
+      subseq(q, c.group) ||
+      (vimMode && (c.ex?.some((e) => subseq(q, e)) ?? false));
     let i = 0;
     const gs = GROUP_ORDER.map((g) => ({
       g,
       rows: commands.filter((c) => c.group === g && match(c)).map((c) => ({ c, i: i++ })),
     })).filter((grp) => grp.rows.length);
     return { groups: gs, flat: gs.flatMap((grp) => grp.rows.map((r) => r.c)) };
-  }, [commands, q]);
+  }, [commands, q, vimMode]);
 
   // Pointer-driven focus must not auto-scroll (see finder.tsx: scrolling under
   // a stationary cursor re-fires the hover — a feedback loop).
@@ -135,9 +153,15 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
     setConflict(null);
   };
 
+  // The confirm swaps the footer's buttons out from under the pointer; keep
+  // focus on the search input, which owns the Enter/Esc that answer it.
+  const askReset = (ask: boolean) => {
+    setConfirmReset(ask);
+    inputRef.current?.focus();
+  };
   const resetAll = () => {
     onSetOverrides({});
-    setConfirmReset(false);
+    askReset(false);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -156,7 +180,7 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
     if (confirmReset) {
       if (e.key === "Escape") {
         e.preventDefault();
-        setConfirmReset(false);
+        askReset(false);
       } else if (e.key === "Enter") {
         e.preventDefault();
         resetAll();
@@ -198,9 +222,11 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
         setUnsafeChord(null);
         setRecording(true);
       }
-    } else if ((e.key === "Backspace" || e.key === "Delete") && query === "" && cur) {
+    } else if ((e.key === "Backspace" || e.key === "Delete") && query === "" && cur && !e.repeat) {
       // With no query to edit, Backspace/Delete unbinds the selected row (reset
       // still lives on the ⟲ button + "Reset all"), keeping quick unbind reachable.
+      // Not on auto-repeat: holding Backspace to clear the search must stop at
+      // an empty field instead of running on into the selected row.
       e.preventDefault();
       setChord(cur.id, "");
     }
@@ -210,10 +236,16 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
   return (
     <div className="pal-scrim" onMouseDown={onClose}>
       <div
+        ref={panelRef}
         className="pal-panel cheat-panel"
         role="dialog"
+        aria-modal="true"
         aria-label="Keyboard shortcuts"
         onMouseDown={(e) => e.stopPropagation()}
+        // Tab cycles inside the panel instead of walking out to the app, where
+        // Esc would no longer reach the search input. A Tab the input already
+        // claimed (recording a chord) is left alone.
+        onKeyDown={(e) => trapTab(e, panelRef.current)}
       >
         <div className="pal-head">Keyboard shortcuts</div>
         <div className="cheat-search">
@@ -229,7 +261,9 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
             onKeyDown={onKeyDown}
           />
         </div>
-        <div className="cheat-subhead">↑↓ move · ↵ rebind · type to search · esc close</div>
+        <div className="cheat-subhead">
+          ↑↓ to move · Enter to change · Backspace to remove · Esc to close
+        </div>
         <div className="cheat-list" role="list">
           {groups.length === 0 && <div className="cheat-empty">no shortcuts match “{query}”</div>}
           {groups.map(({ g, rows }) => (
@@ -242,12 +276,12 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
                 const rowConflict = conflict && c.id === conflict.targetId ? conflict : null;
                 const unsafeThisRow = unsafeChord && recordingThisRow ? unsafeChord : null;
                 const ariaLabel = unsafeThisRow
-                  ? `${c.title}: ${chordLabel(unsafeThisRow)} would interfere with typing. Add Cmd/Ctrl, Alt, or a function key.`
+                  ? `${c.title}: ${unsafeMessage(unsafeThisRow)}`
                   : rowConflict
                     ? `${c.title}: ${chordLabel(rowConflict.chord)} is used by ${rowConflict.otherTitle}. Enter to replace, Esc to cancel.`
                     : recordingThisRow
                       ? `${c.title}, recording — press a key combination`
-                      : `${c.title}, ${slot && slot.kind === "bound" ? "bound to " + slot.label : "no chord"}. Enter to rebind.`;
+                      : `${c.title}, ${slot && slot.kind === "bound" ? "bound to " + slot.label : "no shortcut"}. Enter to change.`;
                 return (
                   <div
                     key={c.id}
@@ -275,11 +309,11 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
                     >
                       <span className="cheat-title">
                         {c.title}
-                        {c.ex?.[0] && <span className="cheat-ex">:{c.ex[0]}</span>}
+                        {vimMode && c.ex?.[0] && <span className="cheat-ex">:{c.ex[0]}</span>}
                       </span>
                       {slot === null ? (
                         <kbd className="cheat-key is-recording" aria-live="polite">
-                          press keys…
+                          Press keys…
                         </kbd>
                       ) : (
                         <kbd
@@ -331,8 +365,7 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
                     )}
                     {unsafeThisRow && (
                       <div className="cheat-conflict cheat-unsafe" role="alert">
-                        ⚠ {chordLabel(unsafeThisRow)} would interfere with typing — add Cmd/Ctrl,
-                        Alt, or a function key
+                        ⚠ {unsafeMessage(unsafeThisRow)}
                       </div>
                     )}
                   </div>
@@ -354,7 +387,7 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
                 type="button"
                 tabIndex={-1}
                 className="pal-foot-close"
-                onClick={() => setConfirmReset(false)}
+                onClick={() => askReset(false)}
               >
                 <b>Esc</b> cancel
               </button>
@@ -367,7 +400,7 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
               <button
                 type="button"
                 className="pal-foot-close cheat-resetall"
-                onClick={() => setConfirmReset(true)}
+                onClick={() => askReset(true)}
               >
                 Reset all keys
               </button>
