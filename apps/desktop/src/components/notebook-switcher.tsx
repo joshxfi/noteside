@@ -258,7 +258,7 @@ export function NotebookSwitcher({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={submitCreate}
               >
-                Create notebook
+                Create notebook <b aria-hidden="true">↵</b>
               </button>
             </div>
           </div>
@@ -321,7 +321,7 @@ export function NotebookSwitcher({
             )}
           </span>
           <span className="fnd-count">
-            {notebooks.length} {notebooks.length === 1 ? "notebook" : "notebooks"}
+            {filtered.length} {filtered.length === 1 ? "notebook" : "notebooks"}
           </span>
         </div>
       </div>

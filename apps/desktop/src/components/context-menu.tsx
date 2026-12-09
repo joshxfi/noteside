@@ -40,7 +40,8 @@ export function ContextMenu({
 
   const step = (dir: 1 | -1) => {
     setSel((s) => {
-      let i = s;
+      // nothing selected yet: ↓ starts at the first item, ↑ at the last
+      let i = s < 0 && dir < 0 ? items.length : s;
       for (let n = 0; n < items.length; n++) {
         i = (i + dir + items.length) % items.length;
         if (items[i] !== "sep") return i;

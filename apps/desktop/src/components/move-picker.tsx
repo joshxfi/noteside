@@ -174,7 +174,7 @@ export function MovePicker({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void submitCreate()}
               >
-                Create & move
+                Create & move <b aria-hidden="true">↵</b>
               </button>
             </div>
           </div>
@@ -236,7 +236,7 @@ export function MovePicker({
             )}
           </span>
           <span className="fnd-count">
-            {dirs.length} {dirs.length === 1 ? "folder" : "folders"}
+            {filtered.length} {filtered.length === 1 ? "folder" : "folders"}
           </span>
         </div>
       </div>

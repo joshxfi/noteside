@@ -86,7 +86,7 @@ export function PromptDialog({
         />
         <div className="cfm-actions">
           <button type="button" className="cfm-btn" onClick={onCancel}>
-            Cancel
+            Cancel <b aria-hidden="true">Esc</b>
           </button>
           <button
             type="button"
@@ -94,7 +94,7 @@ export function PromptDialog({
             onClick={submit}
             disabled={!value.trim()}
           >
-            {confirmLabel}
+            {confirmLabel} <b aria-hidden="true">↵</b>
           </button>
         </div>
       </div>

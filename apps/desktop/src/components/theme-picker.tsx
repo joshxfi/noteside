@@ -4,7 +4,7 @@
 // on the CURRENT theme. Reuses the finder (fnd-*) row styling.
 import { useEffect, useRef, useState } from "react";
 import { applyThemeVars, previewGradient, type Theme, THEMES, themeById } from "../themes";
-import { pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
+import { clampStep, listStep, pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
 
 type Col = "dark" | "light";
 
@@ -120,15 +120,13 @@ export function ThemePicker({
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return; // IME composition owns Enter/arrows
     selByPointer.current = false;
+    const step = listStep(e); // Tab stays the column switch below
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+    } else if (step !== null) {
       e.preventDefault();
-      setIdx((i) => Math.min(list.length - 1, i + 1));
-    } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
-      e.preventDefault();
-      setIdx((i) => Math.max(0, i - 1));
+      setIdx((i) => clampStep(i, step, list.length));
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       switchCol("dark");

@@ -64,14 +64,14 @@ export function ConfirmDialog({
         {message && <div className="cfm-msg">{message}</div>}
         <div className="cfm-actions">
           <button type="button" className="cfm-btn" onClick={onCancel}>
-            Cancel
+            Cancel <b aria-hidden="true">Esc</b>
           </button>
           <button
             type="button"
             className={"cfm-btn" + (danger ? " danger" : primary ? " primary" : "")}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {confirmLabel} <b aria-hidden="true">↵</b>
           </button>
         </div>
       </div>

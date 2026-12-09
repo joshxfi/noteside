@@ -2617,9 +2617,12 @@ html.tauri.macos .av-titlebar {
   justify-content: center;
   margin-top: 14px;
 }
-.fnd-empty .cfm-btn b {
+/* the key that runs a dialog or confirm button (↵, Esc, n), after its label */
+.cfm-btn b {
+  margin-left: 4px;
   color: inherit;
   font-weight: 600;
+  opacity: 0.7;
 }
 .pal-foot {
   display: flex;
