@@ -204,6 +204,38 @@ describe("inline fidelity", () => {
     it("a plain destination is written bare", () => {
       expect(ser(parse("[doc](https://e.com/a(b))"))).toBe("[doc](https://e.com/a(b))");
     });
+
+    it("an href that opens with < survives", () => {
+      survives(doc(p(link("doc", "<b>"))));
+    });
+
+    // markdownLinks: typing `[t](url 'say "hi"')` makes a title holding `"`.
+    const titled = (title: string): JSONContent => ({
+      type: "text",
+      text: "doc",
+      marks: [{ type: "link", attrs: { href: "https://e.com", title } }],
+    });
+    it.each(['say "hi"', "back\\slash", "plain"])("title %j survives", (title) => {
+      survives(doc(p(titled(title))));
+    });
+  });
+
+  // Typed `[text](url)` becomes a link mark through Link's markdownLinks input
+  // rule (the rule itself needs a mounted view; the e2e types it).
+  describe("markdown link syntax", () => {
+    const linkExt = editor.extensionManager.extensions.find((e) => e.name === "link");
+    it("is enabled on the app's link mark", () => {
+      expect(linkExt?.options.markdownLinks).toBe(true);
+    });
+    it("the link it makes saves as the syntax that was typed", () => {
+      const made: JSONContent = {
+        type: "text",
+        text: "text",
+        marks: [{ type: "link", attrs: { href: "https://e.com" } }],
+      };
+      expect(ser(doc(p("see ", made)))).toBe("see [text](https://e.com)");
+      survives(doc(p("see ", made)));
+    });
   });
 });
 

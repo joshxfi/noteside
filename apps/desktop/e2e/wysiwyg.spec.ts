@@ -177,4 +177,18 @@ test.describe("wysiwyg blocks", () => {
     await page.keyboard.type("> a quote");
     await expect(content.locator("blockquote")).toContainText("a quote");
   });
+
+  test("typing [text](url) makes a link", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("h1")).toHaveText("Untitled");
+    await caretToEnd(page);
+    await page.keyboard.press("Enter");
+
+    await page.keyboard.type("see [the docs](https://example.com) here");
+    const link = content.locator('a[href="https://example.com"]');
+    await expect(link).toHaveText("the docs");
+    await expect(content).not.toContainText("](");
+  });
 });

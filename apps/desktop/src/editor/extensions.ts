@@ -128,6 +128,10 @@ export function markdownExtensions(opts?: {
       openOnClick: false,
       autolink: true,
       linkOnPaste: true,
+      // Typing or pasting `[text](url)` becomes a link, the way it reads on
+      // disk. Off (the stock default), the syntax stayed literal text and
+      // saved escaped as `\[text\](url)`.
+      markdownLinks: true,
     }),
     ...(opts?.codeBlock === false ? [] : [FencedCodeBlock]),
     BoundOrderedList,
