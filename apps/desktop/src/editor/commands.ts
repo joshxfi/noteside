@@ -69,7 +69,8 @@ export type EditorAction =
   | "tableAddColBefore"
   | "tableDelCol"
   | "tableDelete"
-  | "editMath";
+  | "editMath"
+  | "setCodeLanguage";
 
 export interface Command {
   id: string;
@@ -478,6 +479,15 @@ export const COMMANDS: Command[] = [
     editor: "editMath",
     needsNote: true,
     paletteHint: ":math",
+  },
+  {
+    id: "setCodeLanguage",
+    title: "Code block: set language…",
+    group: "Note",
+    ex: ["lang"],
+    editor: "setCodeLanguage",
+    needsNote: true,
+    paletteHint: ":lang",
   },
   {
     id: "nextNote",
