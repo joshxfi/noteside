@@ -41,6 +41,18 @@ test.describe("delete note", () => {
     await expect(page.locator(".av-item.is-active")).not.toContainText(activeTitle);
   });
 
+  test("deleting the open note opens the note below it in the sidebar", async ({ page }) => {
+    await boot(page);
+    const roots = page.locator('.av-item[data-dir=""]');
+    await roots.nth(1).click();
+    const below = await roots.nth(2).locator(".av-item-titletext").innerText();
+    await page.locator(".av-cm .tiptap").click();
+    await requestDelete(page);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(below);
+  });
+
   // The held-note bug: delete gated its autosave pause on the note being ACTIVE.
   // Typing in a note and opening the config overlay within the 800ms debounce
   // left the queued save alive — it recreated the file after deleteNote — and

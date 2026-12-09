@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NoteMeta } from "./backend/types";
 import {
+  adjacentSurvivor,
   allDirs,
   buildSidebarRows,
   folderDeleteSummary,
@@ -234,6 +235,45 @@ describe("stepVisibleNote", () => {
     expect(stepVisibleNote(rows, null, 1)).toBe("journal/night.md");
     expect(stepVisibleNote(rows, "config", -1)).toBe("journal/night.md");
     expect(stepVisibleNote(buildSidebarRows([], ["archive"], new Set()), null, 1)).toBeNull();
+  });
+});
+
+describe("adjacentSurvivor", () => {
+  const notes = sorted([
+    meta("welcome.md", { updated: 50 }),
+    meta("keymap.md", { updated: 40 }),
+    meta("work/a.md", { updated: 90 }),
+    meta("work/b.md", { updated: 80 }),
+    meta("work-old/c.md", { updated: 70 }),
+    meta("work/projects/d.md", { updated: 60 }),
+  ]);
+  // visual order: [work] a, b · [work-old] c · [work/projects] d · --- · welcome, keymap
+  const rows = buildSidebarRows(notes, [], new Set());
+  const only = (id: string) => (x: string) => x === id;
+
+  it("opens the next visible note, else the previous one", () => {
+    expect(adjacentSurvivor(rows, "work/a.md", only("work/a.md"))).toBe("work/b.md");
+    expect(adjacentSurvivor(rows, "keymap.md", only("keymap.md"))).toBe("welcome.md");
+    expect(adjacentSurvivor(rows, "work/projects/d.md", only("work/projects/d.md"))).toBe(
+      "welcome.md",
+    );
+  });
+
+  it("skips every note a folder delete takes, even when they are not contiguous", () => {
+    const inWork = (id: string) => id.startsWith("work/");
+    // work-old survives between work and work/projects
+    expect(adjacentSurvivor(rows, "work/b.md", inWork)).toBe("work-old/c.md");
+    expect(adjacentSurvivor(rows, "work/projects/d.md", inWork)).toBe("welcome.md");
+  });
+
+  it("counts from the collapsed header hiding the active note", () => {
+    const collapsed = buildSidebarRows(notes, [], new Set(["work"]));
+    expect(adjacentSurvivor(collapsed, "work/a.md", only("work/a.md"))).toBe("work-old/c.md");
+  });
+
+  it("is null when no visible note survives", () => {
+    const one = buildSidebarRows([meta("a.md")], [], new Set());
+    expect(adjacentSurvivor(one, "a.md", only("a.md"))).toBeNull();
   });
 });
 

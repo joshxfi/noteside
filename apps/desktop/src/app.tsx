@@ -71,6 +71,7 @@ import { checkForUpdate, dueForCheck, isNewer, type UpdateCheck } from "./check-
 import { disposeNativeMenus, showFolderContextMenu, showNoteContextMenu } from "./native-menu";
 import { sanitizeChordOverrides } from "./shortcut";
 import {
+  adjacentSurvivor,
   allDirs,
   buildSidebarRows,
   folderDeleteSummary,
@@ -1634,6 +1635,9 @@ export function App() {
     // id: its queued autosave would recreate the file after the delete, and its
     // :q target would point at a dead path (the heldNoteId rule move/rename use).
     const held = heldNoteId() === id;
+    // Picked from the rows the user is looking at, before the IPC: the next
+    // note below the deleted one, else the one above.
+    const pick = wasActive ? adjacentSurvivor(rows, id, (x) => x === id) : null;
     const gen = notebookLoad.current;
     try {
       if (held) await session.cancelAutosave();
@@ -1645,7 +1649,8 @@ export function App() {
       setNotes((ns) => ns.filter((n) => n.id !== id).sort(metaOrder));
       if (wasActive) {
         const remaining = notesRef.current.filter((n) => n.id !== id).sort(metaOrder);
-        const next = remaining[0]?.id ?? null;
+        // The pick may have vanished during the IPC (a watcher refresh).
+        const next = remaining.some((n) => n.id === pick) ? pick : (remaining[0]?.id ?? null);
         if (next) await session.open(next);
         else {
           session.close();
@@ -1994,6 +1999,9 @@ export function App() {
     // queued save too, or it recreates the file the recursive delete removed.
     const heldId = heldNoteId();
     const heldInside = !!heldId && heldId.startsWith(prefix);
+    const pick = wasActiveInside
+      ? adjacentSurvivor(rows, s.activeId, (x) => x.startsWith(prefix))
+      : null;
     const gen = notebookLoad.current;
     try {
       if (heldInside) await session.cancelAutosave();
@@ -2010,7 +2018,7 @@ export function App() {
         const remaining = notesRef.current
           .filter((n) => !n.path.startsWith(prefix))
           .sort(metaOrder);
-        const next = remaining[0]?.id ?? null;
+        const next = remaining.some((n) => n.id === pick) ? pick : (remaining[0]?.id ?? null);
         if (next) await session.open(next);
         else {
           session.close();

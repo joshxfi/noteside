@@ -114,6 +114,39 @@ export function stepVisibleNote(
   return next === activeId ? null : next;
 }
 
+/** The note to open after deleting the open note (or the folder around it):
+ *  the nearest VISIBLE note after `activeId` that survives, else the nearest
+ *  one before it, so the selection stays where the user was looking instead of
+ *  jumping to the top of the list. `gone` says which notes the delete takes;
+ *  they need not be contiguous (`work`, `work-old`, `work/projects` sort in
+ *  that order). An active note hidden in a collapsed group counts from that
+ *  group's header, like stepVisibleNote. Null when no visible note survives. */
+export function adjacentSurvivor(
+  rows: SidebarRow[],
+  activeId: string | null,
+  gone: (id: string) => boolean,
+): string | null {
+  const ids: string[] = [];
+  let at = -1;
+  let hiddenAt = -1;
+  const activeDir = activeId ? noteDir(activeId) : null;
+  for (const r of rows) {
+    if (r.kind === "note") {
+      if (r.note.id === activeId) at = ids.length;
+      ids.push(r.note.id);
+    } else if (r.kind === "folder" && r.collapsed && r.dir === activeDir) {
+      hiddenAt = ids.length;
+    }
+  }
+  // Scan forward from just past the active note (or from the hiding header),
+  // then backward from just before it.
+  const after = at >= 0 ? at + 1 : hiddenAt >= 0 ? hiddenAt : 0;
+  const before = at >= 0 ? at - 1 : after - 1;
+  for (let i = after; i < ids.length; i++) if (!gone(ids[i])) return ids[i];
+  for (let i = before; i >= 0; i--) if (!gone(ids[i])) return ids[i];
+  return null;
+}
+
 /** Rewrite `path` for a folder rename: "work/a.md" with work→archive becomes
  *  "archive/a.md". Paths outside the renamed dir come back unchanged. */
 export function rewritePrefix(path: string, oldDir: string, newDir: string): string {
