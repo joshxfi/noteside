@@ -79,6 +79,14 @@ describe("command table", () => {
     expect(paletteCommands.map((c) => c.id)).toContain("search");
   });
 
+  it("editLink is palette-listed and ex-named, with no default chord (Mod-k is prevNote)", () => {
+    const c = COMMAND_BY_ID.editLink;
+    expect(c?.editor).toBe("editLink");
+    expect(c?.ex).toEqual(["link"]);
+    expect(c?.chord).toBeUndefined();
+    expect(paletteCommands.map((p) => p.id)).toContain("editLink");
+  });
+
   it("chordLabel renders the modifiers per platform", () => {
     expect(chordLabel("Mod-p", false)).toBe("Ctrl+P");
     expect(chordLabel("Mod-Shift-f", false)).toBe("Ctrl+Shift+F");

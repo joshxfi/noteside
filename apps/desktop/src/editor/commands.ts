@@ -70,12 +70,13 @@ export type EditorAction =
   | "tableDelCol"
   | "tableDelete"
   | "editMath"
-  | "setCodeLanguage";
+  | "setCodeLanguage"
+  | "editLink";
 
 export interface Command {
   id: string;
   title: string;
-  group: "Find" | "Note" | "View" | "Settings" | "Help";
+  group: "Find" | "Note" | "Format" | "View" | "Settings" | "Help";
   /** Chord string (CM6-style syntax), the canonical form rendered (via chordLabel)
    *  and matched (via eventChord/normChord). */
   chord?: string;
@@ -502,6 +503,18 @@ export const COMMANDS: Command[] = [
     group: "Note",
     chord: "Mod-k",
     command: "prevNote",
+  },
+  // ── Format ────────────────────────────────────────────────────────
+  // No default chord: Mod-k, the usual one, is prevNote. Pointer path: the
+  // command palette (its titlebar button); the popover is the editing UI.
+  {
+    id: "editLink",
+    title: "Edit link…",
+    group: "Format",
+    ex: ["link"],
+    editor: "editLink",
+    needsNote: true,
+    paletteHint: ":link",
   },
   // ── View ──────────────────────────────────────────────────────────
   {

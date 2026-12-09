@@ -21,7 +21,7 @@ import { isSafeChord } from "../shortcut";
 import { trapTab } from "./focus-trap";
 import { pointerMoved, subseq } from "./list-nav";
 
-const GROUP_ORDER: Command["group"][] = ["Find", "Note", "View", "Settings", "Help"];
+const GROUP_ORDER: Command["group"][] = ["Find", "Note", "Format", "View", "Settings", "Help"];
 // Lone modifier keydowns are ignored while recording so the user can hold them.
 const MODIFIERS = new Set(["Shift", "Meta", "Control", "Alt", "AltGraph", "CapsLock", "OS"]);
 

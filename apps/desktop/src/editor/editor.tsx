@@ -33,6 +33,7 @@ import { syncDomSelection } from "./dom-selection";
 import { inHeaderRow, moveBlockTr, toggleTaskTr } from "./block-ops";
 import { pickCodeLanguageAtCaret } from "./code-block";
 import { editMathAtCaret } from "./math-editor";
+import { LINK_EDITOR_SELECTOR, openLinkEditor } from "./link-editor";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -300,6 +301,8 @@ function RichEditor(props: EditorProps) {
         if (!editMathAtCaret(editor)) p.onNotify?.("no math at the caret");
       } else if (cmd.editor === "setCodeLanguage") {
         if (!pickCodeLanguageAtCaret(editor)) p.onNotify?.("not in a code block");
+      } else if (cmd.editor === "editLink") {
+        openLinkEditor(editor, (msg) => propsRef.current.onNotify?.(msg));
       }
     },
     [setFindOpen, runTableOp, runBlockOp, serializeNow],
@@ -488,9 +491,15 @@ function RichEditor(props: EditorProps) {
     // The find bar keeps focus it already holds: run from the palette, it
     // mounts (and focuses its input) in the same commit as the palette's
     // close, and its effect runs before this one (child first). The math
-    // editor and the language picker (popover.ts) open the same way.
+    // editor, the language picker (popover.ts) and the link popover open the
+    // same way.
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active.closest(".av-find, .av-pop")) return;
+    if (
+      active instanceof HTMLElement &&
+      active.closest(`.av-find, .av-pop, ${LINK_EDITOR_SELECTOR}`)
+    ) {
+      return;
+    }
     editorRef.current?.view.focus();
   }, [props.refocusToken]);
 
@@ -541,6 +550,9 @@ function RichEditor(props: EditorProps) {
             onNotify={(msg) => props.onNotify?.(msg)}
             onClose={() => {
               setExOpen(false);
+              // `:link` opens its popover after this close; the ex input's
+              // blur-driven second close must not pull focus back out of it.
+              if (document.activeElement?.closest(LINK_EDITOR_SELECTOR)) return;
               editorRef.current?.view.focus();
             }}
           />
