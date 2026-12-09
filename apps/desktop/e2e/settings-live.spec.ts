@@ -39,6 +39,8 @@ test.describe("settings apply live", () => {
 
   test("Tab stays inside the panel, so Esc still closes it", async ({ page }) => {
     await boot(page, { vimMode: false }); // no custom-keys input: Esc there only blurs it
+    // Let the editor mount first: its mount focus would take focus from the panel.
+    await page.locator(".av-cm .tiptap").click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Settings" });
     await expect(panel).toBeFocused();
