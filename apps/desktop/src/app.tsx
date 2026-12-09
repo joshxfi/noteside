@@ -2709,6 +2709,7 @@ export function App() {
             overrides={cfg.chords}
             onSetOverrides={(chords) => setCfgPatch({ chords })}
             onClose={closeCheatsheet}
+            vimMode={cfg.vimMode}
           />
         )}
         {noteMenu && (

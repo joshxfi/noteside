@@ -386,12 +386,15 @@ function RichEditor(props: EditorProps) {
       // rename, or delete remounts the editor asynchronously, and a palette or
       // finder the user opened in that window must keep its input (its close
       // hands focus back through refocusToken). Stealing it here left the
-      // user typing a command into a note.
+      // user typing a command into a note. A modal panel that holds focus
+      // itself (Settings, opened before the editor mounted) counts too.
       const active = document.activeElement;
       const overlayOwnsFocus =
         active instanceof HTMLElement &&
-        (active.tagName === "INPUT" || active.tagName === "TEXTAREA") &&
-        !ed.view.dom.contains(active);
+        !ed.view.dom.contains(active) &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.closest('[role="dialog"]') !== null);
       if (!overlayOwnsFocus) ed.view.focus();
       setCursorStat(ed);
     },

@@ -23,7 +23,7 @@ export function StatusBar(props: {
 }) {
   const { stat } = props;
   // Without vim there is only one mode, so a label would say nothing.
-  const showMode = props.modeClass !== "mode-text";
+  const showMode = props.modeClass !== "mode-text" && props.modeLabel !== "";
   return (
     <div className="av-status">
       {showMode && <div className={"av-mode " + props.modeClass}>{props.modeLabel}</div>}
