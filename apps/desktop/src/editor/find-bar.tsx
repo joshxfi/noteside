@@ -6,6 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { clearFind, currentFindQuery, findCounts, findNext, findPrev, setFindQuery } from "./find";
 
+/** The selected text when it is one non-blank line, else null. */
+function selectionQuery(editor: Editor): string | null {
+  const { from, to, empty } = editor.state.selection;
+  if (empty) return null;
+  const text = editor.state.doc.textBetween(from, to, "\n");
+  return text.trim() && !text.includes("\n") ? text : null;
+}
+
 export function FindBar(props: {
   editor: Editor;
   /** vim: the cursor parks ON a match, so Enter searches from past it. */
@@ -15,7 +23,10 @@ export function FindBar(props: {
   const { editor } = props;
   const next = () => findNext(editor, props.skipCurrent);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState(() => currentFindQuery(editor));
+  // A one-line selection seeds the query (the find bar convention); else the
+  // last query, still lit (hlsearch parity). Read here, applied on mount.
+  const [seed] = useState(() => selectionQuery(editor));
+  const [query, setQuery] = useState(() => seed ?? currentFindQuery(editor));
   const [counts, setCounts] = useState<[number, number]>(() => findCounts(editor));
 
   // Identity-stable when nothing changed: this runs on EVERY editor
@@ -33,6 +44,8 @@ export function FindBar(props: {
     // count updates ride the editor's own transactions (matches move on edits)
     const onTr = () => refresh();
     editor.on("transaction", onTr);
+    // subscribed first, so the seed's own transaction refreshes the count
+    if (seed !== null && seed !== currentFindQuery(editor)) setFindQuery(editor, seed);
     return () => {
       editor.off("transaction", onTr);
     };

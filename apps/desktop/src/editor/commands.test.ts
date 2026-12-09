@@ -71,11 +71,12 @@ describe("command table", () => {
     }
   });
 
-  it("in-note search is bound to Mod-f as an editor action (not in the App palette)", () => {
+  it("in-note search is bound to Mod-f as an editor action, and palette-listed", () => {
     const s = COMMAND_BY_ID.search;
     expect(s?.chord).toBe("Mod-f");
     expect(s?.editor).toBe("search");
-    expect(s?.inPalette).toBe(false); // needs the editor view, can't run from the App-level palette
+    // the palette runs editor actions through the editor's registered dispatch
+    expect(paletteCommands.map((c) => c.id)).toContain("search");
   });
 
   it("chordLabel renders the modifiers per platform", () => {
@@ -290,16 +291,16 @@ describe("command table", () => {
 
     it("palette exclusions are a conscious set, each with its own pointer story", () => {
       // save → the status bar's [+] chip; follow → Mod-click on links;
-      // search* → the find bar's own buttons once open; commands → the
-      // titlebar button IS the pointer path (don't list "open the palette"
-      // in the palette); saveQuit → keyboard-only composite of two
-      // pointer-reachable actions.
+      // searchNext/Prev → the find bar's own buttons once open (the bar
+      // itself is palette-listed); commands → the titlebar button IS the
+      // pointer path (don't list "open the palette" in the palette);
+      // saveQuit → keyboard-only composite of two pointer-reachable actions.
       // Adding an id here means consciously answering "what's its mouse path?".
       const excluded = COMMANDS.filter((c) => c.inPalette === false)
         .map((c) => c.id)
         .sort();
       expect(excluded).toEqual(
-        ["commands", "follow", "save", "saveQuit", "search", "searchNext", "searchPrev"].sort(),
+        ["commands", "follow", "save", "saveQuit", "searchNext", "searchPrev"].sort(),
       );
     });
   });

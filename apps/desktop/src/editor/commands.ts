@@ -133,7 +133,6 @@ export const COMMANDS: Command[] = [
     chord: "Mod-f",
     editor: "search",
     needsNote: true,
-    inPalette: false,
   },
   {
     id: "searchNext",

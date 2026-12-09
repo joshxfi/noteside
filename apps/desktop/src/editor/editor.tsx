@@ -475,6 +475,12 @@ function RichEditor(props: EditorProps) {
     // Plain DOM focus — the selection is wherever the user left it, and a
     // commands.focus() dispatch here has the same WebKit reentrancy trap as
     // the onCreate one above.
+    //
+    // The find bar keeps focus it already holds: run from the palette, it
+    // mounts (and focuses its input) in the same commit as the palette's
+    // close, and its effect runs before this one (child first).
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest(".av-find")) return;
     editorRef.current?.view.focus();
   }, [props.refocusToken]);
 
