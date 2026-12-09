@@ -47,14 +47,27 @@ Type Markdown shorthand and it becomes a block:
 | `*italic*`, `_italic_` | _italic_       |
 | `` `code` ``           | `inline code`  |
 | `~~struck~~`           | ~~struck~~     |
+| `[text](url)`          | a link         |
 
 Prefer the mouse? Two ways in:
 
 - **The `/` menu.** Type `/` at the start of a line for a filtered list of block types:
-  headings, bullet/numbered/task lists, a 3×3 table, code block, quote, callout, math
-  block, divider. `↑↓` (or `Ctrl-n`/`Ctrl-p`) move, `Enter` inserts, `Esc` closes.
+  text, headings, bullet/numbered/task lists, a 3×3 table, code block, quote, the five
+  callout kinds, math block, inline math, divider. It matches other words too, so
+  `/todo`, `/hr`, `/latex` and `/warning` all find their block. `↑↓` (or
+  `Ctrl-n`/`Ctrl-p`) move, `Enter` inserts, `Esc` closes. An empty line shows a
+  "Type / for blocks" hint.
 - **The drag grip.** Hover a block and a `⋮⋮` handle appears in the left margin. Drag
-  it to move the whole block.
+  it to move the whole block, or click it to select the block, so `Backspace`, `⌘C` and
+  `⌘X` act on all of it.
+
+**Moving blocks from the keyboard.** `⌘⇧↑` and `⌘⇧↓` move the block under the caret up
+or down: a list item, a task, a table row, or otherwise the whole top-level block. The
+palette and `:moveup`/`:movedown` do the same.
+
+**Tasks.** Click a checkbox, or run **Toggle task** (`:task`) from the palette to tick
+the task under the caret. With several tasks selected it checks them all, or unchecks
+them all when every one is already done.
 
 ### Tab
 
@@ -77,15 +90,21 @@ Markdown you'd have written by hand.
 ### Tables
 
 GFM pipe tables, with column alignment. Put the caret in a table and a small toolbar
-floats above it with **+ row**, **− row**, **+ col**, **− col**. Those buttons run the
-same commands the palette and the ex bar dispatch:
+floats above it to add a row above or below, add a column left or right, delete the row
+or column, or delete the whole table. Those buttons run the same commands the palette
+and the ex bar dispatch:
 
-| Command   | Does               |
-| --------- | ------------------ |
-| `:addrow` | Add a row below    |
-| `:delrow` | Delete the row     |
-| `:addcol` | Add a column right |
-| `:delcol` | Delete the column  |
+| Command        | Does               |
+| -------------- | ------------------ |
+| `:addrow`      | Add a row below    |
+| `:addrowabove` | Add a row above    |
+| `:delrow`      | Delete the row     |
+| `:addcol`      | Add a column right |
+| `:addcolleft`  | Add a column left  |
+| `:delcol`      | Delete the column  |
+| `:deltable`    | Delete the table   |
+
+A row can't be added above the first row: GFM saves the first row as the header.
 
 A literal `|` inside a cell is escaped as `\|` on save, so a pipe in your text can't
 split the cell open the next time the note is parsed.
@@ -95,7 +114,7 @@ split the cell open the next time the note is parsed.
 Fenced code blocks show the language in the corner and a **copy** button. Highlighting
 grammars load per language, on demand, so the app stays offline-safe and never
 downloads a language you don't write. An unrecognized language renders unhighlighted;
-the code itself is still correct.
+the code itself is still correct. A block with no language shows "plain text".
 
 ### Callouts
 
@@ -154,7 +173,8 @@ cursor so you can see what's clickable. From the keyboard: `⌥↵`, `:follow`, 
 
 ## Find in the note
 
-`⌘F` opens the find bar at the top of the editor. `Enter` and `⇧Enter` (or the `‹` `›`
+`⌘F` opens the find bar at the top of the editor. If you have a word or phrase
+selected on one line, the bar starts with it as the query. `Enter` and `⇧Enter` (or the `‹` `›`
 buttons) cycle matches, and a counter shows where you are. `F3` and `⇧F3` do the same
 with the bar closed.
 

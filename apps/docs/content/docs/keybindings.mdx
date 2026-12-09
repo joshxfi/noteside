@@ -107,8 +107,8 @@ a quote. `o` / `O` open a sibling item in a list (an empty item included) and a 
 link under the cursor. `Ctrl-[` works as `Esc`. The status bar echoes a pending count or
 operator (`2d`, `ci`) while you type a command.
 
-**Leaving insert mode.** `imap jj <Esc>` in `~/.notesiderc` (or the "Leave insert with"
-field in Settings → Keys) drops you back to normal mode when you type `jj`, removing the
+**Leaving insert mode.** `imap jj <Esc>` in `~/.notesiderc` (or the "Exit insert mode with"
+field in Settings → Keys, shown while vim mode is on) drops you back to normal mode when you type `jj`, removing the
 keys as you go. This is the one mapping directive that actually applies.
 
 ### Not in the subset
@@ -230,14 +230,14 @@ Three surfaces help you find your way:
 
 The `⌘/` cheatsheet doubles as a **live keymap editor**, with no config file needed.
 Open it (or **Settings → Keys → Edit keys**). It leads with a **search box**: type to
-filter the list (by command name, group, or `:ex`-command), then `↑`/`↓` (or
+filter the list (by command name or group, plus the `:ex` name when vim mode is on), then `↑`/`↓` (or
 `Ctrl-n`/`Ctrl-p`) to pick a command and:
 
 - **Enter** records a new chord. Press the keys; a clash is flagged inline, with Enter
   to replace and Esc to cancel. Shortcuts must include Cmd/Ctrl/Alt or use a function key
   so they cannot hijack ordinary typing, Tab, Enter, or cursor movement. While recording,
-  **Backspace** unbinds the command instead; with an empty search box, Backspace unbinds
-  the selected row outright.
+  **Backspace** unbinds the command instead; with an empty search box, a single Backspace
+  press unbinds the selected row outright (holding it down to clear the search never does).
 - **⟲** on the selected row resets that command to its default; **Reset all keys**
   (footer) restores every default. Vim maps in `~/.notesiderc` are left alone.
 

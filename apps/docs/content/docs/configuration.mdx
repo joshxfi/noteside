@@ -3,14 +3,15 @@ title: Configuration
 description: Theme, typography, and the ~/.notesiderc config file.
 ---
 
-Everything is configurable from a live **`~/.notesiderc`** buffer (vimrc-flavored, in
-your home directory) or the in-app **Settings** panel. They're two editors over the
-same config. Open the file with `:config`, edit any line, and `:w` to apply.
+Everything is configurable from the in-app **Settings** panel or from **`~/.notesiderc`**,
+a vimrc-flavored text view of the same settings. The text is kept by the app; it isn't
+a file in your home directory. Open it with `:config` (or **Edit ~/.notesiderc** in
+Settings), change a value, and press ⌘S (Ctrl+S on Windows and Linux) to apply it.
 
 ## Example
 
 ```vim
-" ~/.notesiderc — Noteside configuration
+" Noteside settings as text, kept by the app. ~/.notesiderc is not a file on disk.
 
 " appearance
 set theme        = noteside-light
