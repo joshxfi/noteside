@@ -7,7 +7,7 @@
 // Scope: the conventional Mod- chord layer only. Vim nmap/imap mappings live in
 // ~/.notesiderc and are out of scope (noted in the footer).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { IconSearch } from "@tabler/icons-react";
 import {
   type ChordOverrides,
   chordConflict,
@@ -217,7 +217,7 @@ export function Cheatsheet({ commands, overrides, onSetOverrides, onClose }: Che
       >
         <div className="pal-head">Keyboard shortcuts</div>
         <div className="cheat-search">
-          <Search className="cheat-search-glyph" size={14} aria-hidden="true" />
+          <IconSearch className="cheat-search-glyph" size={14} aria-hidden="true" />
           <input
             ref={inputRef}
             className="cheat-search-input"

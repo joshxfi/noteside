@@ -407,7 +407,7 @@ body {
   flex: none;
   display: block;
   color: var(--ink-faint);
-  transform: rotate(45deg); /* lucide's Pin points up; angled reads as "pinned down" */
+  transform: rotate(45deg); /* tabler's IconPinned points up; angled reads as "pinned down" */
 }
 .av-item.is-active .av-item-pin {
   color: var(--accent);

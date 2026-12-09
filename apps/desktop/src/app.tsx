@@ -13,21 +13,21 @@ import {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  ChevronDown,
-  ChevronRight,
-  Ellipsis,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  Library,
-  PanelLeft,
-  Pin,
-  PinOff,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  SquareChevronRight,
-} from "lucide-react";
+  IconAdjustmentsHorizontal,
+  IconBooks,
+  IconChevronDown,
+  IconChevronRight,
+  IconDots,
+  IconFolder,
+  IconFolderOpen,
+  IconFolderPlus,
+  IconLayoutSidebar,
+  IconPinned,
+  IconPinnedOff,
+  IconPlus,
+  IconSearch,
+  IconSquareChevronRight,
+} from "@tabler/icons-react";
 import { backend, type FolderContents, type NoteMeta } from "./backend";
 import type { AppCommand } from "./editor/commands";
 import { Finder } from "./components/finder";
@@ -268,7 +268,7 @@ const NoteRow = memo(function NoteRow({
       <span className="av-item-main">
         <span className="av-item-title">
           <span className="av-item-titletext">{note.title}</span>
-          {note.pinned && <Pin className="av-item-pin" size={11} aria-label="pinned" />}
+          {note.pinned && <IconPinned className="av-item-pin" size={11} aria-label="pinned" />}
         </span>
         <span className="av-item-meta">
           {note.tags[0] ? `${note.tags[0]} · ` : ""}
@@ -288,9 +288,9 @@ const NoteRow = memo(function NoteRow({
           }}
         >
           {note.pinned ? (
-            <PinOff size={13} aria-hidden="true" />
+            <IconPinnedOff size={13} aria-hidden="true" />
           ) : (
-            <Pin size={13} aria-hidden="true" />
+            <IconPinned size={13} aria-hidden="true" />
           )}
         </button>
         <button
@@ -305,7 +305,7 @@ const NoteRow = memo(function NoteRow({
             onContext(note.id, note.title, note.pinned, r.left, r.bottom + 4);
           }}
         >
-          <Ellipsis size={13} aria-hidden="true" />
+          <IconDots size={13} aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -370,11 +370,11 @@ const FolderRow = memo(function FolderRow({
             }
       }
     >
-      <ChevronRight className="av-chev" size={12} aria-hidden="true" />
+      <IconChevronRight className="av-chev" size={12} aria-hidden="true" />
       {collapsed ? (
-        <Folder className="av-group-icon" size={14} aria-hidden="true" />
+        <IconFolder className="av-group-icon" size={14} aria-hidden="true" />
       ) : (
-        <FolderOpen className="av-group-icon" size={14} aria-hidden="true" />
+        <IconFolderOpen className="av-group-icon" size={14} aria-hidden="true" />
       )}
       <span className="av-group-name">{dir}</span>
       <span className="av-item-actions">
@@ -390,7 +390,7 @@ const FolderRow = memo(function FolderRow({
             onContext(dir, r.left, r.bottom + 4);
           }}
         >
-          <Ellipsis size={13} aria-hidden="true" />
+          <IconDots size={13} aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -860,9 +860,9 @@ const Sidebar = memo(function Sidebar({
               title="switch notebook (⌘O)"
               onClick={onSwitchNotebook}
             >
-              <FolderOpen size={11} aria-hidden="true" />
+              <IconFolderOpen size={11} aria-hidden="true" />
               <span className="av-notebook-name">{notebookName}</span>
-              <ChevronDown size={11} aria-hidden="true" />
+              <IconChevronDown size={11} aria-hidden="true" />
             </button>
           ) : (
             <div className="av-brandsub">fast, minimalist notes</div>
@@ -879,7 +879,7 @@ const Sidebar = memo(function Sidebar({
               folder header or a note's menu). */}
           <div className="av-sidefoot-row">
             <button className="av-config" onClick={onNew}>
-              <Plus className="av-cfg-glyph" size={15} aria-hidden="true" />
+              <IconPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
               New note
             </button>
             <button
@@ -888,11 +888,11 @@ const Sidebar = memo(function Sidebar({
               aria-label="New folder"
               onClick={onNewFolder}
             >
-              <FolderPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
+              <IconFolderPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
             </button>
           </div>
           <button className="av-config" onClick={onSettings}>
-            <SlidersHorizontal className="av-cfg-glyph" size={15} aria-hidden="true" />
+            <IconAdjustmentsHorizontal className="av-cfg-glyph" size={15} aria-hidden="true" />
             Settings
             {updateAvailable && (
               <span
@@ -2282,7 +2282,7 @@ export function App() {
             title={`toggle sidebar (${chordLabel("Mod-b")})`}
             aria-label="toggle sidebar"
           >
-            <PanelLeft size={15} aria-hidden="true" />
+            <IconLayoutSidebar size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
@@ -2290,7 +2290,7 @@ export function App() {
             title={`search (${chordLabel("Mod-p")})`}
             aria-label="search"
           >
-            <Search size={15} aria-hidden="true" />
+            <IconSearch size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
@@ -2298,7 +2298,7 @@ export function App() {
             title={`switch notebook (${chordLabel("Mod-o")})`}
             aria-label="switch notebook"
           >
-            <Library size={15} aria-hidden="true" />
+            <IconBooks size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
@@ -2306,7 +2306,7 @@ export function App() {
             title={`commands (${chordLabel("Mod-Shift-P")})`}
             aria-label="commands"
           >
-            <SquareChevronRight size={15} aria-hidden="true" />
+            <IconSquareChevronRight size={15} aria-hidden="true" />
           </button>
           {status === "ready" && (
             <button
@@ -2315,7 +2315,7 @@ export function App() {
               title={`new note (${chordLabel("Mod-n")})`}
               aria-label="new note"
             >
-              <Plus size={15} aria-hidden="true" />
+              <IconPlus size={15} aria-hidden="true" />
             </button>
           )}
           {(!navOpen || status !== "ready") && (
@@ -2327,7 +2327,7 @@ export function App() {
               title="settings"
               aria-label="settings"
             >
-              <SlidersHorizontal size={15} aria-hidden="true" />
+              <IconAdjustmentsHorizontal size={15} aria-hidden="true" />
               {update?.kind === "available" && (
                 <span className="av-update-dot" title="Update available" />
               )}

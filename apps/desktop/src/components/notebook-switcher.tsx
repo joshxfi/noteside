@@ -7,7 +7,7 @@
 // Enter is a quick alt-tab. "New notebook…" opens an in-overlay create form (name
 // + a parent location you can change); Esc backs out of it to the list.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, FolderPlus } from "lucide-react";
+import { IconFolderOpen, IconFolderPlus } from "@tabler/icons-react";
 import { backend, type NotebookRef } from "../backend";
 import { pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
 
@@ -265,7 +265,7 @@ export function NotebookSwitcher({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => run(newIndex)}
             >
-              <FolderPlus className="nb-openicon" size={15} aria-hidden="true" />
+              <IconFolderPlus className="nb-openicon" size={15} aria-hidden="true" />
               <span className="fnd-name">New notebook…</span>
             </div>
             <div
@@ -275,7 +275,7 @@ export function NotebookSwitcher({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => run(openIndex)}
             >
-              <FolderOpen className="nb-openicon" size={15} aria-hidden="true" />
+              <IconFolderOpen className="nb-openicon" size={15} aria-hidden="true" />
               <span className="fnd-name">Open folder…</span>
             </div>
           </div>
