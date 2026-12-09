@@ -114,7 +114,8 @@ split the cell open the next time the note is parsed.
 Fenced code blocks show the language in the corner and a **copy** button. Highlighting
 grammars load per language, on demand, so the app stays offline-safe and never
 downloads a language you don't write. An unrecognized language renders unhighlighted;
-the code itself is still correct. A block with no language shows "plain text".
+the code itself is still correct. A block with no language shows "plain text". Click the
+language label, or run `:lang`, to pick a language from a filterable list.
 
 ### Callouts
 
@@ -147,7 +148,9 @@ $$
 $$
 ```
 
-`/` → **Math block** inserts one.
+`/` → **Math block** or **Inline math** opens an editor with a live preview. Click any
+math (or select it and press `Enter`, or run `:math`) to edit it. Inline math applies on
+`Enter`, block math on `⌘Enter`, and `Esc` cancels. Applying empty LaTeX removes the math.
 
 ### Images
 
@@ -169,7 +172,18 @@ this is an editor and not a browser. While `⌘` is held, links pick up the poin
 cursor so you can see what's clickable. From the keyboard: `⌥↵`, `:follow`, or vim's
 `gx`.
 
+To add or change a link, select the text and run **Edit link** from the palette (or
+`:link`). An empty address removes the link and keeps the text. Typing `[text](url)` also
+makes a link.
+
 `⌘` is Cmd on macOS, Ctrl elsewhere.
+
+## Copy and paste
+
+Pasting plain text that looks like Markdown (headings, lists, a fenced block) inserts it as
+blocks. Text that only looks a little like Markdown, such as a shell snippet with `#`
+comments, stays plain. `⌘⇧V` always pastes plain text. Copying a selection that spans
+blocks puts Markdown on the clipboard.
 
 ## Find in the note
 

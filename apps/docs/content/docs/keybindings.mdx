@@ -47,6 +47,24 @@ panel) and these are all you need. They stay available with vim on, too.
 | `⌘,`          | Settings                     |
 | `⌘/`          | Keyboard shortcuts           |
 
+### Formatting
+
+| Chord                 | Command                       |
+| --------------------- | ----------------------------- |
+| `⌘I`                  | Italic                        |
+| `⌘⇧S`                 | Strikethrough                 |
+| `⌘E`                  | Inline code                   |
+| `⌘⌥1` … `⌘⌥3`         | Heading 1–3                   |
+| `⌘⇧8` / `⌘⇧7` / `⌘⇧9` | Bullet / numbered / task list |
+| `⌘⇧B`                 | Quote                         |
+| `⌘⌥C`                 | Code block                    |
+| `⌘⇧↑` / `⌘⇧↓`         | Move block up / down          |
+
+Bold and **Edit link** have no chord, because `⌘B` toggles the sidebar and `⌘K` goes
+to the previous note. Run them from `⌘⇧P` or `:bold` / `:link`, or bind a key in the
+cheatsheet. On macOS a Ctrl chord never formats, so `Ctrl-E` and `Ctrl-I` keep their
+usual text-editing meaning.
+
 `⌘` is Cmd on macOS, Ctrl elsewhere. `⌘L` opens the same which-key menu vim users get
 with `<Space>`; see [the leader palette](#the-space-leader-palette) below. A few
 commands ship with no chord at all (interface size reset, the note and folder
