@@ -1277,11 +1277,19 @@ body {
   padding: 0 13px;
   color: var(--ink-soft);
   white-space: nowrap;
+  /* may shrink below its text, so a long name can't push the counters off */
+  min-width: 0;
+}
+.av-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .av-file .av-ext {
   color: var(--ink-faint);
 }
 .av-dirty {
+  flex: none;
   color: var(--accent);
   font-weight: 600;
   /* a real button: click saves */
@@ -1296,6 +1304,8 @@ body {
   flex: 1;
 }
 .av-stat {
+  flex: none;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   padding: 0 13px;
