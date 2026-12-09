@@ -305,9 +305,13 @@ pub fn start_watcher<R: tauri::Runtime>(
     // NoCache: no file-id map. The default cache walks + stats the whole tree
     // inside `watch()` (every notebook open) only to pair rename halves, and
     // renames take the full-rescan path here anyway.
+    // notify::Config::default() keeps the event kinds notify 8 reported. The
+    // debouncer's own default would drop the access events.
+    let config = notify_debouncer_full::Config::default()
+        .with_timeout(Duration::from_millis(400))
+        .with_notify_config(notify::Config::default());
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, _>(
-        Duration::from_millis(400),
-        None,
+        config,
         move |result: DebounceEventResult| {
             let events = match result {
                 Ok(events) => events,
@@ -386,7 +390,6 @@ pub fn start_watcher<R: tauri::Runtime>(
             }
         },
         NoCache,
-        notify::Config::default(),
     )?;
     debouncer.watch(&root, RecursiveMode::Recursive)?;
     Ok(debouncer)
