@@ -114,9 +114,10 @@ export function PlainEditor(props: PlainEditorProps) {
           onSelect={() => refreshStat()}
         />
       </div>
+      {/* No mode label: the config buffer has one mode, so "TEXT" said nothing. */}
       <StatusBar
         modeClass="mode-text"
-        modeLabel="TEXT"
+        modeLabel=""
         fileLabel={props.fileLabel}
         stat={stat}
         onSave={save}
