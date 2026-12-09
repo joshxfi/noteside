@@ -148,7 +148,40 @@ describe("config serialize/parse round-trip", () => {
       let text = serializeConfig(CONFIG_DEFAULTS);
       for (let i = 0; i < 3; i++) text = serializeConfig(parseConfig(text, CONFIG_DEFAULTS));
       expect(parseConfig(text, CONFIG_DEFAULTS).extraLines).toEqual([]);
-      expect(text.match(/Noteside configuration/g)).toHaveLength(1);
+      expect(text.match(/Noteside settings as text/g)).toHaveLength(1);
+    });
+
+    // Hardcoded, not read from the constants: these are the exact lines an older
+    // build wrote, and they must keep reading as ours after the copy changed.
+    it("recognizes the header an older version wrote and replaces it", () => {
+      const old = [
+        '" ~/.notesiderc — Noteside configuration',
+        '" Edit any line and :w to apply. The Settings panel writes here too.',
+        "",
+        "set vim          = on",
+        '" imap jj <Esc>          (no insert-mode escape mapping set)',
+        '" nmap <Space>w :w<CR>   (custom key mappings go here)',
+        '" bind Ctrl-j find       (rebind a chord; bind none <cmd> to unbind)',
+        "",
+      ].join("\n");
+      const parsed = parseConfig(old, CONFIG_DEFAULTS);
+      expect(parsed.vimMode).toBe(true);
+      expect(parsed.extraLines).toEqual([]);
+      const once = serializeConfig(parsed);
+      expect(once).not.toContain("Noteside configuration");
+      expect(once).not.toContain(":w to apply");
+      expect(once).not.toContain("custom key mappings go here");
+      expect(once.match(/Noteside settings as text/g)).toHaveLength(1);
+      expect(serializeConfig(parseConfig(once, CONFIG_DEFAULTS))).toBe(once);
+    });
+
+    it("says map lines are kept but not applied, only when there are some", () => {
+      expect(serializeConfig(CONFIG_DEFAULTS)).not.toContain("not applied");
+      const withMaps = serializeConfig({ ...CONFIG_DEFAULTS, keymaps: ["nmap <Space>w :w<CR>"] });
+      expect(withMaps).toContain("not applied");
+      const reparsed = parseConfig(withMaps, CONFIG_DEFAULTS);
+      expect(reparsed.extraLines).toEqual([]);
+      expect(serializeConfig(reparsed)).toBe(withMaps);
     });
 
     it("stops keeping a line once Noteside learns to parse it", () => {

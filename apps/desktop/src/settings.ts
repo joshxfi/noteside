@@ -111,8 +111,11 @@ export const clampSidebarWidth = (w: number): number =>
 // typed (preserved via extraLines) — one source, so the two can't drift and
 // reopening the buffer can never duplicate a header.
 const C = {
-  header: '" ~/.notesiderc — Noteside configuration',
-  howto: '" Edit any line and :w to apply. The Settings panel writes here too.',
+  header: '" Noteside settings as text, kept by the app. ~/.notesiderc is not a file on disk.',
+  // The config buffer is a plain textarea with no ex bar, so :w does nothing
+  // there. One static line names both platforms' save keys.
+  howto: '" Change a value, then press ⌘S or Ctrl+S to apply.',
+  panel: '" The Settings panel edits these same values.',
   appearance: '" appearance',
   typography: '" typography',
   cursor: '" cursor',
@@ -120,11 +123,21 @@ const C = {
   updates: '" updates',
   keys: '" keys',
   noEsc: '" imap jj <Esc>          (no insert-mode escape mapping set)',
-  noMaps: '" nmap <Space>w :w<CR>   (custom key mappings go here)',
+  // Printed above any vim map lines the user typed. Nothing is printed when there
+  // are none: an example line here invited maps that then warned on every save.
+  mapsKept: '" vim map lines are kept as written but not applied',
   noBinds: '" bind Ctrl-j find       (use Cmd/Ctrl/Alt or an F-key; bind none <cmd> to unbind)',
   extras: '" kept as written — Noteside does not recognize these lines',
 } as const;
-const GENERATED_COMMENTS: ReadonlySet<string> = new Set(Object.values(C));
+// Lines older versions generated. A buffer written by one of them must still read
+// as ours, or the old header would land in extraLines beside the new one.
+const LEGACY_COMMENTS = [
+  '" ~/.notesiderc — Noteside configuration',
+  '" Edit any line and :w to apply. The Settings panel writes here too.',
+  '" nmap <Space>w :w<CR>   (custom key mappings go here)',
+  '" bind Ctrl-j find       (rebind a chord; bind none <cmd> to unbind)',
+] as const;
+const GENERATED_COMMENTS: ReadonlySet<string> = new Set([...Object.values(C), ...LEGACY_COMMENTS]);
 
 const byId = <T extends { id: string }>(list: T[], id: string): T =>
   list.find((x) => x.id === id) || list[0];
@@ -137,6 +150,7 @@ export function serializeConfig(c: Config): string {
   const L: string[] = [];
   L.push(C.header);
   L.push(C.howto);
+  L.push(C.panel);
   L.push("");
   L.push(C.appearance);
   L.push(`set theme        = ${c.theme}`);
@@ -161,8 +175,10 @@ export function serializeConfig(c: Config): string {
   L.push(`set vim          = ${c.vimMode ? "on" : "off"}`);
   if (c.escMap) L.push(`imap ${c.escMap} <Esc>`);
   else L.push(C.noEsc);
-  if (c.keymaps.length) for (const km of c.keymaps) L.push(km);
-  else L.push(C.noMaps);
+  if (c.keymaps.length) {
+    L.push(C.mapsKept);
+    for (const km of c.keymaps) L.push(km);
+  }
   const binds = Object.entries(c.chords).filter(([, chord]) => !chord || isSafeChord(chord));
   if (binds.length) for (const [id, chord] of binds) L.push(`bind ${chord || "none"} ${id}`);
   else L.push(C.noBinds);
