@@ -1,9 +1,9 @@
-// native-menu.ts — the sidebar's right-click menus (note row and folder header),
-// rendered as real OS context menus via Tauri's menu API (not a themed in-app
-// component). It's native-only: the landing demo / browser build uses the themed
-// ContextMenu instead, so this no-ops outside Tauri. The menu module is
-// dynamically imported so it stays off the web bundle's first-paint path
-// (mirroring use-app-version's app import).
+// native-menu.ts holds the sidebar's right-click menus for note rows and folder
+// headers. They are real OS context menus built with Tauri's menu API, not a
+// themed in-app component. They exist only in the native app: the landing demo
+// and the browser build use the themed ContextMenu, so this module does nothing
+// outside Tauri. The menu module is imported dynamically so it stays off the web
+// bundle's first-paint path, the same way use-app-version imports the app module.
 //
 // Needs `core:menu:default` in src-tauri/capabilities/default.json — without the
 // grant Menu.new()/popup() are silently denied and right-click does nothing (the
@@ -13,8 +13,9 @@
 // Never pass `{ id, text, action }` objects inline to `Menu.new`. Since Tauri
 // 2.12, the Rust wrapper's `Drop` removes the item's JS action channel, and an
 // inline item's wrapper is a temporary that Rust drops as soon as `Menu.new`
-// appends it. The menu still shows, but a click reaches no handler. An item built with `MenuItem.new` lives in the webview's resource
-// table until we `close()` it, so its channel survives. native-menu.test.ts
+// appends it. The menu still shows, but a click reaches no handler. An item
+// built with `MenuItem.new` lives in the webview's resource table until we
+// `close()` it, so its channel survives. native-menu.test.ts
 // pins that no object passed to `Menu.new` carries an `action`.
 import { isTauri } from "./use-window-controls";
 
@@ -58,10 +59,17 @@ async function buildMenu(specs: ItemSpec[]): Promise<Retained> {
   // disposal would remove the channel of a new item that reuses its id.
   await disposal;
   const { Menu, MenuItem } = await import("@tauri-apps/api/menu");
-  const built = await Promise.all(
+  const settled = await Promise.allSettled(
     specs.map((spec) => (spec === "separator" ? null : MenuItem.new({ ...spec }))),
   );
+  const built = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
   const items = built.filter((item): item is NativeItem => item !== null);
+  const failed = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) {
+    // Release the items that were created, or each retry leaks another set.
+    await closeAll(items);
+    throw failed.reason;
+  }
   try {
     const menu = await Menu.new({
       items: built.map((item) => item ?? { item: "Separator" as const }),
