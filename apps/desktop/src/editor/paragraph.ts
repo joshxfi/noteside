@@ -11,11 +11,11 @@
 // inside a text node — so the escape runs there.
 //
 // A line that starts with 4+ spaces or a tab would reopen as an indented code
-// block; its first whitespace character is written as `&#32;`/`&#9;` instead,
-// and `parseMarkdown` decodes that entity back at the same line starts. One
-// accepted consequence: a paragraph line whose literal text BEGINS with the
-// characters `&#32;` (or `&#9;`) now reads back as a space (or tab).
-import type { JSONContent } from "@tiptap/core";
+// block; its first whitespace character is written as `&#32;`/`&#9;` instead.
+// @tiptap/markdown 3.35+ decodes numeric character references the way
+// CommonMark does, so the entity reads back as the same character with no
+// parse-side help. A literal `&` in text is saved as `&amp;`, so typed
+// `&#32;` text survives too.
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { ORDERED_LIST_MARKER_PATTERN } from "@tiptap/extension-list";
 
@@ -67,42 +67,9 @@ export function escapeBlockStarts(rendered: string): string {
     .join("\n");
 }
 
-// The indent escape's entities, at the start of a line only.
-const LEADING_WS_ENTITY = /^&#(?:32|9);/;
-const decodeLeadingWs = (s: string): string =>
-  s.replace(LEADING_WS_ENTITY, (m) => (m === "&#9;" ? "\t" : " "));
-
-/** Undo the indent escape where `escapeBlockStarts` writes it: the start of
- *  each line of the paragraph (its first text node, a text node right after a
- *  hard break, and the text after a soft newline). Only unmarked text can sit
- *  there — every mark opens with a delimiter, so its line starts with that
- *  instead of whitespace. CommonMark reads `&#32;` as a space; @tiptap/markdown
- *  decodes only `&lt; &gt; &quot; &amp;`, so the parse side mirrors the
- *  serializer here. */
-function decodeLineStarts(content: JSONContent[]): JSONContent[] {
-  let lineStart = true;
-  return content.map((child) => {
-    const atStart = lineStart;
-    lineStart = child.type === "hardBreak";
-    if (child.type !== "text" || typeof child.text !== "string" || child.marks?.length) {
-      return child;
-    }
-    const lines = child.text.split("\n");
-    const text = lines.map((l, i) => (i > 0 || atStart ? decodeLeadingWs(l) : l)).join("\n");
-    return text === child.text ? child : { ...child, text };
-  });
-}
-
 const stockRender = Paragraph.config.renderMarkdown!;
-const stockParse = Paragraph.config.parseMarkdown!;
 
 export const NsParagraph = Paragraph.extend({
-  parseMarkdown(token, helpers) {
-    const node = stockParse.call(this, token, helpers);
-    if (Array.isArray(node) || !node || "mark" in node) return node;
-    if (node.type !== "paragraph" || !node.content?.length) return node;
-    return { ...node, content: decodeLineStarts(node.content) };
-  },
   renderMarkdown(node, h, ctx) {
     return escapeBlockStarts(stockRender.call(this, node, h, ctx));
   },

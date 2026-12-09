@@ -70,17 +70,27 @@ describe("paragraph block-marker escapes", () => {
     },
   );
 
-  // An indented line is written with a leading `&#32;`/`&#9;` entity; the
-  // parse side decodes it at the same line starts.
+  // An indented line is written with a leading `&#32;`/`&#9;` entity, which
+  // the parser decodes like any numeric character reference.
   it.each(["    four spaces", "\tTab start"])("indented text %j writes and reads back", (t) => {
     expect(ser(doc(p(t)))).toMatch(/^&#(32|9);/);
     survives(doc(p(t)));
     survives(doc(p("intro", BR, t)));
   });
 
-  it("a literal &#32; in the middle of text is unchanged", () => {
-    survives(doc(p("a &#32; b")));
-    expect(parse("a &#32; b")).toEqual(doc(p("a &#32; b")));
+  // Typed `&#32;` text is saved with its `&` escaped, so it reads back as the
+  // same characters, at a line start too. It used to decode twice there.
+  it.each(["a &#32; b", "&#32;x", "&#9;x", "intro\n&#32;x"])(
+    "literal entity text %j survives",
+    (t) => {
+      survives(doc(p(t)));
+    },
+  );
+
+  // In a file, a numeric character reference is a character, as CommonMark
+  // reads it.
+  it("a &#32; written in the file reads as a space", () => {
+    expect(parse("a &#32; b")).toEqual(doc(p("a   b")));
   });
 
   // A soft newline inside a text node is a line start in the file too.
