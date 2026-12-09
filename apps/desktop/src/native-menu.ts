@@ -1,13 +1,25 @@
-// native-menu.ts — the sidebar note row's right-click menu, rendered as a real
-// OS context menu via Tauri's menu API (not a themed in-app component). It's
-// native-only: the landing demo / browser build has no right-click menu, so this
-// no-ops outside Tauri. The menu module is dynamically imported so it stays off
-// the web bundle's first-paint path (mirroring use-app-version's app import).
+// native-menu.ts — the sidebar's right-click menus (note row and folder header),
+// rendered as real OS context menus via Tauri's menu API (not a themed in-app
+// component). It's native-only: the landing demo / browser build uses the themed
+// ContextMenu instead, so this no-ops outside Tauri. The menu module is
+// dynamically imported so it stays off the web bundle's first-paint path
+// (mirroring use-app-version's app import).
 //
 // Needs `core:menu:default` in src-tauri/capabilities/default.json — without the
 // grant Menu.new()/popup() are silently denied and right-click does nothing (the
 // same class of capability gap as the window-destroy bug).
+//
+// EVERY ACTIONABLE ITEM IS ITS OWN RETAINED `MenuItem` RESOURCE (issue #64).
+// Never pass `{ id, text, action }` objects inline to `Menu.new`. Since Tauri
+// 2.12, the Rust wrapper's `Drop` removes the item's JS action channel, and an
+// inline item's wrapper is a temporary that Rust drops as soon as `Menu.new`
+// appends it. The menu still shows, but a click reaches no handler. An item built with `MenuItem.new` lives in the webview's resource
+// table until we `close()` it, so its channel survives. native-menu.test.ts
+// pins that no object passed to `Menu.new` carries an `action`.
 import { isTauri } from "./use-window-controls";
+
+type NativeMenu = import("@tauri-apps/api/menu").Menu;
+type NativeItem = import("@tauri-apps/api/menu").MenuItem;
 
 export interface NoteMenuActions {
   onOpen: (id: string) => void;
@@ -29,6 +41,65 @@ export interface FolderMenuActions {
   onExpandAll: () => void;
 }
 
+/** One row of a menu: an actionable item, or a separator line. */
+type ItemSpec = { id: string; text: string; action: () => void } | "separator";
+
+/** A menu plus the item resources it shows. Disposal closes all of them. */
+interface Retained {
+  menu: NativeMenu;
+  items: NativeItem[];
+}
+
+/** Build each actionable item as a retained resource, then the menu over them.
+ *  The items are created in parallel so the first popup costs one round of IPC,
+ *  not one per row. */
+async function buildMenu(specs: ItemSpec[]): Promise<Retained> {
+  // Tauri keys action channels by item id. A close still running from a
+  // disposal would remove the channel of a new item that reuses its id.
+  await disposal;
+  const { Menu, MenuItem } = await import("@tauri-apps/api/menu");
+  const built = await Promise.all(
+    specs.map((spec) => (spec === "separator" ? null : MenuItem.new({ ...spec }))),
+  );
+  const items = built.filter((item): item is NativeItem => item !== null);
+  try {
+    const menu = await Menu.new({
+      items: built.map((item) => item ?? { item: "Separator" as const }),
+    });
+    return { menu, items };
+  } catch (e) {
+    await closeAll(items);
+    throw e;
+  }
+}
+
+async function closeAll(resources: { close: () => Promise<void> }[]): Promise<void> {
+  for (const resource of resources) {
+    try {
+      await resource.close();
+    } catch {
+      // Window teardown may have already dropped the resource table.
+    }
+  }
+}
+
+/** Cache a lazily built menu. A failed build is forgotten so the next
+ *  right-click retries instead of failing forever. */
+function cached(
+  get: () => Promise<Retained> | null,
+  set: (p: Promise<Retained> | null) => void,
+  build: () => Promise<Retained>,
+): Promise<Retained> {
+  const current = get();
+  if (current) return current;
+  const next = build().catch((e: unknown) => {
+    if (get() === next) set(null);
+    throw e;
+  });
+  set(next);
+  return next;
+}
+
 interface MenuContext {
   id: string;
   title: string;
@@ -37,69 +108,58 @@ interface MenuContext {
 }
 
 let activeContext: MenuContext | null = null;
-let menuPromise: Promise<import("@tauri-apps/api/menu").Menu> | null = null;
-// The one item whose label depends on the right-clicked row, retained so each
-// popup can retarget it instead of rebuilding (and leaking) the whole menu.
-let pinItem: import("@tauri-apps/api/menu").MenuItem | null = null;
+/** The last disposal. Builds wait for it, see buildMenu. */
+let disposal: Promise<void> = Promise.resolve();
+let noteMenuPromise: Promise<Retained> | null = null;
 
-async function noteMenu(): Promise<import("@tauri-apps/api/menu").Menu> {
-  if (menuPromise) return menuPromise;
-  menuPromise = import("@tauri-apps/api/menu").then(async ({ Menu, MenuItem }) => {
-    pinItem = await MenuItem.new({
-      id: "note-pin",
-      text: "Pin",
-      action: () => {
-        const context = activeContext;
-        if (context) context.actions.onTogglePin(context.id, !context.pinned);
-      },
-    });
-    return Menu.new({
-      items: [
+const PIN_ID = "note-pin";
+
+function noteMenu(): Promise<Retained> {
+  const withNote = (run: (context: MenuContext) => void) => () => {
+    const context = activeContext;
+    if (context) run(context);
+  };
+  return cached(
+    () => noteMenuPromise,
+    (p) => (noteMenuPromise = p),
+    () =>
+      buildMenu([
+        { id: "note-open", text: "Open", action: withNote((c) => c.actions.onOpen(c.id)) },
+        // The one label that depends on the right-clicked row. Each popup
+        // retargets it with setText instead of rebuilding the menu.
         {
-          id: "note-open",
-          text: "Open",
-          action: () => activeContext?.actions.onOpen(activeContext.id),
+          id: PIN_ID,
+          text: "Pin",
+          action: withNote((c) => c.actions.onTogglePin(c.id, !c.pinned)),
         },
-        pinItem,
         {
           id: "note-reveal",
           text: revealLabel(),
-          action: () => activeContext?.actions.onReveal(activeContext.id),
+          action: withNote((c) => c.actions.onReveal(c.id)),
         },
         {
           id: "note-duplicate",
           text: "Duplicate",
-          action: () => activeContext?.actions.onDuplicate(activeContext.id),
+          action: withNote((c) => c.actions.onDuplicate(c.id)),
         },
         {
           id: "note-move",
           text: "Move to folder…",
-          action: () => {
-            const context = activeContext;
-            if (context) context.actions.onMove(context.id, context.title);
-          },
+          action: withNote((c) => c.actions.onMove(c.id, c.title)),
         },
         {
           id: "note-rename",
           text: "Rename…",
-          action: () => {
-            const context = activeContext;
-            if (context) context.actions.onRename(context.id, context.title);
-          },
+          action: withNote((c) => c.actions.onRename(c.id, c.title)),
         },
-        { item: "Separator" },
+        "separator",
         {
           id: "note-delete",
           text: "Delete",
-          action: () => {
-            const context = activeContext;
-            if (context) context.actions.onDelete(context.id, context.title);
-          },
+          action: withNote((c) => c.actions.onDelete(c.id, c.title)),
         },
-      ],
-    });
-  });
-  return menuPromise;
+      ]),
+  );
 }
 
 // The OS-appropriate label for "reveal the file in the system file manager".
@@ -120,65 +180,66 @@ export async function showNoteContextMenu(
 ): Promise<void> {
   if (!isTauri()) return;
   activeContext = { id, title, pinned, actions };
-  const menu = await noteMenu();
-  // Retarget the one state-dependent label before showing (the menu itself is
-  // built once and reused).
-  await pinItem?.setText(pinned ? "Unpin" : "Pin");
+  const { menu, items } = await noteMenu();
+  await items.find((item) => item.id === PIN_ID)?.setText(pinned ? "Unpin" : "Pin");
   await menu.popup(); // no position → at the cursor
 }
 
-// The folder header's menu — a second lazily-created retained Menu, same
-// lifecycle pattern as the note menu (no per-popup rebuild, no leak). Still
-// covered by `core:menu:default`; no new capability.
+// The folder header's menu. It is a second lazily built retained menu with the
+// note menu's lifecycle: built once, reused per popup, closed on disposal. It
+// needs no capability beyond `core:menu:default`.
 interface FolderMenuContext {
   dir: string;
   actions: FolderMenuActions;
 }
 
 let activeFolderContext: FolderMenuContext | null = null;
-let folderMenuPromise: Promise<import("@tauri-apps/api/menu").Menu> | null = null;
+let folderMenuPromise: Promise<Retained> | null = null;
 
-async function folderMenu(): Promise<import("@tauri-apps/api/menu").Menu> {
-  if (folderMenuPromise) return folderMenuPromise;
-  folderMenuPromise = import("@tauri-apps/api/menu").then(({ Menu }) =>
-    Menu.new({
-      items: [
+function folderMenu(): Promise<Retained> {
+  const withFolder = (run: (context: FolderMenuContext) => void) => () => {
+    const context = activeFolderContext;
+    if (context) run(context);
+  };
+  return cached(
+    () => folderMenuPromise,
+    (p) => (folderMenuPromise = p),
+    () =>
+      buildMenu([
         {
           id: "folder-new-note",
           text: "New note here",
-          action: () => activeFolderContext?.actions.onNewNote(activeFolderContext.dir),
+          action: withFolder((c) => c.actions.onNewNote(c.dir)),
         },
         {
           id: "folder-new-subfolder",
           text: "New subfolder…",
-          action: () => activeFolderContext?.actions.onNewSubfolder(activeFolderContext.dir),
+          action: withFolder((c) => c.actions.onNewSubfolder(c.dir)),
         },
         {
           id: "folder-rename",
           text: "Rename folder…",
-          action: () => activeFolderContext?.actions.onRename(activeFolderContext.dir),
+          action: withFolder((c) => c.actions.onRename(c.dir)),
         },
-        { item: "Separator" },
+        "separator",
         {
           id: "folder-collapse-all",
           text: "Collapse all",
-          action: () => activeFolderContext?.actions.onCollapseAll(),
+          action: withFolder((c) => c.actions.onCollapseAll()),
         },
         {
           id: "folder-expand-all",
           text: "Expand all",
-          action: () => activeFolderContext?.actions.onExpandAll(),
+          action: withFolder((c) => c.actions.onExpandAll()),
         },
-        { item: "Separator" },
+        "separator",
         {
           id: "folder-delete",
           text: "Delete folder",
-          action: () => activeFolderContext?.actions.onDelete(activeFolderContext.dir),
+          action: withFolder((c) => c.actions.onDelete(c.dir)),
         },
-      ],
-    }),
+      ]),
   );
-  return folderMenuPromise;
 }
 
 /** Pop up the native folder menu at the cursor. */
@@ -188,25 +249,33 @@ export async function showFolderContextMenu(
 ): Promise<void> {
   if (!isTauri()) return;
   activeFolderContext = { dir, actions };
-  const menu = await folderMenu();
+  const { menu } = await folderMenu();
   await menu.popup(); // no position → at the cursor
 }
 
-/** Release the reusable native resources during app teardown/HMR. */
-export async function disposeNativeMenus(): Promise<void> {
+/** Release the reusable native resources during app teardown/HMR. Each menu is
+ *  closed before its items, so no item loses its action while a live menu can
+ *  still show it. */
+export function disposeNativeMenus(): Promise<void> {
   activeContext = null;
   activeFolderContext = null;
-  const current = menuPromise;
-  const currentFolder = folderMenuPromise;
-  menuPromise = null;
+  const pending = [noteMenuPromise, folderMenuPromise];
+  noteMenuPromise = null;
   folderMenuPromise = null;
-  pinItem = null; // owned by the menu being closed below
-  for (const p of [current, currentFolder]) {
-    if (!p) continue;
-    try {
-      await (await p).close();
-    } catch {
-      // Window teardown may have already dropped the resource table.
+  const previous = disposal;
+  disposal = (async () => {
+    await previous;
+    for (const p of pending) {
+      if (!p) continue;
+      let retained: Retained;
+      try {
+        retained = await p;
+      } catch {
+        continue; // the build failed, so there is nothing to release
+      }
+      await closeAll([retained.menu]);
+      await closeAll(retained.items);
     }
-  }
+  })();
+  return disposal;
 }
