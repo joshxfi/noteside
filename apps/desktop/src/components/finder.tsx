@@ -265,7 +265,7 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
   // An Enter pressed while the list was stale: the search it waits for, and the
   // row to open once those results land.
   const pendingOpen = useRef<{ key: string; index: number } | null>(null);
-  // True when the user moved the selection after the latest query edit. Results
+  // True when the user arrowed the selection after the latest query edit. Results
   // landing then keep the selection; otherwise they reset it to the top row.
   const movedSinceEdit = useRef(false);
   const firstSearch = useRef(true);
@@ -381,8 +381,9 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
 
   const hoverSel = useCallback((i: number, e: { clientX: number; clientY: number }) => {
     if (!moved.current(e)) return; // synthetic hover under a stationary cursor
+    // No movedSinceEdit here: a pointer nudge during a pending search must not
+    // pin the selection (or a pending Enter) to that row number in new results.
     selByPointer.current = true;
-    movedSinceEdit.current = true;
     setSel(i);
   }, []);
 

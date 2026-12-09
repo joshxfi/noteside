@@ -98,7 +98,9 @@ test.describe("retitle onto a slug that is taken", () => {
     await page.keyboard.press("ControlOrMeta+p");
     await page.locator(".fnd-panel").waitFor();
     await page.locator(".fnd-input").fill(taken);
-    await expect(page.locator(".fnd-row").first()).toBeVisible();
+    // Wait for the filtered list itself: the finder renders the recents list at
+    // once on open, so "a row is visible" can still be the unfiltered list.
+    await expect(page.locator(".fnd-row .fnd-path", { hasText: /keymap-2\.md$/ })).toHaveCount(1);
     const paths = await page.locator(".fnd-row .fnd-path").allInnerTexts();
     expect(paths.filter((p) => /(^|\/)keymap\.md$/.test(p))).toHaveLength(1);
     expect(paths.filter((p) => /(^|\/)keymap-2\.md$/.test(p))).toHaveLength(1);
