@@ -5,11 +5,24 @@
 // ↑↓ move, Enter switch/open, Esc close. The current notebook is marked and sits
 // at the top; the initial selection lands on the most-recent OTHER notebook, so
 // Enter is a quick alt-tab. "New notebook…" opens an in-overlay create form (name
-// + a parent location you can change); Esc backs out of it to the list.
+// + a parent location you can change with Mod-o or the "change" button); Esc
+// backs out of it to the list.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconFolderOpen, IconFolderPlus } from "@tabler/icons-react";
 import { backend, type NotebookRef } from "../backend";
-import { clampStep, listStep, pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
+import { chordLabel, eventChord } from "../editor/commands";
+import {
+  clampStep,
+  listStep,
+  parentDir,
+  pointerMoved,
+  scrollRowIntoView,
+  subseq,
+} from "./list-nav";
+
+// The create form's "change location" key, Mod-o: the switcher's own chord,
+// reused inside the form, where it has nothing else to do.
+const PICK_LOCATION = "Mod-o";
 
 function ago(ms: number, now: number): string {
   if (!ms) return "";
@@ -20,15 +33,6 @@ function ago(ms: number, now: number): string {
   const w = Math.round(d / 7);
   if (w < 5) return `${w}w ago`;
   return `${Math.round(d / 30)}mo ago`;
-}
-
-/** Parent directory of a path ("/a/b" → "/a", "/a" → "/", null/"" → ""). */
-function dirname(p: string | null): string {
-  if (!p) return "";
-  const s = p.replace(/\/+$/, "");
-  const i = s.lastIndexOf("/");
-  if (i < 0) return "";
-  return i === 0 ? "/" : s.slice(0, i);
 }
 
 export function NotebookSwitcher({
@@ -114,10 +118,13 @@ export function NotebookSwitcher({
   const openIndex = filtered.length + 1;
   const count = filtered.length + 2;
 
+  // A query that matched nothing is usually the name the user wants, so the
+  // form starts with it.
   const enterCreate = () => {
-    setName("");
-    setParent(dirname(current));
+    setName(query.trim());
+    setParent(parentDir(current));
     setSel(null);
+    moved.current = pointerMoved(); // the rows unmount; see the Esc branch below
     setCreating(true);
   };
   const pickParent = async () => {
@@ -163,7 +170,12 @@ export function NotebookSwitcher({
         setCreating(false); // back to the list, not all the way out
       } else if (e.key === "Enter") {
         e.preventDefault();
-        submitCreate();
+        // with no location yet, Enter asks for one rather than doing nothing
+        if (parent) submitCreate();
+        else void pickParent();
+      } else if (eventChord(e) === PICK_LOCATION) {
+        e.preventDefault(); // the browser's own Ctrl-O is "open file"
+        void pickParent();
       } else if (e.key === "Tab") {
         e.preventDefault(); // the form has one field; Tab must not leave the overlay
       }
@@ -221,10 +233,14 @@ export function NotebookSwitcher({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void pickParent()}
               >
-                change
+                change <b aria-hidden="true">{chordLabel(PICK_LOCATION)}</b>
               </button>
             </div>
-            {!parent && <div className="nb-createhint">pick a location before creating.</div>}
+            {!parent && (
+              <div className="nb-createhint">
+                pick a location before creating. Enter or {chordLabel(PICK_LOCATION)} picks one.
+              </div>
+            )}
             {/* Enter's pointer twin — without it a mouse user reaches this form
                 and has no way to actually create */}
             <div className="nb-createactions">
@@ -285,7 +301,8 @@ export function NotebookSwitcher({
           <span className="fnd-hint">
             {creating ? (
               <>
-                <b>↵</b> create · <b>Esc</b> back
+                <b>↵</b> {parent ? "create" : "pick location"} · <b>{chordLabel(PICK_LOCATION)}</b>{" "}
+                location · <b>Esc</b> back
               </>
             ) : (
               <>

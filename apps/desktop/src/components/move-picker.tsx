@@ -89,7 +89,9 @@ export function MovePicker({
 
   const run = (i: number) => {
     if (i === newIndex) {
-      setName("");
+      // A query that matched no folder is usually the name the user wants.
+      setName(query.trim());
+      moved.current = pointerMoved(); // the rows unmount; see the Esc branch below
       setCreating(true);
       return;
     }

@@ -2301,6 +2301,11 @@ mark.fnd-hl {
 .nb-change:hover {
   background: var(--paper-3);
 }
+.nb-change b {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
 .nb-createhint {
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));

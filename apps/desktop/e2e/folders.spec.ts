@@ -198,6 +198,19 @@ test.describe("folder groups", () => {
     await expect(page.locator('.av-item[data-dir="recipes"]')).toHaveCount(2);
   });
 
+  test("a query that matches no folder carries into the New folder… form", async ({ page }) => {
+    await boot(page);
+    await page.locator('.av-item[data-dir=""]').last().click({ button: "right" });
+    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Move to folder…" }).click();
+    await page.keyboard.type("inbox");
+    // nothing matches, so the selection rests on New folder…
+    await expect(page.locator(".fnd-row.is-sel")).toContainText("New folder…");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".fnd-input")).toHaveValue("inbox");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".av-toast")).toContainText("moved to inbox");
+  });
+
   test("the picker's New folder… creates the folder and moves in one step", async ({ page }) => {
     await boot(page);
     await page.locator('.av-item[data-dir=""]').last().click({ button: "right" });
