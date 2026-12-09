@@ -23,6 +23,7 @@ import { NsCodeBlock } from "./code-block";
 import { renderFencedCode } from "./code-fence";
 import { NsParagraph } from "./paragraph";
 import { ActiveBlock } from "./active-block";
+import { Placeholder } from "./placeholder";
 import { Find } from "./find";
 import { HoverHandle } from "./hover-handle";
 import { LinkClick } from "./link-click";
@@ -237,6 +238,7 @@ export function buildExtensions(opts: ExtensionOpts) {
     NsCodeBlock,
     StableViews,
     ActiveBlock,
+    Placeholder,
     Find,
     SlashMenu.configure({ allow: opts.allowSlashMenu ?? (() => true) }),
     HoverHandle,

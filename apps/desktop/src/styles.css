@@ -770,6 +770,23 @@ body {
 .av-editor.is-mod .tiptap a {
   cursor: pointer;
 }
+/* Empty-line hints (editor/placeholder.ts). The text comes from
+   data-placeholder, so it never enters the document. */
+.av-cm .tiptap > .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+/* `/` searches in vim normal and visual mode, so the slash hint is for
+   insert mode only. */
+.av-editor[data-vim-mode="normal"] .tiptap > p.is-empty::before,
+.av-editor[data-vim-mode="visual"] .tiptap > p.is-empty::before {
+  content: none;
+}
 .av-cm .tiptap code,
 .av-cm .tiptap .av-fnref {
   font-family: var(--mono);
