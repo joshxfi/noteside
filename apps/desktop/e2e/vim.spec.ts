@@ -401,6 +401,9 @@ test.describe("vim mode", () => {
     await expect(page.locator(".av-file")).toContainText("Untitled");
     const title = page.locator(".av-cm .tiptap > h1").first();
     await expect(title).toHaveText("Untitled");
+    // a fresh note opens in insert mode with the title selected; leave it first
+    await expect(mode(page)).toHaveText("INSERT");
+    await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("g");
     await expect(mode(page)).toHaveText("NORMAL");

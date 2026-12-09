@@ -37,6 +37,15 @@ export interface SessionSnapshot {
   gotoLine: number;
   /** Content identity for the `<Editor key>` — no vim/preview (App composes those). */
   editorKey: string;
+  /** A just-created note: the editor's mount selects its title so typing
+   *  replaces it. One-shot — cleared by the first edit, any other open, and a
+   *  reload from disk, so a later remount (vim toggle) never re-selects it. */
+  fresh: boolean;
+}
+
+export interface OpenOptions {
+  /** The note was just created (New note, Mod-n, :new) — see SessionSnapshot.fresh. */
+  fresh?: boolean;
 }
 
 export interface EditingSessionDeps {
@@ -65,7 +74,7 @@ export interface EditingSession {
 
   // ---- the 95% path ----
   /** Flush the outgoing buffer's queued save, read `id` from disk, swap to it. */
-  open(id: string, line?: number): Promise<void>;
+  open(id: string, line?: number, opts?: OpenOptions): Promise<void>;
   /** Editor typed: schedule an id-pinned autosave and recompute dirty (no-op for config). */
   change(text: string | (() => string), dirty?: boolean): void;
   /** `:w` / Mod-s: cancel the debounce and persist now (routes config to onConfigApply). */
@@ -125,6 +134,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
   // serialization). A disk read seeds raw bytes, which may be non-canonical.
   let savedIsOurs = false;
   let noteDirty = false;
+  let fresh = false;
   let gotoLine = 0;
   let reloadNonce = 0;
   let navSeq = 0;
@@ -164,6 +174,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       // but not navSeq) keeps the key stable, so the editor repoints without a
       // remount (no cursor jump).
       editorKey: isConfig ? `config-${configKey}` : `${gotoLine}:${reloadNonce}:${navSeq}`,
+      fresh: !isConfig && fresh,
     };
   }
   let snapshot: SessionSnapshot = build();
@@ -182,7 +193,8 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       a.savedText === b.savedText &&
       a.dirty === b.dirty &&
       a.gotoLine === b.gotoLine &&
-      a.editorKey === b.editorKey
+      a.editorKey === b.editorKey &&
+      a.fresh === b.fresh
     );
   }
   function commit() {
@@ -199,6 +211,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     noteSaved = "";
     savedIsOurs = false;
     noteDirty = false;
+    fresh = false;
   }
 
   // The id-pinned note save (autosave timer + explicit :w). Mirrors App's doSaveNote:
@@ -357,7 +370,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     commit();
   }
 
-  async function open(id: string, line = 0): Promise<void> {
+  async function open(id: string, line = 0, opts: OpenOptions = {}): Promise<void> {
     // A notebook switch is in flight: the sidebar still lists the old notebook,
     // and an open now would autosave its text into the new one.
     if (navigationHeld) return;
@@ -395,6 +408,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     noteDirty = false;
     noteTitle = doc.title;
     activeId = id;
+    fresh = !!opts.fresh;
     // A successful navigation discards edits captured while autosave was
     // paused (a failed delete/pin calls resumeAutosave() instead). Lifted only
     // now, once the next buffer is installed: until then the OLD editor is
@@ -432,6 +446,9 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
 
   function change(text: string | (() => string), dirty?: boolean): void {
     if (activeId === null || activeId === CONFIG_ID) return; // config never autosaves
+    // The first edit spends the fresh-note title selection (committed below
+    // with the dirty flip, so it costs no extra render).
+    fresh = false;
     const seq = ++editSeq;
     const nextDirty = dirty ?? (typeof text === "function" ? text() : text) !== noteSaved;
     if (nextDirty) {
@@ -509,6 +526,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     configText = text;
     configSaved = text;
     configKey += 1;
+    fresh = false; // :q back to the note must not re-select its title
     // The note under the overlay may have an edit still debouncing. Seed its
     // remount with that edit, or :q shows the older text while the pending
     // autosave writes the newer one underneath (screen ≠ disk, buffer "clean").
@@ -587,6 +605,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
         noteSaved = doc.body;
         savedIsOurs = false;
         noteTitle = doc.title;
+        fresh = false;
         // Under the overlay the editor shows `config-N`, so there is nothing to
         // remount and nothing the user did to explain a toast — `:q` reseeds
         // from the refreshed noteInitial by itself.

@@ -18,7 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Selection } from "@tiptap/pm/state";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import "katex/dist/katex.min.css";
 import { isTauri } from "../use-window-controls";
@@ -27,6 +27,7 @@ import { buildExtensions } from "./extensions";
 import { ExBar } from "./ex-bar";
 import { FindBar } from "./find-bar";
 import { clearFind, findNext, findPrev } from "./find";
+import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
@@ -53,6 +54,9 @@ export interface EditorProps {
   escMap: string;
   /** 1-based source line to open on (e.g. a grep hit). */
   gotoLine?: number;
+  /** A just-created note: the mount selects the title heading's text so the
+   *  first keystrokes replace "Untitled" (vim mode starts in insert for it). */
+  selectTitle?: boolean;
   /** The open notebook's root path — relative image srcs resolve against it. */
   notebookRoot?: string;
   refocusToken: number;
@@ -357,11 +361,27 @@ function RichEditor(props: EditorProps) {
       const bodyLine = goto - io.frontmatterLines;
       const gotoPos =
         goto > 0 && bodyLine >= 1 ? posForBodyLine(ed.state.doc, io.body, bodyLine) : null;
+      const first = ed.state.doc.firstChild;
+      const titleSel =
+        gotoPos === null &&
+        propsRef.current.selectTitle &&
+        first?.type.name === "heading" &&
+        first.content.size > 0
+          ? TextSelection.create(ed.state.doc, 1, 1 + first.content.size)
+          : null;
       const sel =
-        gotoPos !== null
+        titleSel ??
+        (gotoPos !== null
           ? Selection.near(ed.state.doc.resolve(gotoPos))
-          : Selection.atStart(ed.state.doc);
-      ed.view.dispatch(ed.state.tr.setSelection(sel).scrollIntoView());
+          : Selection.atStart(ed.state.doc));
+      const tr = ed.state.tr.setSelection(sel).scrollIntoView();
+      // A ranged selection in vim normal mode reads as visual mode; a fresh
+      // note's title is meant to be typed over, so the vim layer enters insert
+      // with this same transaction.
+      if (propsRef.current.vimMode && titleSel) {
+        tr.setMeta(VIM_ENTER_INSERT_META, true);
+      }
+      ed.view.dispatch(tr);
       // The mount focus yields to an overlay that already owns focus: a pin,
       // rename, or delete remounts the editor asynchronously, and a palette or
       // finder the user opened in that window must keep its input (its close

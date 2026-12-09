@@ -459,6 +459,31 @@ describe("editingSession", () => {
     expect(notices).toContain("reloaded from disk");
   });
 
+  it("fresh: a created note opens fresh once; the first edit spends it", async () => {
+    const { session } = makeSession({ "a.md": "# Untitled\n\n", "b.md": "B" });
+    await session.open("a.md", 0, { fresh: true });
+    expect(session.getSnapshot().fresh).toBe(true);
+    session.change("# Groceries\n\n");
+    expect(session.getSnapshot().fresh).toBe(false);
+    await session.open("a.md", 0, { fresh: true });
+    expect(session.getSnapshot().fresh).toBe(true);
+    await session.open("b.md");
+    expect(session.getSnapshot().fresh).toBe(false);
+  });
+
+  it("fresh: a reload from disk or the config overlay clears it", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# Untitled\n\n" });
+    await session.open("a.md", 0, { fresh: true });
+    bodies.set("a.md", "# From elsewhere\n");
+    await session.reconcile();
+    expect(session.getSnapshot().fresh).toBe(false);
+    await session.open("a.md", 0, { fresh: true });
+    session.openConfig("x");
+    expect(session.getSnapshot().fresh).toBe(false);
+    await session.quit();
+    expect(session.getSnapshot().fresh).toBe(false);
+  });
+
   // Every mutating App op fences its UI patch on the notebook generation; the
   // watcher path had no fence, so a listNotes() resolving just after a notebook
   // switch planted the OLD notebook's rows into the new one. The nav token can't

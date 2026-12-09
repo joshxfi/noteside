@@ -1877,7 +1877,7 @@ export function App() {
         addFolderLocal(landed);
         expandFolder(landed);
       }
-      await session.open(meta.id);
+      await session.open(meta.id, 0, { fresh: true });
       if (landed) flash(`new note in ${landed}`);
     } catch (e) {
       flash(`couldn't create note: ${e}`, "error");
@@ -2400,6 +2400,7 @@ export function App() {
                     chordOverrides={cfg.chords}
                     escMap={cfg.escMap}
                     gotoLine={s.gotoLine}
+                    selectTitle={s.fresh}
                     notebookRoot={notebookPath ?? undefined}
                     refocusToken={refocus}
                     onChange={(text, dirty) => session.change(text, dirty)}

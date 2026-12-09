@@ -8,4 +8,27 @@ test.describe("new note", () => {
     await expect(page.locator(".av-file")).toContainText("Untitled");
     await expect(page.locator(".av-item.is-active")).toContainText("Untitled");
   });
+
+  // The mount selects the "Untitled" heading, so typing replaces it instead of
+  // landing in front of it ("GroceriesUntitled").
+  test("typing into a fresh note replaces its title", async ({ page }) => {
+    await boot(page, { vimMode: false });
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const title = page.locator(".av-cm .tiptap > h1").first();
+    await expect(title).toHaveText("Untitled");
+    await page.keyboard.type("Groceries");
+    await expect(title).toHaveText("Groceries");
+  });
+
+  test("vim: a fresh note starts in insert mode with its title selected", async ({ page }) => {
+    await boot(page, { vimMode: true });
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const title = page.locator(".av-cm .tiptap > h1").first();
+    await expect(title).toHaveText("Untitled");
+    await expect(page.locator(".av-mode")).toHaveText("INSERT");
+    await page.keyboard.type("Groceries");
+    await expect(title).toHaveText("Groceries");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".av-mode")).toHaveText("NORMAL");
+  });
 });
