@@ -2173,14 +2173,18 @@ export function App() {
         setFolderMenu({ dir, x, y });
         return;
       }
-      void showFolderContextMenu(dir, {
-        onNewNote: (d) => void createNoteInRef.current(d),
-        onNewSubfolder: (d) => setPendingNewFolder({ parent: d }),
-        onRename: (d) => setPendingFolderRename({ dir: d }),
-        onDelete: requestFolderDelete,
-        onCollapseAll: collapseAll,
-        onExpandAll: expandAll,
-      });
+      void showFolderContextMenu(
+        dir,
+        {
+          onNewNote: (d) => void createNoteInRef.current(d),
+          onNewSubfolder: (d) => setPendingNewFolder({ parent: d }),
+          onRename: (d) => setPendingFolderRename({ dir: d }),
+          onDelete: requestFolderDelete,
+          onCollapseAll: collapseAll,
+          onExpandAll: expandAll,
+        },
+        { x, y },
+      );
     },
     [requestFolderDelete, collapseAll, expandAll],
   );
@@ -2396,15 +2400,21 @@ export function App() {
         setNoteMenu({ id, title, pinned, x, y });
         return;
       }
-      void showNoteContextMenu(id, title, pinned, {
-        onOpen: openNote,
-        onReveal: revealNote,
-        onDuplicate: (nid) => void duplicateNoteRef.current(nid),
-        onMove: requestMove,
-        onRename: requestRename,
-        onTogglePin: (nid, next) => void setNotePinnedRef.current(nid, next),
-        onDelete: requestDelete,
-      });
+      void showNoteContextMenu(
+        id,
+        title,
+        pinned,
+        {
+          onOpen: openNote,
+          onReveal: revealNote,
+          onDuplicate: (nid) => void duplicateNoteRef.current(nid),
+          onMove: requestMove,
+          onRename: requestRename,
+          onTogglePin: (nid, next) => void setNotePinnedRef.current(nid, next),
+          onDelete: requestDelete,
+        },
+        { x, y },
+      );
     },
     // revealNote only captures the stable `flash`; the state-reading handlers go
     // through the latest-refs above, so this memo can never serve stale closures.

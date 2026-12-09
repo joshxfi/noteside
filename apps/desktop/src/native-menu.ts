@@ -178,19 +178,31 @@ function revealLabel(): string {
   return "Open Containing Folder";
 }
 
-/** Pop up the native note menu at the cursor. Resolves once shown; the item
- *  `action`s fire later when the user picks one. */
+/** Where a menu opens, in CSS pixels relative to the window. A right-click
+ *  passes the pointer; the ContextMenu key and Shift-F10 pass the row's corner,
+ *  which a position-less popup() would ignore in favour of the mouse. */
+export type MenuAt = { x: number; y: number };
+
+async function popupAt(at: MenuAt | undefined) {
+  if (!at) return undefined;
+  const { LogicalPosition } = await import("@tauri-apps/api/dpi");
+  return new LogicalPosition(at.x, at.y);
+}
+
+/** Pop up the native note menu at `at` (else at the cursor). Resolves once
+ *  shown; the item `action`s fire later when the user picks one. */
 export async function showNoteContextMenu(
   id: string,
   title: string,
   pinned: boolean,
   actions: NoteMenuActions,
+  at?: MenuAt,
 ): Promise<void> {
   if (!isTauri()) return;
   activeContext = { id, title, pinned, actions };
   const { menu, items } = await noteMenu();
   await items.find((item) => item.id === PIN_ID)?.setText(pinned ? "Unpin" : "Pin");
-  await menu.popup(); // no position → at the cursor
+  await menu.popup(await popupAt(at));
 }
 
 // The folder header's menu. It is a second lazily built retained menu with the
@@ -250,15 +262,16 @@ function folderMenu(): Promise<Retained> {
   );
 }
 
-/** Pop up the native folder menu at the cursor. */
+/** Pop up the native folder menu at `at` (else at the cursor). */
 export async function showFolderContextMenu(
   dir: string,
   actions: FolderMenuActions,
+  at?: MenuAt,
 ): Promise<void> {
   if (!isTauri()) return;
   activeFolderContext = { dir, actions };
   const { menu } = await folderMenu();
-  await menu.popup(); // no position → at the cursor
+  await menu.popup(await popupAt(at));
 }
 
 /** Release the reusable native resources during app teardown/HMR. Each menu is
