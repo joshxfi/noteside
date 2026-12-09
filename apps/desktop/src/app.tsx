@@ -1705,6 +1705,12 @@ export function App() {
   // buffer, flush pending edits first (the retitle rewrites the file), then reopen
   // at the new id so the editor reflects the new title.
   const renameNote = async (id: string, newTitle: string) => {
+    // An unchanged name is not a rename: the retitle would still rewrite the
+    // file (an mtime bump reorders the sidebar) and remount the editor.
+    // Compared against the LIVE title, which an autosave may have changed
+    // since the dialog opened.
+    const current = notesRef.current.find((n) => n.id === id)?.title;
+    if (current !== undefined && newTitle.trim() === current.trim()) return;
     const wasActive = s.status === "note" && s.activeId === id;
     const gen = notebookLoad.current;
     try {
@@ -1922,6 +1928,8 @@ export function App() {
   // construction — the directory moved atomically), and the open buffer inside
   // it migrates its id exactly like a move.
   const renameFolder = async (dir: string, name: string) => {
+    // Same name, nothing to do. Exact compare: a case-only change is a rename.
+    if (name.trim() === dir.slice(dir.lastIndexOf("/") + 1)) return;
     const heldId = heldNoteId();
     const held = !!heldId && heldId.startsWith(dir + "/");
     const gen = notebookLoad.current;

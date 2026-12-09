@@ -85,4 +85,21 @@ test.describe("rename note", () => {
     await expect(page.locator(".cfm-panel")).toHaveCount(0);
     await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(activeTitle);
   });
+
+  // An unchanged name is a no-op: no file rewrite (which would bump the
+  // note's mtime and reorder the sidebar), no toast, focus back in the editor.
+  test("confirming the unchanged name does nothing and refocuses the editor", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-cm .tiptap").click();
+    const order = await page.locator(".av-item .av-item-titletext").allInnerTexts();
+
+    await runCommand(page, "rename");
+    await expect(page.locator(".cfm-input")).toBeVisible();
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator(".cfm-panel")).toHaveCount(0);
+    await expect(page.locator(".av-cm .tiptap")).toBeFocused();
+    await expect(page.locator(".av-toast")).toHaveCount(0);
+    expect(await page.locator(".av-item .av-item-titletext").allInnerTexts()).toEqual(order);
+  });
 });
