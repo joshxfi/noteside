@@ -28,6 +28,7 @@ import { Placeholder } from "./placeholder";
 import { Find } from "./find";
 import { HoverHandle } from "./hover-handle";
 import { LinkClick } from "./link-click";
+import { MarkdownClipboard } from "./clipboard";
 import { SlashMenu } from "./slash-menu";
 import { TableToolbar } from "./table-toolbar";
 import { Vim, type VimOptions } from "./vim";
@@ -250,6 +251,7 @@ export function buildExtensions(opts: ExtensionOpts) {
     HoverHandle,
     TableToolbar.configure({ dispatch: opts.chords.dispatch }),
     LinkClick.configure({ onOpenUrl: opts.onOpenUrl ?? (() => {}) }),
+    MarkdownClipboard,
     Chords.configure(opts.chords),
     tabKey(opts.getTabWidth),
     ...(opts.vim ? [Vim.configure(opts.vim)] : []),
