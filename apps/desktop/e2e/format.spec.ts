@@ -74,6 +74,17 @@ test.describe("format commands", () => {
     await expect(content.locator("p").first()).toHaveText("stay upright");
   });
 
+  test("recording a shifted digit sees the clash with a format chord", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-cm .tiptap").click();
+    await page.keyboard.press("ControlOrMeta+/");
+    await page.locator(".cheat-search-input").fill("bold");
+    await page.keyboard.press("Enter");
+    // arrives as "*": recorded by its base key, Mod-Shift-8 (Bulleted list)
+    await page.keyboard.press("ControlOrMeta+Shift+8");
+    await expect(page.locator(".cheat-conflict")).toContainText("Bulleted list");
+  });
+
   test("the shortcuts sheet lists the Format group", async ({ page }) => {
     await boot(page);
     await page.locator(".av-cm .tiptap").click();

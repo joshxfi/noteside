@@ -126,8 +126,10 @@ export interface Command {
 // Chords deliberately avoid CM defaultKeymap collisions (active in non-vim mode):
 // Mod-Shift-k = deleteLine, Mod-Enter = insertBlankLine; and the native
 // Mod-z/a/c/v/x/Backspace. (Mod-f IS bound — to in-note search, the non-vim
-// equivalent of vim's `/`.) Shifted punctuation (Mod-Shift-,) is avoided because
-// CM matches on event.key, where Shift+"," is "<" — so `config` has no chord.
+// equivalent of vim's `/`.) Shifted punctuation (Mod-Shift-,) is avoided:
+// event.key reports Shift+"," as "<", and the base-key fallback
+// (baseKeyChord) covers letters and digits only — so `config` has no chord.
+// Shifted DIGITS are fine: Mod-Shift-8 arrives as "*" and matches through it.
 export const COMMANDS: Command[] = [
   // ── Find ──────────────────────────────────────────────────────────
   {

@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconSearch } from "@tabler/icons-react";
 import {
+  baseKeyChord,
   type ChordOverrides,
   chordConflict,
   chordLabel,
@@ -200,7 +201,9 @@ export function Cheatsheet({
         setRecording(false);
         setUnsafeChord(null);
       } else {
-        commitCapture(cur.id, eventChord(e));
+        // the base key, so Shift-8 records as Mod-Shift-8 (not "*") and clash
+        // detection sees the chord the table spells
+        commitCapture(cur.id, baseKeyChord(e) ?? eventChord(e));
       }
       return;
     }
