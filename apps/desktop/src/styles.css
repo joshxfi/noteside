@@ -369,14 +369,21 @@ body {
   color: inherit;
   font-family: var(--mono);
 }
+.av-item {
+  /* the row's own fill, read by the hover actions' fade so they mask the title */
+  --row-bg: var(--paper-2);
+}
 .av-item:hover {
-  background: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
+  --row-bg: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
+  background: var(--row-bg);
 }
 .av-item.is-active {
+  --row-bg: var(--paper);
   background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--rule-soft);
 }
 .av-item-main {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -423,10 +430,15 @@ body {
 /* hover-revealed row actions (pin toggle, note menu). CSS-only reveal: the row
    is memoized and pointer motion must never re-render it. pointer-events off at
    rest so a click on the invisible cluster still opens the note. */
+/* Absolutely placed over the row's right edge, so the title gets the full row
+   width at rest; on reveal a fade in the row's own fill masks the title's end. */
 .av-item-actions {
-  margin-left: auto;
-  align-self: center;
-  flex: none;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-left: 22px;
+  background: linear-gradient(to right, transparent, var(--row-bg) 18px);
   display: flex;
   align-items: center;
   gap: 2px;
