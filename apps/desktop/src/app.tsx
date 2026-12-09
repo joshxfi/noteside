@@ -170,6 +170,11 @@ function writeUpdateCache(c: UpdateCache): void {
 }
 
 type Status = "boot" | "no-notebook" | "ready";
+
+/** A notebook path's folder name, for toasts ("/Users/me/Notes" → "Notes"). */
+function folderName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
 type FinderMode = "all" | "files" | "content";
 
 // Landing-demo-only chrome (the native app shows the OS traffic lights instead
@@ -1500,7 +1505,10 @@ export function App() {
       try {
         if (last) await openNotebook(last);
         else setStatus("no-notebook");
-      } catch {
+      } catch (e) {
+        // The picker alone read as "you never had a notebook"; say which
+        // folder failed and why (moved, renamed, unplugged drive).
+        if (last) flash(`couldn't open ${folderName(last)}: ${cleanError(e)}`, "error");
         setStatus("no-notebook");
       }
     })();
@@ -1567,7 +1575,8 @@ export function App() {
       setStatus("boot");
       try {
         await openNotebook(path);
-      } catch {
+      } catch (e) {
+        flash(`couldn't open ${folderName(path)}: ${cleanError(e)}`, "error");
         setStatus("no-notebook");
       }
     }
