@@ -4,6 +4,7 @@
 // (the buttons stay mouse-clickable). Matches the app's overlay design (like the
 // Settings scrim) so it themes with the palette — unlike a native OS dialog.
 import { useEffect, useRef } from "react";
+import { trapTab } from "./list-nav";
 
 export function ConfirmDialog({
   title,
@@ -34,7 +35,10 @@ export function ConfirmDialog({
 
   // Enter/Esc are handled at the panel level (not per-button) so no button is
   // focused — a focused button would double-fire onConfirm (its click + this).
+  // Tab cycles between the two buttons and never leaves the dialog; with a
+  // button focused, Enter runs that button (the native click).
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (trapTab(e, panelRef.current)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       onCancel();

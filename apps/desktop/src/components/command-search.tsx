@@ -4,7 +4,7 @@
 // ask for confirmation. Reuses the finder (fnd-*) markup. Esc closes.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chordLabel, type Command } from "../editor/commands";
-import { pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
+import { clampStep, listStep, pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
 
 export function CommandSearch({
   commands,
@@ -75,6 +75,9 @@ export function CommandSearch({
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return; // IME composition owns Enter/arrows
     selByPointer.current = false;
+    // Tab steps like ↓ (Shift-Tab like ↑) so focus never leaves the palette; in
+    // the confirm view the branch below swallows it with every other key.
+    const step = listStep(e, { tab: true });
     if (e.key === "Escape") {
       e.preventDefault();
       if (confirm) backToList();
@@ -87,12 +90,9 @@ export function CommandSearch({
       } else if (e.key === "n") {
         backToList();
       }
-    } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+    } else if (step !== null) {
       e.preventDefault();
-      setSel((s) => Math.min(items.length - 1, s + 1));
-    } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
-      e.preventDefault();
-      setSel((s) => Math.max(0, s - 1));
+      setSel((s) => clampStep(s, step, items.length));
     } else if (e.key === "Enter") {
       e.preventDefault();
       choose(items[sel]);

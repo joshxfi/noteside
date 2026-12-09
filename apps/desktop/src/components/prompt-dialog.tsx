@@ -1,7 +1,9 @@
 // prompt-dialog.tsx — a themed single-input modal (used to rename a note). Shares
 // the ConfirmDialog scrim/panel styles; keyboard-ready: the input auto-focuses
-// (text pre-selected), Enter submits a non-empty value, Esc cancels.
+// (text pre-selected), Enter submits a non-empty value, Esc cancels, and Tab
+// cycles through the input and the two buttons without leaving the dialog.
 import { useEffect, useRef, useState } from "react";
+import { trapTab } from "./list-nav";
 
 export function PromptDialog({
   title,
@@ -23,6 +25,7 @@ export function PromptDialog({
 }) {
   const [value, setValue] = useState(initialValue ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -37,26 +40,37 @@ export function PromptDialog({
     if (v) onConfirm(v);
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  // Enter submits from the input only; on a focused button it runs that button.
+  const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // The Enter that commits an IME composition must not submit a half-typed
     // value (a rename writes files) — composition owns Enter/arrows.
     if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submit();
+    }
+  };
+
+  // Esc and Tab belong to the whole panel, so they keep working after Tab has
+  // moved focus onto a button.
+  const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (trapTab(e, panelRef.current)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       onCancel();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      submit();
     }
   };
 
   return (
     <div className="cfm-scrim" onMouseDown={onCancel}>
       <div
+        ref={panelRef}
         className="cfm-panel"
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        onKeyDown={onPanelKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="cfm-title">{title}</div>
@@ -68,7 +82,7 @@ export function PromptDialog({
           placeholder={placeholder}
           spellCheck={false}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={onKeyDown}
+          onKeyDown={onInputKeyDown}
         />
         <div className="cfm-actions">
           <button type="button" className="cfm-btn" onClick={onCancel}>

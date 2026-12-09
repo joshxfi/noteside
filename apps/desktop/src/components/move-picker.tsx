@@ -7,7 +7,7 @@
 // and moves the note into it in one step; Esc backs out of it to the list.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconFolder, IconFolderPlus, IconInbox } from "@tabler/icons-react";
-import { pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
+import { clampStep, listStep, pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
 
 export function MovePicker({
   title,
@@ -115,18 +115,18 @@ export function MovePicker({
       } else if (e.key === "Enter") {
         e.preventDefault();
         void submitCreate();
+      } else if (e.key === "Tab") {
+        e.preventDefault(); // the form has one field; Tab must not leave the overlay
       }
       return; // other keys type into the name field
     }
+    const step = listStep(e, { tab: true });
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+    } else if (step !== null) {
       e.preventDefault();
-      setSel((s) => Math.min(count - 1, s + 1));
-    } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
-      e.preventDefault();
-      setSel((s) => Math.max(0, s - 1));
+      setSel((s) => clampStep(s, step, count));
     } else if (e.key === "Enter") {
       e.preventDefault();
       run(sel);

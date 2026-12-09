@@ -95,6 +95,15 @@ test.describe("delete note", () => {
     await expect(page.locator(".cfm-panel")).toHaveCount(0);
     await expect(page.locator(".av-item")).toHaveCount(before);
 
+    // Tab cycles inside the modal, so Esc still reaches it afterwards.
+    await requestDelete(page);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".cfm-panel")).toHaveCount(0);
+    await expect(page.locator(".av-item")).toHaveCount(before);
+
     // Focus the Cancel button and activate it from the keyboard. Enter must
     // follow the focused button, not bubble into the panel's default confirm.
     // Direct focus is portable across Safari's "Tab skips buttons" OS setting.

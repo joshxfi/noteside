@@ -2,6 +2,7 @@
 // (or :palette). Press a command's key chord to run it; destructive actions ask
 // for confirmation. Esc closes.
 import { useEffect, useRef, useState } from "react";
+import { trapTab } from "./list-nav";
 
 export interface PaletteAction {
   key: string;
@@ -21,9 +22,12 @@ export function CommandPalette({
   const panelRef = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<PaletteAction | null>(null);
 
+  // The panel owns the keyboard on open, and again whenever the view swaps:
+  // the row or button that held focus unmounts with the old view, and focus on
+  // <body> would leave the palette deaf to y/n/Esc.
   useEffect(() => {
     panelRef.current?.focus();
-  }, []);
+  }, [confirm]);
 
   const choose = (a: PaletteAction) => {
     if (a.danger) setConfirm(a);
@@ -34,12 +38,16 @@ export function CommandPalette({
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Tab walks the rows (or Yes/No) and wraps, never out of the palette.
+    if (trapTab(e, panelRef.current)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       if (confirm) setConfirm(null);
       else onClose();
       return;
     }
+    // Enter on a focused button is that button's own click.
+    if (e.key === "Enter" && e.target !== e.currentTarget) return;
     if (confirm) {
       if (e.key === "y" || e.key === "Enter") {
         e.preventDefault();
