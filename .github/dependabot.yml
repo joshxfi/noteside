@@ -1,28 +1,43 @@
 version: 2
+
+# One pull request a month for every ecosystem together: npm, cargo and
+# GitHub Actions updates land in a single PR instead of one PR per package.
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: monthly
+
 updates:
-  # Minor and patch bumps land as one PR per ecosystem each month. Majors still
-  # open their own PR, so one breaking upgrade can't block the routine ones.
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: monthly }
-    open-pull-requests-limit: 5
-    groups:
-      npm-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    # A release must be a week old before it is proposed.
+    cooldown:
+      default-days: 7
     ignore:
       # @types/node tracks the Node line in .nvmrc, not the newest major.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # @tiptap/markdown and @tiptap/extension-mathematics still require
+      # marked 17 and katex 0.18. Lift these when Tiptap moves.
+      - dependency-name: "marked"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "katex"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # fumadocs-mdx 16 replaces the defineDocs config API and the CLI the docs
+      # app uses, so it is a migration, not a bump.
+      - dependency-name: "fumadocs-mdx"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
     directory: /apps/desktop/src-tauri
-    schedule: { interval: monthly }
-    open-pull-requests-limit: 5
-    groups:
-      cargo-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: monthly }
-    groups:
-      actions-minor-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    cooldown:
+      default-days: 7
