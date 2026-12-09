@@ -178,6 +178,18 @@ test.describe("wysiwyg blocks", () => {
     await expect(content.locator("blockquote")).toContainText("a quote");
   });
 
+  test("a grip click selects the block and keeps the editor focused", async ({ page }) => {
+    await boot(page);
+    await openRich(page);
+    const content = page.locator(".av-cm .tiptap");
+    await content.locator("h1").hover();
+    const grip = page.locator(".av-grip");
+    await expect(grip).toHaveClass(/is-visible/);
+    await grip.click();
+    await expect(content.locator(":scope > h1.ProseMirror-selectednode")).toHaveCount(1);
+    await expect(content).toBeFocused();
+  });
+
   test("typing [text](url) makes a link", async ({ page }) => {
     await boot(page);
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();

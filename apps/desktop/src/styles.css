@@ -781,6 +781,13 @@ body {
   color: var(--ink-faint);
   font-weight: 400;
 }
+/* A node-selected block (a click on the drag grip) gets the selection tint.
+   Math, images, and raw-HTML chips keep their own accent outline below. */
+.av-cm .tiptap > .ProseMirror-selectednode:not(img, .av-htmlblock, [data-type="blockMath"]) {
+  background: var(--sel);
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--sel);
+}
 /* `/` searches in vim normal and visual mode, so the slash hint is for
    insert mode only. */
 .av-editor[data-vim-mode="normal"] .tiptap > p.is-empty::before,
