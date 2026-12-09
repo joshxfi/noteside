@@ -18,6 +18,8 @@ test.describe("new note", () => {
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
     const title = page.locator(".av-cm .tiptap > h1").first();
     await expect(title).toHaveText("Untitled");
+    // the mount's selection + focus land after the heading renders
+    await expect(page.locator(".av-cm .tiptap")).toBeFocused();
     await page.keyboard.type("Groceries");
     await expect(title).toHaveText("Groceries");
   });
@@ -28,6 +30,7 @@ test.describe("new note", () => {
     const title = page.locator(".av-cm .tiptap > h1").first();
     await expect(title).toHaveText("Untitled");
     await expect(page.locator(".av-mode")).toHaveText("INSERT");
+    await expect(page.locator(".av-cm .tiptap")).toBeFocused();
     await page.keyboard.type("Groceries");
     await expect(title).toHaveText("Groceries");
     await page.keyboard.press("Escape");
