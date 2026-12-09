@@ -219,6 +219,21 @@ function TrafficLights({ onCloseNote }: { onCloseNote: () => void }) {
   );
 }
 
+// The keyboard path to a row's menu: the ContextMenu key, or Shift-F10. Both
+// open it at the row itself. Chromium then ALSO fires a native `contextmenu`
+// at the focused row; swallowing that echo keeps one keypress to one menu (in
+// Tauri a second native popup would stack on the first).
+let keyboardMenuAt = -Infinity;
+function isMenuKey(e: { key: string; shiftKey: boolean }): boolean {
+  return e.key === "ContextMenu" || (e.shiftKey && e.key === "F10");
+}
+function openedFromKeyboard(): void {
+  keyboardMenuAt = performance.now();
+}
+function isKeyboardMenuEcho(): boolean {
+  return performance.now() - keyboardMenuAt < 500;
+}
+
 // Past this many notes the list is virtualized (only visible rows mount); below
 // it the plain flex list renders verbatim, so typical notebooks are untouched.
 const VIRTUAL_THRESHOLD = 100;
@@ -278,6 +293,11 @@ const NoteRow = memo(function NoteRow({
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onPick(note.id);
+        } else if (isMenuKey(e)) {
+          e.preventDefault();
+          openedFromKeyboard();
+          const r = e.currentTarget.getBoundingClientRect();
+          onContext(note.id, note.title, note.pinned, r.left + 16, r.bottom);
         }
       }}
       onDoubleClick={(e) => {
@@ -287,6 +307,7 @@ const NoteRow = memo(function NoteRow({
       }}
       onContextMenu={(e) => {
         e.preventDefault(); // suppress the WebView's menu; ours pops instead
+        if (isKeyboardMenuEcho()) return;
         onContext(note.id, note.title, note.pinned, e.clientX, e.clientY);
       }}
       style={
@@ -303,10 +324,12 @@ const NoteRow = memo(function NoteRow({
     >
       <span className="av-item-main">
         <span className="av-item-title">
-          <span className="av-item-titletext">{note.title}</span>
+          <span className="av-item-titletext" title={note.title}>
+            {note.title}
+          </span>
           {note.pinned && <IconPinned className="av-item-pin" size={11} aria-label="pinned" />}
         </span>
-        <span className="av-item-meta">
+        <span className="av-item-meta" title={new Date(note.updated).toLocaleString()}>
           {note.tags[0] ? `${note.tags[0]} · ` : ""}
           {relTime(note.updated, now)}
         </span>
@@ -388,10 +411,16 @@ const FolderRow = memo(function FolderRow({
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onToggle(dir);
+        } else if (isMenuKey(e)) {
+          e.preventDefault();
+          openedFromKeyboard();
+          const r = e.currentTarget.getBoundingClientRect();
+          onContext(dir, r.left + 16, r.bottom);
         }
       }}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (isKeyboardMenuEcho()) return;
         onContext(dir, e.clientX, e.clientY);
       }}
       style={
@@ -412,7 +441,9 @@ const FolderRow = memo(function FolderRow({
       ) : (
         <IconFolderOpen className="av-group-icon" size={14} aria-hidden="true" />
       )}
-      <span className="av-group-name">{dir}</span>
+      <span className="av-group-name" title={dir}>
+        {dir}
+      </span>
       <span className="av-item-actions">
         <button
           type="button"

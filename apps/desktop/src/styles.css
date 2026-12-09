@@ -433,12 +433,16 @@ body {
   opacity: 0;
   pointer-events: none;
 }
+/* Keyboard focus reveals them, a click does not: :focus-within kept a clicked
+   row's (or a clicked kebab's) actions stuck on screen. */
 .av-item:hover .av-item-actions,
-.av-item:focus-within .av-item-actions {
+.av-item:focus-visible .av-item-actions,
+.av-item-actions:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }
 .av-item-act {
+  position: relative;
   display: flex;
   border: none;
   background: transparent;
@@ -453,6 +457,13 @@ body {
 }
 .av-item-act svg {
   display: block;
+}
+/* The button draws at 21px (13px icon + padding); this widens the click
+   target to 24px without moving anything. */
+.av-item-act::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
 }
 /* ── sidebar: folder groups ── */
 /* A collapsible group header per folder (flat, full relative dir as the label,
@@ -503,7 +514,8 @@ body {
   color: var(--accent);
 }
 .av-grouphead:hover .av-item-actions,
-.av-grouphead:focus-within .av-item-actions {
+.av-grouphead:focus-visible .av-item-actions,
+.av-grouphead .av-item-actions:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }

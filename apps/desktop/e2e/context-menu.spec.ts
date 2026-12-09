@@ -58,6 +58,18 @@ test.describe("note context menu (web)", () => {
     await expect(menu).toHaveCount(0);
   });
 
+  test("Shift-F10 on a focused row opens one menu at the row", async ({ page }) => {
+    await boot(page);
+    const row = page.locator(".av-item").first();
+    await row.focus();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.locator(".ctx-menu");
+    await expect(menu).toHaveCount(1);
+    await expect(menu.getByRole("menuitem", { name: "Open" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+
   test("the hover pin button pins and unpins in place", async ({ page }) => {
     await boot(page);
     // pick a row that isn't already pinned (the demo seeds a pinned note)
