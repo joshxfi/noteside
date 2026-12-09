@@ -1,13 +1,28 @@
 version: 2
 updates:
+  # Minor and patch bumps land as one PR per ecosystem each month. Majors still
+  # open their own PR, so one breaking upgrade can't block the routine ones.
   - package-ecosystem: npm
     directory: /
     schedule: { interval: monthly }
     open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # @types/node tracks the Node line in .nvmrc, not the newest major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
     directory: /apps/desktop/src-tauri
     schedule: { interval: monthly }
     open-pull-requests-limit: 5
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
