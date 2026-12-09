@@ -2207,13 +2207,31 @@ export function App() {
     setCmdSearchOpen(false);
     setRefocus((r) => r + 1);
   };
+  // The theme picker and the shortcuts sheet opened FROM Settings close back
+  // into Settings, not into the editor. Set by the Settings buttons, spent by
+  // the next close, so the same overlays opened by a chord still close to the
+  // editor.
+  const backToSettings = useRef(false);
+  const openFromSettings = (open: () => void) => {
+    setSettingsOpen(false);
+    backToSettings.current = true;
+    open();
+  };
+  const closeToSettingsOrEditor = () => {
+    if (backToSettings.current) {
+      backToSettings.current = false;
+      setSettingsOpen(true);
+    } else {
+      setRefocus((r) => r + 1);
+    }
+  };
   const closeCheatsheet = () => {
     setCheatsheetOpen(false);
-    setRefocus((r) => r + 1);
+    closeToSettingsOrEditor();
   };
   const closeThemePicker = () => {
     setThemePickerOpen(false);
-    setRefocus((r) => r + 1);
+    closeToSettingsOrEditor();
   };
   const closeNotebookSwitcher = () => {
     setNotebookSwitcherOpen(false);
@@ -2642,14 +2660,8 @@ export function App() {
             onCheckUpdate={runUpdateCheck}
             onClose={closeSettings}
             onEditFile={openConfig}
-            onShortcuts={() => {
-              setSettingsOpen(false);
-              setCheatsheetOpen(true);
-            }}
-            onPickTheme={() => {
-              setSettingsOpen(false);
-              setThemePickerOpen(true);
-            }}
+            onShortcuts={() => openFromSettings(() => setCheatsheetOpen(true))}
+            onPickTheme={() => openFromSettings(() => setThemePickerOpen(true))}
           />
         )}
         {themePickerOpen && (

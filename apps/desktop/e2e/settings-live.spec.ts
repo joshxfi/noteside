@@ -23,6 +23,8 @@ test.describe("settings apply live", () => {
     await expect(html).toHaveAttribute("data-theme", "dark");
     await expect.poll(paperVar).not.toBe("");
     await expect(page.locator(".thm-cols")).toHaveCount(0); // click commits + closes
+    // ...back into Settings, where the picker was opened from
+    await expect(page.locator(".set-panel")).toBeVisible();
   });
 
   test("the vim-only insert-escape row shows only with vim on", async ({ page }) => {
