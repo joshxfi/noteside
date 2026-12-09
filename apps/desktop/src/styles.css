@@ -1820,6 +1820,21 @@ body {
 .set-note code {
   color: var(--ink-soft);
 }
+/* Typography preview: styled only by the editor's own vars, so it tracks the
+   font, size and line-height steppers live. One line; long text ellipsizes. */
+.set-sample {
+  margin: 0 0 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule-soft);
+  border-radius: 9px;
+  font-family: var(--editor-font);
+  font-size: var(--editor-size);
+  line-height: var(--editor-lh);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .set-foot {
   display: flex;
   align-items: center;

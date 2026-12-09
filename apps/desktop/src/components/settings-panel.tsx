@@ -330,6 +330,11 @@ export function SettingsPanel({
           </Row>
 
           <div className="set-sec">Typography</div>
+          {/* Drawn from the same CSS vars as the editor, so it updates live while
+              the scrim blurs the real note. */}
+          <p className="set-sample" aria-hidden="true">
+            The quick brown fox jumps over the lazy dog.
+          </p>
           <Row idx={idx("editorFont")} focus={cur} setFocus={setFocus} label="Editor font">
             <span className="set-selectwrap">
               <select
