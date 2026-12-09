@@ -2519,8 +2519,6 @@ export function App() {
             {toast && (
               <div
                 className={"av-toast" + (toast.kind === "error" ? " is-error" : "")}
-                role="status"
-                aria-live="polite"
                 title="dismiss"
                 onClick={() => {
                   // selecting toast text (to copy an error) must not dismiss it
@@ -2536,6 +2534,12 @@ export function App() {
                 {toast.msg}
               </div>
             )}
+            <div className="av-live" role="status" aria-live="polite">
+              {toast?.kind === "info" ? toast.msg : ""}
+            </div>
+            <div className="av-live" role="alert">
+              {toast?.kind === "error" ? toast.msg : ""}
+            </div>
           </main>
         </div>
 

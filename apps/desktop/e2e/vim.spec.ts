@@ -254,6 +254,7 @@ test.describe("vim mode", () => {
     await page.locator(".av-exbar-input").fill("frobnicate");
     await page.keyboard.press("Enter");
     await expect(page.locator(".av-toast.is-error")).toContainText("frobnicate");
+    await expect(page.getByRole("alert")).toContainText("frobnicate"); // announced, not just shown
   });
 
   test("a held Shift (its own keydown) does not cancel a pending operator or count", async ({

@@ -1455,9 +1455,17 @@ body {
 /* toast */
 .av-toast {
   position: absolute;
+  /* Above every overlay scrim (settings 40, finder 50, palette/confirm 60):
+     a failure raised behind an open dialog must still be seen. */
+  z-index: 70;
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
+  /* left:50% leaves half of main as the shrink-to-fit width, which wrapped a
+     long error into a tall column. Size to the text, capped. */
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
   letter-spacing: 0.03em;
@@ -1489,6 +1497,21 @@ body {
   box-shadow:
     0 10px 30px -10px rgba(0, 0, 0, 0.4),
     inset 0 0 0 1px color-mix(in oklab, var(--rule), var(--danger) 45%);
+}
+
+/* The toast's screen-reader twin: two always-mounted live regions (polite for
+   confirmations, role=alert for errors). A region must exist before its text
+   changes, or screen readers skip the announcement. */
+.av-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ── in-app context menu (web/demo — Tauri pops the native OS menu) ── */

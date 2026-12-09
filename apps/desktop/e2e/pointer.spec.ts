@@ -49,6 +49,8 @@ test.describe("pointer ergonomics", () => {
     await page.keyboard.press("Enter");
     const toast = page.locator(".av-toast");
     await expect(toast).toContainText("note pinned");
+    // screen readers hear it through the always-mounted polite live region
+    await expect(page.locator('.av-live[role="status"]')).toHaveText("note pinned");
     await toast.click();
     await expect(toast).toHaveCount(0);
   });
