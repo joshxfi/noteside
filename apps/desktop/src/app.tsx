@@ -1583,6 +1583,13 @@ export function App() {
   const openFromFinder = useCallback(
     async (path: string, line: number) => {
       setFinder(null);
+      // Picking the note that is already open keeps its buffer: open() would
+      // remount the editor and throw the caret to the top. A grep hit with a
+      // line still reopens, since the jump only runs on mount.
+      if (!(line > 0) && path === session.getSnapshot().activeId) {
+        setRefocus((r) => r + 1);
+        return;
+      }
       await session.open(path, line && line > 0 ? line : 0);
       setRefocus((r) => r + 1);
     },
