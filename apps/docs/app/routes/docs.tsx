@@ -64,7 +64,7 @@ const clientLoader = browserCollections.docs.createClientLoader({
             // Escape `<` so a stray "</script>" in trusted frontmatter can't break out.
             __html: JSON.stringify(
               articleJsonLd({
-                title: frontmatter.title,
+                title: frontmatter.title ?? "Noteside Docs",
                 description: frontmatter.description,
                 url: canonical,
               }),
