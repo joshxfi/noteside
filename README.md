@@ -31,15 +31,10 @@ Download for **macOS, Windows, or Linux** from **[noteside.app](https://noteside
 or grab a build directly from
 [GitHub Releases](https://github.com/joshxfi/noteside/releases/latest).
 
-Builds aren't code-signed yet, so the OS shows a one-time warning on first launch. The app
-isn't broken; your system just can't verify an unsigned download.
+The macOS app is signed and notarized by Apple, so it opens like any other download.
 
-- **macOS** reports the app as _"damaged."_ Drag **Noteside** into `/Applications`,
-  then clear the quarantine flag once:
-  ```bash
-  xattr -dr com.apple.quarantine /Applications/Noteside.app
-  ```
-- **Windows** shows a SmartScreen prompt. Click **More info → Run anyway**.
+Windows builds aren't code-signed yet, so Windows shows a SmartScreen prompt on first launch.
+Click **More info**, then **Run anyway**.
 
 Full walkthrough: **[Getting started](https://docs.noteside.app/getting-started)**.
 

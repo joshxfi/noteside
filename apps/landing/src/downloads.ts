@@ -251,9 +251,9 @@ function writeCache(release: Release) {
   }
 }
 
-// Returns the asset selection plus the detected `os`, so the UI can show
-// OS-specific hints (e.g. the macOS Gatekeeper first-launch note) — including in
-// the no-asset fallback, where `buildDownloads` alone wouldn't reveal the OS.
+// Returns the asset selection plus the detected `os`, so the UI can highlight
+// the visitor's platform. That includes the no-asset fallback, where
+// `buildDownloads` alone wouldn't reveal the OS.
 export function useDownloads(): Downloads & { os: OS } {
   const [os] = useState<OS>(currentOS);
   const [macArch, setMacArch] = useState<MacArch>("unknown");

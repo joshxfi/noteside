@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useDownloads } from "./downloads";
 import type { Cta } from "./downloads";
 import { LogoMark } from "./logo";
-import { DOCS, SiteFooter, SiteHeader } from "./chrome";
+import { SiteFooter, SiteHeader } from "./chrome";
 import { useHead } from "./head";
 
 // Direct file downloads save in place; page links open in a new tab.
@@ -231,19 +231,6 @@ export function App() {
               </>
             ) : null}
           </p>
-          {dl.os === "mac" && (
-            <p className="mx-auto mt-4 max-w-[32rem] font-mono text-[11px] leading-[1.5] text-ink-faint">
-              macOS shows a one-time warning for unsigned apps.{" "}
-              <a
-                className="whitespace-nowrap underline underline-offset-2 hover:text-accent"
-                href={`${DOCS}/getting-started`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                How to open ↗
-              </a>
-            </p>
-          )}
         </section>
 
         <section className="pt-10 pb-24 max-sm:hidden" id="demo">
