@@ -160,6 +160,14 @@ describe("command table", () => {
       );
     });
 
+    it("leaves macOS Ctrl text keys (Ctrl-E end of line) to the system", () => {
+      expect(commandForEvent(map, key("e", 69, { ctrl: true }), true)).toBeUndefined();
+      expect(commandForEvent(map, key("i", 73, { ctrl: true }), true)).toBeUndefined();
+      expect(commandForEvent(map, key("e", 69, { meta: true }), true)?.id).toBe("code");
+      // off macOS Ctrl is the chord modifier
+      expect(commandForEvent(map, key("e", 69, { ctrl: true }), false)?.id).toBe("code");
+    });
+
     it("prefers the typed key, and adds nothing when it already is the base key", () => {
       expect(baseKeyChord(key("i", 73, { meta: true }), true)).toBeNull();
       // Dvorak: the key typing "c" is read as "c" (keyCode follows the layout)

@@ -829,16 +829,19 @@ export function baseKeyChord(e: KeyEventLike, mac: boolean = MAC): string | null
 }
 
 /** The command a key event triggers in `map`: by the event's key, else by its
- *  base key (baseKeyChord). */
+ *  base key (baseKeyChord). On macOS a Ctrl chord without Cmd never reaches a
+ *  Format command: Ctrl-E, Ctrl-I and friends are the system's text-editing
+ *  keys there (end of line, …), and Tiptap's own format keymaps read Mod as Cmd
+ *  only. */
 export function commandForEvent(
   map: Map<string, Command>,
   e: KeyEventLike,
   mac: boolean = MAC,
 ): Command | undefined {
-  const direct = map.get(eventChord(e));
-  if (direct) return direct;
   const base = baseKeyChord(e, mac);
-  return base ? map.get(base) : undefined;
+  const cmd = map.get(eventChord(e)) ?? (base ? map.get(base) : undefined);
+  if (cmd && mac && e.ctrlKey && !e.metaKey && cmd.group === "Format") return undefined;
+  return cmd;
 }
 
 /** Human-readable chord, platform-aware (⌘⇧F on macOS, Ctrl+Shift+F elsewhere).
