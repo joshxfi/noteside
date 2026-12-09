@@ -1,3 +1,44 @@
+## [1.8.3](https://github.com/joshxfi/noteside/compare/v1.8.2...v1.8.3) (2026-12-09)
+
+### Bug Fixes
+
+* **app:** refuse note opens while a notebook switch is in flight ([5730af6](https://github.com/joshxfi/noteside/commit/5730af62ff02694fdea34dcdefd7615642f76f69))
+* **deps:** resolve patched zod and seroval in the lockfile ([11dd262](https://github.com/joshxfi/noteside/commit/11dd2621561a7cb8712ab30704d0d53f9c17b245))
+* **desktop:** keep native menu item actions alive ([a83931d](https://github.com/joshxfi/noteside/commit/a83931d66bb6d17db0f5628564028f8cf53e2d58))
+* **desktop:** release built menu items when one item fails ([50b473d](https://github.com/joshxfi/noteside/commit/50b473d86086f741dc4e976013a9dcbee0aab7a3))
+* **docs:** handle optional frontmatter titles from fumadocs 16.20 ([8736a90](https://github.com/joshxfi/noteside/commit/8736a90dc46f7b23769dbfc3dc1af9c599c0a1c0))
+* **editor:** escape every unescaped pipe in table cells ([71b202e](https://github.com/joshxfi/noteside/commit/71b202ef9a67d62d64ab96c60f494d810e61bb91))
+* **editor:** escape paragraph text that would reopen as a block ([810a33e](https://github.com/joshxfi/noteside/commit/810a33e6f76dc6ec795b44a3c6783a8cc562a315))
+* **editor:** fence code blocks longer than any backtick run inside ([47c21a9](https://github.com/joshxfi/noteside/commit/47c21a94161c304d68f13eec2801689e961bd700))
+* **editor:** keep code span fences and link destinations on save ([82d269b](https://github.com/joshxfi/noteside/commit/82d269b0f752fa15dce83aadbc744584428e7f10))
+* **editor:** keep empty ordered list items on save ([ae3c885](https://github.com/joshxfi/noteside/commit/ae3c88539d3145558b1dbaa835831bf3df5bf9ab))
+* **editor:** keep gfm footnotes on save ([827bdbc](https://github.com/joshxfi/noteside/commit/827bdbcde2469d3a765f36f5bf49a2ffe628f631))
+* **editor:** keep reference definitions on save ([819b7bd](https://github.com/joshxfi/noteside/commit/819b7bd6fe397b419b43a49f127088ea6e143e58))
+* **editor:** keep table cells past the header width ([a55e808](https://github.com/joshxfi/noteside/commit/a55e8081e6a4285c00666edad66d31614ec5d7f9))
+* **editor:** keep the link around linked images on save ([b62c5ac](https://github.com/joshxfi/noteside/commit/b62c5acdebed0dfdc2954c9e04c3d1daa4026f48))
+* **editor:** read prices as text, not inline math ([049a017](https://github.com/joshxfi/noteside/commit/049a0171f259b3b64c185b04c4b9078ca15d05b9))
+* **editor:** stop decoding typed entity text at a line start twice ([91323da](https://github.com/joshxfi/noteside/commit/91323da1af2f459ca674121a383f7da7cf2c9bb8))
+* **editor:** trim inline math latex so edited math reopens as math ([ed61a78](https://github.com/joshxfi/noteside/commit/ed61a78d54ae6cd417a81a12d0f766f97963b228))
+* **mock:** keep frontmatter keys when the block ends the file ([c85a67a](https://github.com/joshxfi/noteside/commit/c85a67a877c23230cc4e7ad5b5113420f99e0fe1))
+* **notebook:** cap title slugs at 80 bytes ([6caa0f8](https://github.com/joshxfi/noteside/commit/6caa0f8d7bb8718a504203dc6b31a3d8efd0c2f0))
+* **notebook:** name save temp files independently of the note ([f0c86c7](https://github.com/joshxfi/noteside/commit/f0c86c74b1b7e187a92a19716be9957282a993c3))
+* **session:** drop a watcher read that predates a newer save ([0c244fc](https://github.com/joshxfi/noteside/commit/0c244fc56dd30120db72d1df9fb165f5849dac91))
+* **session:** hold the autosave pause until the next note opens ([6d04e5d](https://github.com/joshxfi/noteside/commit/6d04e5dba87323b8ccae2c0268d69dfcff410049))
+* **session:** keep the held note's edit across the config overlay ([a313b86](https://github.com/joshxfi/noteside/commit/a313b86ec5934131ef4606ec1b4c05613f900bfc))
+* **session:** resolve a queued save's path when it runs ([c079742](https://github.com/joshxfi/noteside/commit/c0797429f3fa4f703ed79edba287e8545873b5ba))
+* **session:** save an undo that lands while an autosave is in flight ([e9e2aaa](https://github.com/joshxfi/noteside/commit/e9e2aaac8688c33c52edfbc406345b7e5ebbd3ad))
+* **session:** skip the reformat write when undo returns to the opened text ([f65a285](https://github.com/joshxfi/noteside/commit/f65a2857b3c4d7eddeb65193a0f1abac903bfc45))
+* **vim:** clear only table rows when a change runs past the table ([406fbac](https://github.com/joshxfi/noteside/commit/406fbac1e43c1ad96460214809e8d7dbc4b2ea5e))
+* **vim:** keep a nested yank's structure so paste stays valid ([fee17a4](https://github.com/joshxfi/noteside/commit/fee17a416a8775c08149adadc224ff04aa0e714d))
+* **vim:** move and edit by code point, never half a surrogate pair ([1a69a8e](https://github.com/joshxfi/noteside/commit/1a69a8e596cf81549c00dab4c4df17312e5454e6))
+* **vim:** resolve the empty first line of a code block to itself ([56f9a7a](https://github.com/joshxfi/noteside/commit/56f9a7a42bd7e3444ed1ba80e3c91d1b269472a0))
+* **vim:** stop charwise edits on a selected leaf reaching the next line ([acac86a](https://github.com/joshxfi/noteside/commit/acac86a266f874715dd1fb41402fb0554de3d3dd))
+
+### Documentation
+
+* **agents:** commit turbo's managed agent rules block ([e7593bd](https://github.com/joshxfi/noteside/commit/e7593bd9f58e8204729ade3299fc0394c637cb16))
+* **agents:** record the save-fidelity and write-queue invariants ([189cf84](https://github.com/joshxfi/noteside/commit/189cf84a9d5b1c6616459d0e3228fed005f60320))
+
 ## [1.8.2](https://github.com/joshxfi/noteside/compare/v1.8.1...v1.8.2) (2026-10-01)
 
 ### Bug Fixes
