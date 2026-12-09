@@ -2116,6 +2116,16 @@ body {
   border-radius: 4px;
   padding: 1px 5px;
 }
+/* a command's :ex name in the command palette, lowercase as it is typed */
+.fnd-ex {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: calc(12px * var(--ui-scale));
+}
+.fnd-ex + .fnd-frec {
+  margin-left: 0;
+}
 .fnd-grepline {
   color: var(--ink-soft);
   flex: 1;

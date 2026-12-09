@@ -1,5 +1,6 @@
 // list-nav.ts — tiny shared helpers for the keyboard-driven lists (finder,
 // command palette, theme picker, notebook switcher, sidebar). No React.
+import type { Command } from "../editor/commands";
 
 /** True if `q` is a subsequence of `text` (the overlays' fuzzy filter). */
 export function subseq(q: string, text: string): boolean {
@@ -153,6 +154,22 @@ export function rankFuzzy<T>(
     if (top) out.push(top);
   }
   return out.sort((a, b) => b.score - a.score);
+}
+
+/** rankCommands field order: title (0), group (1), then each ex name. */
+export const EX_FIELD = 2;
+
+/**
+ * Filter and rank the command palette's commands. The title counts most; an
+ * ex name ("mkdir", "foldall", "colorscheme") ranks below a title match of the
+ * same kind, and the group name below both. Ties keep the command-table order.
+ */
+export function rankCommands(commands: readonly Command[], query: string): Ranked<Command>[] {
+  return rankFuzzy(commands, query, (c) => [
+    { text: c.title },
+    { text: c.group, offset: -290 },
+    ...(c.ex ?? []).map((x) => ({ text: x, offset: -110 })),
+  ]);
 }
 
 /** Contiguous [start, end) highlight ranges from sorted match positions. */

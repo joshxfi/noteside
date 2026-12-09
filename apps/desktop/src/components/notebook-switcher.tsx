@@ -17,8 +17,9 @@ import {
   parentDir,
   pointerMoved,
   scrollRowIntoView,
-  subseq,
+  rankFuzzy,
 } from "./list-nav";
+import { Marked } from "./finder";
 
 // The create form's "change location" key, Mod-o: the switcher's own chord,
 // reused inside the form, where it has nothing else to do.
@@ -81,10 +82,15 @@ export function NotebookSwitcher({
   }, []);
 
   const q = query.trim().toLowerCase();
-  const filtered = useMemo(
-    () => notebooks.filter((n) => subseq(q, n.name) || subseq(q, n.path)),
+  // Ranked by the folder name. The full path counts only as a contiguous match
+  // and below any name match: as a scattered subsequence, an absolute path
+  // matched almost every query.
+  const ranked = useMemo(
+    () =>
+      rankFuzzy(notebooks, q, (n) => [{ text: n.name }, { text: n.path, offset: -290, min: 100 }]),
     [notebooks, q],
   );
+  const filtered = useMemo(() => ranked.map((r) => r.item), [ranked]);
 
   // The default pick: while filtering, the top match; with an empty query, the
   // most-recent OTHER notebook (alt-tab). Derived at render — so it re-derives
@@ -258,7 +264,7 @@ export function NotebookSwitcher({
           </div>
         ) : (
           <div className="nb-list" ref={listRef}>
-            {filtered.map((nb, i) => (
+            {ranked.map(({ item: nb, field, positions }, i) => (
               <div
                 key={nb.path}
                 className={"fnd-row" + (i === selIdx ? " is-sel" : "")}
@@ -267,8 +273,12 @@ export function NotebookSwitcher({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => run(i)}
               >
-                <span className="fnd-name">{nb.name}</span>
-                <span className="fnd-path">{nb.path}</span>
+                <span className="fnd-name">
+                  <Marked text={nb.name} positions={field === 0 ? positions : []} />
+                </span>
+                <span className="fnd-path">
+                  <Marked text={nb.path} positions={field === 1 ? positions : []} />
+                </span>
                 <span className="fnd-frec">
                   {nb.path === current ? "current" : ago(nb.lastOpened, now)}
                 </span>

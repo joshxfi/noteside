@@ -5,7 +5,7 @@
 import { createElement, memo, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { backend, type ContentHit, type FileHit, type GrepMode } from "../backend";
-import { clampStep, listStep, pointerMoved, scrollRowIntoView } from "./list-nav";
+import { clampStep, listStep, pointerMoved, rangesFrom, scrollRowIntoView } from "./list-nav";
 
 const GREP_MODES: GrepMode[] = ["plain", "regex", "fuzzy"];
 
@@ -25,14 +25,12 @@ function hl(str: string, ranges?: Range[]): ReactNode {
   return out;
 }
 
-function rangesFromPositions(positions: number[]): Range[] {
-  const r: Range[] = [];
-  for (const p of positions) {
-    const last = r[r.length - 1];
-    if (last && p === last[1]) last[1] = p + 1;
-    else r.push([p, p + 1]);
-  }
-  return r;
+const rangesFromPositions = rangesFrom;
+
+/** `text` with the characters at `positions` marked like the finder's hits.
+ *  The other pickers use it for fuzzyMatch positions. */
+export function Marked({ text, positions }: { text: string; positions: readonly number[] }) {
+  return <>{hl(text, rangesFrom(positions))}</>;
 }
 
 function FileRow({ item }: { item: FileHit }) {
