@@ -169,38 +169,52 @@ export function SettingsPanel({
     setCfg({ [key]: next.id ?? next.value } as Partial<Config>);
   };
 
-  // Order matches the rendered rows below (idx 0..10) so keyboard nav lines up.
-  const rows: { cycle: (d: number) => void }[] = [
-    { cycle: () => onPickTheme() }, // idx 0 — Theme: opens the live-preview picker
-    { cycle: (d) => cycleList(EDITOR_FONTS, cfg.editorFont, "editorFont", d) },
-    { cycle: (d) => setCfg({ fontSize: Math.max(16, Math.min(28, cfg.fontSize + d)) }) },
-    {
-      cycle: (d) =>
-        setCfg({
-          uiScale: Math.max(0.9, Math.min(1.3, Math.round((cfg.uiScale + d * 0.05) * 20) / 20)),
-        }),
-    },
-    {
-      cycle: (d) =>
-        setCfg({
-          lineHeight: Math.max(
-            1.4,
-            Math.min(2.1, Math.round((cfg.lineHeight + d * 0.05) * 100) / 100),
-          ),
-        }),
-    },
-    {
-      cycle: (d) =>
-        setCfg({
-          tabWidth: Math.max(TAB_WIDTH_MIN, Math.min(TAB_WIDTH_MAX, cfg.tabWidth + d)),
-        }),
-    },
-    { cycle: () => setCfg({ vimMode: !cfg.vimMode }) },
-    { cycle: () => setCfg({ escMap: cfg.escMap ? "" : customEsc || "jj" }) },
-    { cycle: () => onShortcuts() }, // idx 8 — opens the keymap editor (cheatsheet)
-    { cycle: () => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck }) }, // idx 9 — Automatic updates
-    { cycle: onAboutAction }, // idx 10 — About: check for updates / open releases
+  // Each row knows how to cycle its value with the keyboard. The ORDER of the
+  // visible list is the rendered order, and every <Row> takes its idx from it,
+  // so hiding a row (the vim-only ones when vim is off) keeps j/k in step.
+  const cycles = {
+    theme: () => onPickTheme(), // opens the live-preview picker
+    editorFont: (d: number) => cycleList(EDITOR_FONTS, cfg.editorFont, "editorFont", d),
+    fontSize: (d: number) => setCfg({ fontSize: Math.max(16, Math.min(28, cfg.fontSize + d)) }),
+    uiScale: (d: number) =>
+      setCfg({
+        uiScale: Math.max(0.9, Math.min(1.3, Math.round((cfg.uiScale + d * 0.05) * 20) / 20)),
+      }),
+    lineHeight: (d: number) =>
+      setCfg({
+        lineHeight: Math.max(
+          1.4,
+          Math.min(2.1, Math.round((cfg.lineHeight + d * 0.05) * 100) / 100),
+        ),
+      }),
+    tabWidth: (d: number) =>
+      setCfg({
+        tabWidth: Math.max(TAB_WIDTH_MIN, Math.min(TAB_WIDTH_MAX, cfg.tabWidth + d)),
+      }),
+    vimMode: () => setCfg({ vimMode: !cfg.vimMode }),
+    escMap: () => setCfg({ escMap: cfg.escMap ? "" : customEsc || "jj" }),
+    shortcuts: () => onShortcuts(), // opens the keymap editor (cheatsheet)
+    autoUpdate: () => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck }),
+    about: onAboutAction, // check for updates / open downloads
+  } satisfies Record<string, (d: number) => void>;
+  type RowKey = keyof typeof cycles;
+  const visible: RowKey[] = [
+    "theme",
+    "editorFont",
+    "fontSize",
+    "uiScale",
+    "lineHeight",
+    "tabWidth",
+    "vimMode",
+    ...(cfg.vimMode ? (["escMap"] as const) : []),
+    "shortcuts",
+    "autoUpdate",
+    "about",
   ];
+  const idx = (key: RowKey) => visible.indexOf(key);
+  // Clamped at render: the list can shrink under a stale focus index (vim turned
+  // off from the config buffer while the panel is open).
+  const cur = Math.min(focus, visible.length - 1);
 
   const currentTheme = themeById(cfg.theme);
   const themeChip = previewGradient(currentTheme);
@@ -224,16 +238,16 @@ export function SettingsPanel({
     if (e.target !== e.currentTarget) return;
     if (k === "j" || k === "ArrowDown") {
       e.preventDefault();
-      setFocus((f) => (f + 1) % rows.length);
+      setFocus((cur + 1) % visible.length);
     } else if (k === "k" || k === "ArrowUp") {
       e.preventDefault();
-      setFocus((f) => (f - 1 + rows.length) % rows.length);
+      setFocus((cur - 1 + visible.length) % visible.length);
     } else if (k === "l" || k === "ArrowRight" || k === "Enter" || k === " ") {
       e.preventDefault();
-      rows[focus].cycle(1);
+      cycles[visible[cur]](1);
     } else if (k === "h" || k === "ArrowLeft") {
       e.preventDefault();
-      rows[focus].cycle(-1);
+      cycles[visible[cur]](-1);
     }
   };
 
@@ -259,8 +273,8 @@ export function SettingsPanel({
         <div className="set-scroll">
           <div className="set-sec">Appearance</div>
           <Row
-            idx={0}
-            focus={focus}
+            idx={idx("theme")}
+            focus={cur}
             setFocus={setFocus}
             label="Theme"
             hint="preview & pick a palette"
@@ -278,7 +292,7 @@ export function SettingsPanel({
           </Row>
 
           <div className="set-sec">Typography</div>
-          <Row idx={1} focus={focus} setFocus={setFocus} label="Editor font">
+          <Row idx={idx("editorFont")} focus={cur} setFocus={setFocus} label="Editor font">
             <span className="set-selectwrap">
               <select
                 className="set-select"
@@ -296,7 +310,7 @@ export function SettingsPanel({
               <span className="set-selectarrow">▾</span>
             </span>
           </Row>
-          <Row idx={2} focus={focus} setFocus={setFocus} label="Font size">
+          <Row idx={idx("fontSize")} focus={cur} setFocus={setFocus} label="Font size">
             <div className="set-stepper">
               <button
                 tabIndex={-1}
@@ -323,8 +337,8 @@ export function SettingsPanel({
             </div>
           </Row>
           <Row
-            idx={3}
-            focus={focus}
+            idx={idx("uiScale")}
+            focus={cur}
             setFocus={setFocus}
             label="Interface size"
             hint="scales the app, not the editor"
@@ -368,7 +382,7 @@ export function SettingsPanel({
               </button>
             </div>
           </Row>
-          <Row idx={4} focus={focus} setFocus={setFocus} label="Line height">
+          <Row idx={idx("lineHeight")} focus={cur} setFocus={setFocus} label="Line height">
             <div className="set-stepper">
               <button
                 tabIndex={-1}
@@ -394,8 +408,8 @@ export function SettingsPanel({
             </div>
           </Row>
           <Row
-            idx={5}
-            focus={focus}
+            idx={idx("tabWidth")}
+            focus={cur}
             setFocus={setFocus}
             label="Tab width"
             hint="spaces per Tab in code blocks"
@@ -419,8 +433,8 @@ export function SettingsPanel({
 
           <div className="set-sec">Keys</div>
           <Row
-            idx={6}
-            focus={focus}
+            idx={idx("vimMode")}
+            focus={cur}
             setFocus={setFocus}
             label="Vim mode"
             hint="off = type like a normal editor"
@@ -434,44 +448,48 @@ export function SettingsPanel({
               <span className="set-knob" />
             </button>
           </Row>
-          <Row
-            idx={7}
-            focus={focus}
-            setFocus={setFocus}
-            label="Leave insert with"
-            hint={"like  inoremap jj <Esc>"}
-          >
-            <div className="set-escwrap">
-              <Pill
-                active={!cfg.escMap}
-                onClick={() => {
-                  setCustomEsc("");
-                  setCfg({ escMap: "" });
-                }}
+          {cfg.vimMode && (
+            <>
+              <Row
+                idx={idx("escMap")}
+                focus={cur}
+                setFocus={setFocus}
+                label="Exit insert mode with"
+                hint="a quick key sequence like jj"
               >
-                Esc
-              </Pill>
-              <input
-                className={"set-custom" + (cfg.escMap ? " is-on" : "")}
-                value={customEsc}
-                placeholder="custom…"
-                maxLength={3}
-                spellCheck={false}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\s/g, "");
-                  setCustomEsc(v);
-                  setCfg({ escMap: v });
-                }}
-              />
-            </div>
-          </Row>
-          <p className="set-note">
-            Type the sequence in insert mode to drop back to normal — the keys are removed as you
-            go, just like a real <code>jj</code> mapping.
-          </p>
+                <div className="set-escwrap">
+                  <Pill
+                    active={!cfg.escMap}
+                    onClick={() => {
+                      setCustomEsc("");
+                      setCfg({ escMap: "" });
+                    }}
+                  >
+                    Esc
+                  </Pill>
+                  <input
+                    className={"set-custom" + (cfg.escMap ? " is-on" : "")}
+                    value={customEsc}
+                    placeholder="custom…"
+                    maxLength={3}
+                    spellCheck={false}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\s/g, "");
+                      setCustomEsc(v);
+                      setCfg({ escMap: v });
+                    }}
+                  />
+                </div>
+              </Row>
+              <p className="set-note">
+                Type these keys quickly in insert mode to return to normal mode. They won't be added
+                to your note.
+              </p>
+            </>
+          )}
           <Row
-            idx={8}
-            focus={focus}
+            idx={idx("shortcuts")}
+            focus={cur}
             setFocus={setFocus}
             label="Keyboard shortcuts"
             hint="rebind any chord"
@@ -483,8 +501,8 @@ export function SettingsPanel({
 
           <div className="set-sec">About</div>
           <Row
-            idx={9}
-            focus={focus}
+            idx={idx("autoUpdate")}
+            focus={cur}
             setFocus={setFocus}
             label="Automatic updates"
             hint="check on launch"
@@ -498,7 +516,13 @@ export function SettingsPanel({
               <span className="set-knob" />
             </button>
           </Row>
-          <Row idx={10} focus={focus} setFocus={setFocus} label="Noteside" hint={`v${version}`}>
+          <Row
+            idx={idx("about")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Noteside"
+            hint={`v${version}`}
+          >
             {aboutControl()}
           </Row>
         </div>

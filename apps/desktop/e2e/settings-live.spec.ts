@@ -25,6 +25,18 @@ test.describe("settings apply live", () => {
     await expect(page.locator(".thm-cols")).toHaveCount(0); // click commits + closes
   });
 
+  test("the vim-only insert-escape row shows only with vim on", async ({ page }) => {
+    await boot(page, { vimMode: false });
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.locator(".set-panel").waitFor();
+    const escRow = page.locator(".set-row", { hasText: "Exit insert mode with" });
+    await expect(escRow).toHaveCount(0);
+
+    // Turning vim on from the panel reveals it in place.
+    await page.locator(".set-row", { hasText: "Vim mode" }).locator(".set-switch").click();
+    await expect(escRow).toHaveCount(1);
+  });
+
   test("Enter follows the focused close button", async ({ page }) => {
     await boot(page);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
