@@ -15,7 +15,7 @@ describe("rankCommands", () => {
     ["duplicate", "Duplicate note"],
     ["move to folder", "Move to folder…"],
     ["notesiderc", "Edit ~/.notesiderc"],
-    ["add column", "Table: add column right"],
+    ["add column right", "Table: add column right"],
     ["collapse all folders", "Collapse all folders"],
     ["expand all folders", "Expand all folders"],
     ["sidebar", "Toggle sidebar"],
