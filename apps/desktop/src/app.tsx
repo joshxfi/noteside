@@ -62,6 +62,7 @@ import {
 import { applyThemeVars, resolveThemeId, resolveThemeVars, themeById } from "./themes";
 import { ThemePicker } from "./components/theme-picker";
 import { openExternal } from "./open-external";
+import { cleanError } from "./errors";
 import type { NotifyKind } from "./editing-session";
 import { useEditingSession } from "./use-editing-session";
 import { useGlobalChords } from "./use-global-chords";
@@ -1368,11 +1369,11 @@ export function App() {
       setFolders(folderList);
       void backend
         .setLastNotebook(path)
-        .catch((e) => flash(`couldn't remember notebook: ${e}`, "error"));
+        .catch((e) => flash(`couldn't remember notebook: ${cleanError(e)}`, "error"));
       // feed the switcher's recents (MRU)
       void backend
         .rememberNotebook(path)
-        .catch((e) => flash(`couldn't update recents: ${e}`, "error"));
+        .catch((e) => flash(`couldn't update recents: ${cleanError(e)}`, "error"));
       setNotebookPath(path);
       setStatus("ready");
       // The previous notebook's last note is no reopen target here: its path
@@ -1422,7 +1423,7 @@ export function App() {
         // Released here, not in the finally: reopenLast() calls open() now.
         session.releaseNavigation();
         session.reopenLast(); // the old backend context remains authoritative when open fails
-        flash(`couldn't open notebook: ${e}`, "error");
+        flash(`couldn't open notebook: ${cleanError(e)}`, "error");
       }
     } finally {
       // Only the token's owner releases: a superseded switch leaves the hold
@@ -1441,7 +1442,7 @@ export function App() {
       const path = await backend.createNotebook(parent, name);
       await switchNotebook(path);
     } catch (e) {
-      flash(`couldn't create notebook: ${e}`, "error");
+      flash(`couldn't create notebook: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1547,7 +1548,7 @@ export function App() {
             : d.kind === "asset-scope"
               ? "images in this notebook may not display"
               : "a notebook feature is unavailable";
-        flash(`${what}: ${d.message}`, "error");
+        flash(`${what}: ${cleanError(d.message)}`, "error");
       })
       .then((u) => {
         if (cancelled) u();
@@ -1669,7 +1670,7 @@ export function App() {
       flash("note deleted");
     } catch (e) {
       if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`delete failed: ${e}`, "error");
+      flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1694,12 +1695,12 @@ export function App() {
       await session.open(meta.id);
       flash("note duplicated");
     } catch (e) {
-      flash(`duplicate failed: ${e}`, "error");
+      flash(`duplicate failed: ${cleanError(e)}`, "error");
     }
   };
 
   const revealNote = (id: string) => {
-    void backend.revealNote(id).catch((e) => flash(`couldn't reveal: ${e}`, "error"));
+    void backend.revealNote(id).catch((e) => flash(`couldn't reveal: ${cleanError(e)}`, "error"));
   };
 
   // Open the rename input modal for a note; the modal's confirm runs the rename.
@@ -1736,7 +1737,7 @@ export function App() {
       flash("note renamed");
     } catch (e) {
       if (wasActive) session.resumeAutosave();
-      flash(`rename failed: ${e}`, "error");
+      flash(`rename failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1771,7 +1772,7 @@ export function App() {
       flash(pinned ? "note pinned" : "note unpinned");
     } catch (e) {
       if (wasActive) session.resumeAutosave();
-      flash(`${pinned ? "pin" : "unpin"} failed: ${e}`, "error");
+      flash(`${pinned ? "pin" : "unpin"} failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1823,7 +1824,7 @@ export function App() {
       return landed;
     } catch (e) {
       if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`move failed: ${e}`, "error");
+      flash(`move failed: ${cleanError(e)}`, "error");
       return null;
     }
   };
@@ -1896,7 +1897,7 @@ export function App() {
       addFolderLocal(rel);
       return rel;
     } catch (e) {
-      flash(`couldn't create folder: ${e}`, "error");
+      flash(`couldn't create folder: ${cleanError(e)}`, "error");
       return null;
     }
   };
@@ -1925,7 +1926,7 @@ export function App() {
       await session.open(meta.id, 0, { fresh: true });
       if (landed) flash(`new note in ${landed}`);
     } catch (e) {
-      flash(`couldn't create note: ${e}`, "error");
+      flash(`couldn't create note: ${cleanError(e)}`, "error");
     }
   };
   const createNote = () => createNoteIn();
@@ -1985,7 +1986,7 @@ export function App() {
       flash(`folder renamed to ${newDir}`);
     } catch (e) {
       if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`rename failed: ${e}`, "error");
+      flash(`rename failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -2045,7 +2046,7 @@ export function App() {
       flash("folder deleted");
     } catch (e) {
       if (heldInside && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`delete failed: ${e}`, "error");
+      flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 

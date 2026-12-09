@@ -6,6 +6,7 @@
 // testable in the node env. See editing-session.test.ts.
 import { type Autosave, createAutosave } from "./autosave";
 import type { Backend, NoteDoc, NoteMeta } from "./backend/types";
+import { cleanError } from "./errors";
 import { slugifyTitle, stemMatchesSlug } from "./links";
 
 /** The synthetic id of the `~/.notesiderc` config buffer — a buffer kind, not a note. */
@@ -243,7 +244,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       }
       return meta;
     } catch (e) {
-      notify(`save failed: ${e}`, "error");
+      notify(`save failed: ${cleanError(e)}`, "error");
       return null;
     }
   }
@@ -296,7 +297,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       // The editor's serialize thunk threw: nothing was written, the buffer is
       // still dirty (the [+] is honest), and the user hears about it — the same
       // toast persistNote raises for a failed disk write.
-      onMaterializeError: (_id, e) => notify(`save failed: ${e}`, "error"),
+      onMaterializeError: (_id, e) => notify(`save failed: ${cleanError(e)}`, "error"),
     },
   );
 
@@ -327,7 +328,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
     try {
       meta = await backend.renameNote(id);
     } catch (e) {
-      notify(`rename failed: ${e}`, "error");
+      notify(`rename failed: ${cleanError(e)}`, "error");
       return;
     }
     if (meta.id === id) return; // filename already matched the title
@@ -388,7 +389,7 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
       try {
         doc = await backend.readNote(id);
       } catch (e) {
-        if (token === loadToken) notify(`couldn't open note: ${e}`, "error"); // deleted under us — prior buffer intact
+        if (token === loadToken) notify(`couldn't open note: ${cleanError(e)}`, "error"); // deleted under us — prior buffer intact
         return;
       }
       if (token !== loadToken) return; // a newer navigation superseded this open
