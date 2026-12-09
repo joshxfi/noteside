@@ -8,10 +8,12 @@
 // keeps its link target in `href`: images are blocks here and a link mark
 // can't wrap one, so the link used to be dropped on save. `href` is data
 // only — written back to markdown, never rendered into the DOM.
-import { Image } from "@tiptap/extension-image";
+import { Image, type ImageOptions } from "@tiptap/extension-image";
 import { linkDestination } from "./inline-marks";
 
-export interface NsImageOptions {
+// The stock options are kept (addOptions spreads the parent), so the type
+// extends them. Tiptap 3.35 types the parent renderer against ImageOptions.
+export interface NsImageOptions extends ImageOptions {
   resolveSrc: (src: string) => string;
 }
 
@@ -20,7 +22,7 @@ const stockRender = Image.config.renderMarkdown!;
 export const NsImage = Image.extend<NsImageOptions>({
   addOptions() {
     return {
-      ...this.parent?.(),
+      ...this.parent!(),
       resolveSrc: (src: string) => src,
     };
   },

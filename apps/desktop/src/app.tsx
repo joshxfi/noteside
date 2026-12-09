@@ -697,6 +697,9 @@ function VirtualNoteList({
   dnd: ListDnd;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The virtualizer returns unmemoizable functions. That is expected here: its
+  // result stays in this list and never flows into a memoized child or hook.
+  // oxlint-disable-next-line react/incompatible-library
   const virt = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -1081,6 +1084,8 @@ export function App() {
       Array.isArray(stored) ? stored.filter((d): d is string => typeof d === "string") : [],
     );
     collapsedRef.current = next;
+    // Syncs from localStorage, an external store, when the notebook changes.
+    // oxlint-disable-next-line react/set-state-in-effect
     setCollapsed(next);
   }, [notebookPath]);
   const [finder, setFinder] = useState<{ mode: FinderMode } | null>(null);
@@ -1632,7 +1637,7 @@ export function App() {
   // Open the confirm modal for a note; the modal's confirm runs the delete.
   const requestDelete = useCallback(
     (id: string, title: string) => setPendingDelete({ id, title }),
-    [],
+    [setPendingDelete],
   );
 
   const deleteActive = () => {
@@ -1661,7 +1666,7 @@ export function App() {
   // Open the rename input modal for a note; the modal's confirm runs the rename.
   const requestRename = useCallback(
     (id: string, title: string) => setPendingRename({ id, title }),
-    [],
+    [setPendingRename],
   );
 
   // Set a note's title (rewrites the body + renames the file). If it's the open
@@ -1810,22 +1815,28 @@ export function App() {
     | { kind: "group"; id: string; title: string; targetId: string; targetTitle: string }
     | null
   >(null);
-  const onDropNote = useCallback((drop: NoteDrop) => {
-    const titleOf = (id: string) => notesRef.current.find((n) => n.id === id)?.title ?? id;
-    if (drop.kind === "move") {
-      setPendingDrop({ kind: "move", id: drop.id, title: titleOf(drop.id), dir: drop.dir });
-    } else {
-      setPendingDrop({
-        kind: "group",
-        id: drop.id,
-        title: titleOf(drop.id),
-        targetId: drop.targetId,
-        targetTitle: titleOf(drop.targetId),
-      });
-    }
-  }, []);
+  const onDropNote = useCallback(
+    (drop: NoteDrop) => {
+      const titleOf = (id: string) => notesRef.current.find((n) => n.id === id)?.title ?? id;
+      if (drop.kind === "move") {
+        setPendingDrop({ kind: "move", id: drop.id, title: titleOf(drop.id), dir: drop.dir });
+      } else {
+        setPendingDrop({
+          kind: "group",
+          id: drop.id,
+          title: titleOf(drop.id),
+          targetId: drop.targetId,
+          targetTitle: titleOf(drop.targetId),
+        });
+      }
+    },
+    [setPendingDrop],
+  );
 
-  const requestMove = useCallback((id: string, title: string) => setPendingMove({ id, title }), []);
+  const requestMove = useCallback(
+    (id: string, title: string) => setPendingMove({ id, title }),
+    [setPendingMove],
+  );
   const moveActive = () => {
     if (s.status === "note" && s.activeId) requestMove(s.activeId, s.title ?? "");
   };
@@ -1932,18 +1943,21 @@ export function App() {
   };
 
   // Recursive folder delete, behind a ConfirmDialog stating the note count.
-  const requestFolderDelete = useCallback((dir: string) => {
-    // Open the dialog immediately with the indexed-note count, then refine it
-    // with a real walk: remove_dir_all takes attachments and dotfiles too.
-    const noteCount = notesRef.current.filter((n) => n.path.startsWith(dir + "/")).length;
-    setPendingFolderDelete({ dir, contents: { notes: noteCount, otherFiles: 0, dirs: 0 } });
-    void backend
-      .folderContents(dir)
-      .then((contents) =>
-        setPendingFolderDelete((cur) => (cur && cur.dir === dir ? { dir, contents } : cur)),
-      )
-      .catch(() => {}); // keep the provisional count; the dialog still works
-  }, []);
+  const requestFolderDelete = useCallback(
+    (dir: string) => {
+      // Open the dialog immediately with the indexed-note count, then refine it
+      // with a real walk: remove_dir_all takes attachments and dotfiles too.
+      const noteCount = notesRef.current.filter((n) => n.path.startsWith(dir + "/")).length;
+      setPendingFolderDelete({ dir, contents: { notes: noteCount, otherFiles: 0, dirs: 0 } });
+      void backend
+        .folderContents(dir)
+        .then((contents) =>
+          setPendingFolderDelete((cur) => (cur && cur.dir === dir ? { dir, contents } : cur)),
+        )
+        .catch(() => {}); // keep the provisional count; the dialog still works
+    },
+    [setPendingFolderDelete],
+  );
 
   const deleteFolder = async (dir: string) => {
     const prefix = dir + "/";
@@ -2173,7 +2187,7 @@ export function App() {
     [session],
   );
   const onNewNote = useCallback(() => void createNoteInRef.current(), []);
-  const onNewFolder = useCallback(() => setPendingNewFolder({ parent: "" }), []);
+  const onNewFolder = useCallback(() => setPendingNewFolder({ parent: "" }), [setPendingNewFolder]);
   // setNotePinned/duplicateNote close over fresh notes/session state each
   // render, but their consumers (the memo'd rows' pin toggle AND the
   // once-created native context menu) need ONE stable identity — so both are
