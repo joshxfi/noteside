@@ -14,6 +14,7 @@ import { previewGradient, themeById } from "../themes";
 import { DOWNLOAD_PAGE, type UpdateCheck } from "../check-update";
 import { openExternal } from "../open-external";
 import { useAppVersion } from "../use-app-version";
+import { trapTab } from "./focus-trap";
 
 function Pill({
   active,
@@ -39,6 +40,9 @@ function Pill({
   );
 }
 
+// The panel points aria-activedescendant at the j/k-focused row by this id.
+const rowId = (idx: number) => "set-row-" + idx;
+
 function Row({
   idx,
   focus,
@@ -56,6 +60,9 @@ function Row({
 }) {
   return (
     <div
+      id={rowId(idx)}
+      role="group"
+      aria-label={label}
       className={"set-row" + (focus === idx ? " is-focus" : "")}
       onMouseEnter={() => setFocus(idx)}
     >
@@ -258,6 +265,9 @@ export function SettingsPanel({
   const themeChip = previewGradient(currentTheme);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Tab cycles inside the panel (from the custom-keys input too); escaping to
+    // the app behind would leave Esc with nothing listening.
+    if (trapTab(e, panelRef.current)) return;
     if ((e.target as HTMLElement).tagName === "INPUT") {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -295,12 +305,16 @@ export function SettingsPanel({
         className="set-panel"
         ref={panelRef}
         tabIndex={0}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="set-title"
+        aria-activedescendant={rowId(cur)}
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <header className="set-head">
           <div>
-            <h2>Settings</h2>
+            <h2 id="set-title">Settings</h2>
             <p>↑↓ to move · ←→ to change · Esc to close</p>
           </div>
           <button className="set-x" onClick={onClose} aria-label="close">
@@ -425,6 +439,9 @@ export function SettingsPanel({
             <button
               type="button"
               tabIndex={-1}
+              role="switch"
+              aria-checked={cfg.vimMode}
+              aria-label="Vim mode"
               className={"set-switch" + (cfg.vimMode ? " is-on" : "")}
               onClick={() => setCfg({ vimMode: !cfg.vimMode })}
             >
@@ -493,6 +510,9 @@ export function SettingsPanel({
             <button
               type="button"
               tabIndex={-1}
+              role="switch"
+              aria-checked={cfg.autoUpdateCheck}
+              aria-label="Automatic updates"
               className={"set-switch" + (cfg.autoUpdateCheck ? " is-on" : "")}
               onClick={() => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck })}
             >

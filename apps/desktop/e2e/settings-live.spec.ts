@@ -37,6 +37,21 @@ test.describe("settings apply live", () => {
     await expect(escRow).toHaveCount(1);
   });
 
+  test("Tab stays inside the panel, so Esc still closes it", async ({ page }) => {
+    await boot(page, { vimMode: false }); // no custom-keys input: Esc there only blurs it
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Settings" });
+    await expect(panel).toBeFocused();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(i % 3 === 2 ? "Shift+Tab" : "Tab");
+      await expect
+        .poll(() => page.evaluate(() => !!document.activeElement?.closest(".set-panel")))
+        .toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".set-panel")).toHaveCount(0);
+  });
+
   test("Enter follows the focused close button", async ({ page }) => {
     await boot(page);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
