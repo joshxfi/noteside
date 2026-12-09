@@ -475,7 +475,13 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
 
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Find"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{mode === "content" ? "grep" : "find"} ›</span>
           <input

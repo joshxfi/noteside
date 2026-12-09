@@ -116,7 +116,13 @@ export function CommandSearch({
 
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{confirm ? "confirm" : "cmd"} ›</span>
           <input
@@ -124,6 +130,11 @@ export function CommandSearch({
             className="fnd-input"
             value={query}
             spellCheck={false}
+            role="combobox"
+            aria-controls="cmd-listbox"
+            aria-expanded={!confirm && items.length > 0}
+            aria-autocomplete="list"
+            aria-activedescendant={!confirm && items[sel] ? `cmd-opt-${sel}` : undefined}
             placeholder="run a command…"
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={onKeyDown}
@@ -142,7 +153,13 @@ export function CommandSearch({
         </div>
 
         <div className="fnd-body">
-          <div className="fnd-list" ref={listRef}>
+          <div
+            className="fnd-list"
+            ref={listRef}
+            id="cmd-listbox"
+            role="listbox"
+            aria-label="Commands"
+          >
             {confirm ? (
               <div className="fnd-empty">
                 {confirm.title}?
@@ -178,6 +195,9 @@ export function CommandSearch({
                 return (
                   <div
                     key={c.id}
+                    id={`cmd-opt-${i}`}
+                    role="option"
+                    aria-selected={i === sel}
                     className={
                       "fnd-row" + (i === sel ? " is-sel" : "") + (c.danger ? " danger" : "")
                     }

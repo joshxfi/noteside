@@ -200,9 +200,22 @@ export function NotebookSwitcher({
     }
   };
 
+  // listbox option attributes for row i (the input points at the selected one)
+  const option = (i: number) => ({
+    id: `nb-opt-${i}`,
+    role: "option",
+    "aria-selected": i === selIdx,
+  });
+
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel nb-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel nb-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={creating ? "New notebook" : "Switch notebook"}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{creating ? "new notebook ›" : "notebook ›"}</span>
           <input
@@ -210,6 +223,15 @@ export function NotebookSwitcher({
             className="fnd-input"
             value={creating ? name : query}
             spellCheck={false}
+            {...(creating
+              ? { "aria-label": "Notebook name" }
+              : {
+                  role: "combobox",
+                  "aria-controls": "nb-listbox",
+                  "aria-expanded": true,
+                  "aria-autocomplete": "list" as const,
+                  "aria-activedescendant": `nb-opt-${selIdx}`,
+                })}
             placeholder={creating ? "notebook name…" : "switch or open a notebook…"}
             onChange={(e) => (creating ? setName(e.target.value) : onQueryChange(e.target.value))}
             onKeyDown={onKeyDown}
@@ -263,10 +285,17 @@ export function NotebookSwitcher({
             </div>
           </div>
         ) : (
-          <div className="nb-list" ref={listRef}>
+          <div
+            className="nb-list"
+            ref={listRef}
+            id="nb-listbox"
+            role="listbox"
+            aria-label="Notebooks"
+          >
             {ranked.map(({ item: nb, field, positions }, i) => (
               <div
                 key={nb.path}
+                {...option(i)}
                 className={"fnd-row" + (i === selIdx ? " is-sel" : "")}
                 onMouseEnter={(e) => i !== selIdx && hoverSel(i, e)}
                 onMouseMove={(e) => i !== selIdx && hoverSel(i, e)}
@@ -285,6 +314,7 @@ export function NotebookSwitcher({
               </div>
             ))}
             <div
+              {...option(newIndex)}
               className={"fnd-row nb-open" + (selIdx === newIndex ? " is-sel" : "")}
               onMouseEnter={(e) => selIdx !== newIndex && hoverSel(newIndex, e)}
               onMouseMove={(e) => selIdx !== newIndex && hoverSel(newIndex, e)}
@@ -295,6 +325,7 @@ export function NotebookSwitcher({
               <span className="fnd-name">New notebook…</span>
             </div>
             <div
+              {...option(openIndex)}
               className={"fnd-row nb-open" + (selIdx === openIndex ? " is-sel" : "")}
               onMouseEnter={(e) => selIdx !== openIndex && hoverSel(openIndex, e)}
               onMouseMove={(e) => selIdx !== openIndex && hoverSel(openIndex, e)}

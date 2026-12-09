@@ -145,13 +145,22 @@ export function ThemePicker({
   const renderCol = (items: Theme[], name: Col) => (
     <div className="thm-col">
       <div className="thm-colhead">{name}</div>
-      <div className="thm-collist" ref={name === "dark" ? darkRef : lightRef}>
+      <div
+        className="thm-collist"
+        ref={name === "dark" ? darkRef : lightRef}
+        id={`thm-${name}-listbox`}
+        role="listbox"
+        aria-label={`${name} themes`}
+      >
         {items.length === 0 ? (
           <div className="fnd-empty">no matches</div>
         ) : (
           items.map((t, i) => (
             <div
               key={t.id}
+              id={`thm-${name}-opt-${i}`}
+              role="option"
+              aria-selected={name === col && i === clampedIdx}
               className={
                 "fnd-row thm-row" +
                 (name === col && i === clampedIdx ? " is-sel" : "") +
@@ -178,7 +187,13 @@ export function ThemePicker({
   const count = dark.length + light.length;
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Change theme"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">theme ›</span>
           <input
@@ -186,6 +201,11 @@ export function ThemePicker({
             className="fnd-input"
             value={query}
             spellCheck={false}
+            role="combobox"
+            aria-controls="thm-dark-listbox thm-light-listbox"
+            aria-expanded={count > 0}
+            aria-autocomplete="list"
+            aria-activedescendant={selected ? `thm-${col}-opt-${clampedIdx}` : undefined}
             placeholder="preview a theme…"
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={onKeyDown}

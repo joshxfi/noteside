@@ -135,9 +135,22 @@ export function MovePicker({
     }
   };
 
+  // listbox option attributes for row i (the input points at the selected one)
+  const option = (i: number) => ({
+    id: `mv-opt-${i}`,
+    role: "option",
+    "aria-selected": i === sel,
+  });
+
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel nb-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel nb-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={creating ? "New folder" : `Move “${title}”`}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{creating ? "new folder ›" : "move ›"}</span>
           <input
@@ -145,6 +158,15 @@ export function MovePicker({
             className="fnd-input"
             value={creating ? name : query}
             spellCheck={false}
+            {...(creating
+              ? { "aria-label": "Folder name" }
+              : {
+                  role: "combobox",
+                  "aria-controls": "mv-listbox",
+                  "aria-expanded": true,
+                  "aria-autocomplete": "list" as const,
+                  "aria-activedescendant": `mv-opt-${sel}`,
+                })}
             placeholder={creating ? "folder name…" : `move “${title}” to…`}
             onChange={(e) => (creating ? setName(e.target.value) : setQuery(e.target.value))}
             onKeyDown={onKeyDown}
@@ -179,9 +201,16 @@ export function MovePicker({
             </div>
           </div>
         ) : (
-          <div className="nb-list" ref={listRef}>
+          <div
+            className="nb-list"
+            ref={listRef}
+            id="mv-listbox"
+            role="listbox"
+            aria-label="Folders"
+          >
             {showRoot && (
               <div
+                {...option(0)}
                 className={"fnd-row" + (sel === 0 ? " is-sel" : "")}
                 onMouseEnter={(e) => sel !== 0 && hoverSel(0, e)}
                 onMouseMove={(e) => sel !== 0 && hoverSel(0, e)}
@@ -198,6 +227,7 @@ export function MovePicker({
               return (
                 <div
                   key={d}
+                  {...option(at)}
                   className={"fnd-row" + (at === sel ? " is-sel" : "")}
                   onMouseEnter={(e) => at !== sel && hoverSel(at, e)}
                   onMouseMove={(e) => at !== sel && hoverSel(at, e)}
@@ -211,6 +241,7 @@ export function MovePicker({
               );
             })}
             <div
+              {...option(newIndex)}
               className={"fnd-row nb-open" + (sel === newIndex ? " is-sel" : "")}
               onMouseEnter={(e) => sel !== newIndex && hoverSel(newIndex, e)}
               onMouseMove={(e) => sel !== newIndex && hoverSel(newIndex, e)}

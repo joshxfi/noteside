@@ -71,6 +71,9 @@ export function CommandPalette({
       <div
         className="pal-panel"
         ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Leader menu"
         tabIndex={0}
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
