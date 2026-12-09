@@ -988,7 +988,7 @@ const Sidebar = memo(function Sidebar({
   );
 });
 
-function NotebookPicker({ onPick }: { onPick: () => void }) {
+function NotebookPicker({ onPick, onSwitcher }: { onPick: () => void; onSwitcher: () => void }) {
   return (
     <div className="av-empty">
       <div className="av-mark" aria-label="Noteside">
@@ -997,11 +997,17 @@ function NotebookPicker({ onPick }: { onPick: () => void }) {
       </div>
       <div className="av-empty-title">Open a notebook</div>
       <div className="av-empty-sub">
-        Choose a folder of Markdown files — your notes stay as plain files on your disk.
+        A notebook is a folder of Markdown files. Your notes stay as plain files on your disk.
       </div>
-      <button className="set-done" style={{ marginTop: 8 }} onClick={onPick}>
-        Open folder…
-      </button>
+      <div className="av-empty-actions">
+        <button type="button" className="set-done" onClick={onPick}>
+          Open folder…
+        </button>
+        {/* the switcher holds the recent notebooks and the "New notebook…" form */}
+        <button type="button" className="av-emptybtn" onClick={onSwitcher}>
+          New or recent notebook…
+        </button>
+      </div>
     </div>
   );
 }
@@ -2589,7 +2595,10 @@ export function App() {
                 </div>
               </div>
             ) : status === "no-notebook" ? (
-              <NotebookPicker onPick={() => void pickNotebook()} />
+              <NotebookPicker
+                onPick={() => void pickNotebook()}
+                onSwitcher={() => setNotebookSwitcherOpen(true)}
+              />
             ) : showEditor ? (
               // Settings (chords/tabWidth/escMap) deliberately NOT in the key:
               // the editor reads them live through refs (a remount would lose
