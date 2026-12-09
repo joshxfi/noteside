@@ -30,7 +30,7 @@ import { clearFind, findNext, findPrev } from "./find";
 import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
 import { syncDomSelection } from "./dom-selection";
-import { toggleTaskTr } from "./block-ops";
+import { inHeaderRow, toggleTaskTr } from "./block-ops";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -276,12 +276,21 @@ function RichEditor(props: EditorProps) {
         runBlockOp(toggleTaskTr(editor.state), "not in a task list");
       } else if (cmd.editor === "tableAddRow") {
         runTableOp(editor.chain().focus().addRowAfter());
+      } else if (cmd.editor === "tableAddRowBefore") {
+        // The first row is the header in GFM: a row above it would save as
+        // the header and push the real one into the body.
+        if (inHeaderRow(editor.state)) p.onNotify?.("can't add a row above the header row");
+        else runTableOp(editor.chain().focus().addRowBefore());
       } else if (cmd.editor === "tableDelRow") {
         runTableOp(editor.chain().focus().deleteRow());
       } else if (cmd.editor === "tableAddCol") {
         runTableOp(editor.chain().focus().addColumnAfter());
+      } else if (cmd.editor === "tableAddColBefore") {
+        runTableOp(editor.chain().focus().addColumnBefore());
       } else if (cmd.editor === "tableDelCol") {
         runTableOp(editor.chain().focus().deleteColumn());
+      } else if (cmd.editor === "tableDelete") {
+        runTableOp(editor.chain().focus().deleteTable());
       }
     },
     [setFindOpen, runTableOp, runBlockOp, serializeNow],

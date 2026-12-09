@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { getSchema } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { EditorState, TextSelection } from "@tiptap/pm/state";
-import { toggleTaskTr } from "./block-ops";
+import { type Command, EditorState, TextSelection } from "@tiptap/pm/state";
+import { addColumnBefore, addRowBefore } from "@tiptap/pm/tables";
+import { inHeaderRow, toggleTaskTr } from "./block-ops";
 import { markdownExtensions, privateMarked } from "./extensions";
 
 const exts = markdownExtensions();
@@ -63,5 +64,34 @@ describe("toggleTask", () => {
   it("is null outside a task list", () => {
     expect(toggleTaskTr(stateOf("plain\n\n- bullet", "plain"))).toBeNull();
     expect(toggleTaskTr(stateOf("plain\n\n- bullet", "bullet"))).toBeNull();
+  });
+});
+
+describe("table ops", () => {
+  const table = "| h1 | h2 |\n| --- | --- |\n| a | b |\n| c | d |";
+  /** Apply a prosemirror-tables command; the result must reopen as itself. */
+  const apply = (state: EditorState, cmd: Command): PMNode => {
+    let out: PMNode | null = null;
+    expect(cmd(state, (tr) => (out = state.apply(tr).doc))).toBe(true);
+    const doc = out!;
+    expect(docOf(md(doc)).eq(doc)).toBe(true);
+    return doc;
+  };
+
+  it("knows the header row", () => {
+    expect(inHeaderRow(stateOf(table, "h2"))).toBe(true);
+    expect(inHeaderRow(stateOf(table, "c"))).toBe(false);
+    expect(inHeaderRow(stateOf("text", "text"))).toBe(false);
+  });
+
+  it("a row above a body row and a column left round-trip", () => {
+    const rows = apply(stateOf(table, "c"), addRowBefore).firstChild!;
+    expect(rows.childCount).toBe(4);
+    expect(rows.child(2).textContent).toBe("");
+    expect(rows.child(3).textContent).toBe("cd");
+    const cols = apply(stateOf(table, "h1"), addColumnBefore).firstChild!;
+    expect(cols.child(0).childCount).toBe(3);
+    expect(cols.child(0).child(0).type.name).toBe("tableHeader");
+    expect(cols.child(1).child(0).type.name).toBe("tableCell");
   });
 });

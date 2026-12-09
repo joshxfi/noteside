@@ -136,14 +136,23 @@ test.describe("wysiwyg blocks", () => {
     // toolbar appears while the caret is in the table
     await expect(bar).toBeVisible();
 
-    // pointer path: buttons
-    await bar.getByRole("button", { name: "+ col" }).click();
+    // pointer path: buttons (exact names: "+ row ↑" and "+ row ↓" share a prefix)
+    const button = (name: string) => bar.getByRole("button", { name, exact: true });
+    await button("+ col →").click();
     await expect(headerCells).toHaveCount(4);
-    await bar.getByRole("button", { name: "− col" }).click();
+    await button("− col").click();
     await expect(headerCells).toHaveCount(3);
-    await bar.getByRole("button", { name: "+ row" }).click();
+    await button("+ col ←").click();
+    await expect(headerCells).toHaveCount(4);
+    await button("− col").click();
+    await expect(headerCells).toHaveCount(3);
+    await button("+ row ↓").click();
     await expect(rows).toHaveCount(4);
-    await bar.getByRole("button", { name: "− row" }).click();
+    await button("− row").click();
+    await expect(rows).toHaveCount(3);
+    // the caret is in the first row, which GFM saves as the header
+    await button("+ row ↑").click();
+    await expect(page.locator(".av-toast")).toContainText("above the header row");
     await expect(rows).toHaveCount(3);
 
     // keyboard path: the palette runs the same command on the same selection
@@ -156,6 +165,20 @@ test.describe("wysiwyg blocks", () => {
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("ArrowRight");
     await expect(bar).toBeHidden();
+  });
+
+  test("the table toolbar deletes the whole table", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    await caretToEnd(page);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/table");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".av-cm .tiptap table")).toBeVisible();
+
+    await page.locator(".av-tablebar").getByRole("button", { name: "delete table" }).click();
+    await expect(page.locator(".av-cm .tiptap table")).toHaveCount(0);
+    await expect(page.locator(".av-tablebar")).toBeHidden();
   });
 
   test("typing markdown shorthand creates real blocks (input rules)", async ({ page }) => {

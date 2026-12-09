@@ -29,3 +29,13 @@ export function toggleTaskTr(state: EditorState): Transaction | null {
   }
   return tr;
 }
+
+/** Whether the selection head sits in a table's first row, the header row
+ *  in GFM (a pipe table always has exactly one). */
+export function inHeaderRow(state: EditorState): boolean {
+  const $head = state.selection.$head;
+  for (let d = $head.depth; d >= 1; d--) {
+    if ($head.node(d).type.name === "tableRow") return $head.index(d - 1) === 0;
+  }
+  return false;
+}

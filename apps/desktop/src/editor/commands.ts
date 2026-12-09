@@ -61,9 +61,12 @@ export type EditorAction =
   | "searchNext"
   | "searchPrev"
   | "tableAddRow"
+  | "tableAddRowBefore"
   | "tableDelRow"
   | "tableAddCol"
-  | "tableDelCol";
+  | "tableAddColBefore"
+  | "tableDelCol"
+  | "tableDelete";
 
 export interface Command {
   id: string;
@@ -393,6 +396,14 @@ export const COMMANDS: Command[] = [
     paletteHint: ":addrow",
   },
   {
+    id: "tableAddRowBefore",
+    title: "Table: add row above",
+    group: "Note",
+    ex: ["addrowabove"],
+    editor: "tableAddRowBefore",
+    needsNote: true,
+  },
+  {
     id: "tableDelRow",
     title: "Table: delete row",
     group: "Note",
@@ -410,11 +421,27 @@ export const COMMANDS: Command[] = [
     paletteHint: ":addcol",
   },
   {
+    id: "tableAddColBefore",
+    title: "Table: add column left",
+    group: "Note",
+    ex: ["addcolleft"],
+    editor: "tableAddColBefore",
+    needsNote: true,
+  },
+  {
     id: "tableDelCol",
     title: "Table: delete column",
     group: "Note",
     ex: ["delcol"],
     editor: "tableDelCol",
+    needsNote: true,
+  },
+  {
+    id: "tableDelete",
+    title: "Table: delete table",
+    group: "Note",
+    ex: ["deltable"],
+    editor: "tableDelete",
     needsNote: true,
   },
   {
