@@ -5,7 +5,7 @@
 // Dirtiness is a plain string compare — the config file is tens of lines.
 import { useEffect, useRef, useState } from "react";
 import type { AppCommand, ChordOverrides, Command } from "./commands";
-import { editorChordMap, eventChord } from "./commands";
+import { commandForEvent, editorChordMap } from "./commands";
 import { countWordsIn } from "./word-count";
 import { type EditorStat, StatusBar } from "./status-bar";
 
@@ -106,8 +106,10 @@ export function PlainEditor(props: PlainEditorProps) {
           }}
           onKeyDown={(e) => {
             if (!e.metaKey && !e.ctrlKey && !e.altKey && !/^F\d{1,2}$/.test(e.key)) return;
-            const cmd = editorChordMap(propsRef.current.chordOverrides).get(eventChord(e));
-            if (!cmd) return;
+            const cmd = commandForEvent(editorChordMap(propsRef.current.chordOverrides), e);
+            // a textarea can't format: leave those chords to the browser and OS
+            // (on macOS Ctrl-E is end of line), never swallow them for nothing
+            if (!cmd || cmd.group === "Format") return;
             e.preventDefault();
             dispatch(cmd);
           }}
