@@ -459,6 +459,21 @@ describe("editingSession", () => {
     expect(notices).toContain("reloaded from disk");
   });
 
+  it("a landed autosave refreshes the buffer's title", async () => {
+    const { session } = makeSession({ "a.md": "# Untitled\n\n", "b.md": "# B\n" });
+    await session.open("a.md");
+    expect(session.getSnapshot().title).toBe("a"); // the fake's readNote titles by id
+    session.change("# Groceries\n\n");
+    await vi.advanceTimersByTimeAsync(800);
+    expect(session.getSnapshot().title).toBe("Groceries");
+    // a save that lands after a switch leaves the new buffer's title alone
+    session.change("# Milk\n\n");
+    const switched = session.open("b.md");
+    await vi.advanceTimersByTimeAsync(800);
+    await switched;
+    expect(session.getSnapshot().title).toBe("b");
+  });
+
   it("fresh: a created note opens fresh once; the first edit spends it", async () => {
     const { session } = makeSession({ "a.md": "# Untitled\n\n", "b.md": "B" });
     await session.open("a.md", 0, { fresh: true });

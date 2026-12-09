@@ -234,6 +234,9 @@ export function createEditingSession(deps: EditingSessionDeps): EditingSession {
         // Keep the mount seed in lockstep with the baseline: a later remount
         // (vim toggle) must reseed from the last-saved text, not open-time text.
         noteInitial = text;
+        // The title is derived from the body; the status bar, the Rename
+        // prefill and the Delete confirm read it from here.
+        noteTitle = meta.title;
         noteDirty = seq !== editSeq;
         if (!noteDirty) latestSaveRequest = null;
         commit();
