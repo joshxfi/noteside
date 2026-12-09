@@ -32,6 +32,13 @@ describe("mock backend", () => {
     expect(hits[0].ranges.length).toBeGreaterThan(0);
   });
 
+  // Parity with Rust search_content, which errors on a bad pattern: the finder
+  // shows "that pattern isn't valid", not "no matches".
+  it("regex content search rejects an invalid pattern", async () => {
+    await expect(mockBackend.searchContent("foo(", "regex")).rejects.toThrow();
+    expect((await mockBackend.searchContent("ket+le", "regex")).length).toBeGreaterThan(0);
+  });
+
   it("createNote slugifies and de-duplicates the filename", async () => {
     const a = await mockBackend.createNote("My New Note");
     expect(a.path).toBe("my-new-note.md");

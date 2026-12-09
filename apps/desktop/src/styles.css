@@ -2123,10 +2123,31 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "folder/ title :line" — shrinks so a long title can't squeeze the matched
+   line to nothing; the folder gives way first, then the title, never ":line". */
 .fnd-loc {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-width: 0;
+  display: flex;
   color: var(--ink-faint);
   font-size: calc(11px * var(--ui-scale));
+}
+.fnd-locdir,
+.fnd-loctitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fnd-locdir {
+  flex: 0 4 auto;
+  color: color-mix(in oklab, var(--ink-faint), transparent 35%);
+}
+.fnd-loctitle {
+  flex: 0 1 auto;
+}
+.fnd-locline {
+  flex: none;
 }
 mark.fnd-hl {
   background: none;
@@ -2188,6 +2209,16 @@ mark.fnd-hl {
   color: var(--ink-faint);
   font-family: var(--mono);
   font-size: calc(12.5px * var(--ui-scale));
+}
+/* a search or preview that failed reads as a failure, not as "no matches" */
+.fnd-empty.is-error,
+.fnd-prevempty.is-error {
+  color: var(--danger);
+}
+/* the previous note, held dimmed while the selected one loads */
+.fnd-preview.is-stale .fnd-prevhead,
+.fnd-preview.is-stale .fnd-prevbody {
+  opacity: 0.45;
 }
 .fnd-foot {
   flex: none;

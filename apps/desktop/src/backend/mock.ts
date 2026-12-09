@@ -375,13 +375,9 @@ function contentSearch(query: string, mode: GrepMode): ContentHit[] {
   if (!needle) return [];
   const smart = /[A-Z]/.test(needle);
   let re: RegExp | null = null;
-  if (mode === "regex") {
-    try {
-      re = new RegExp(needle, smart ? "g" : "gi");
-    } catch {
-      return [];
-    }
-  }
+  // An invalid pattern throws (SyntaxError), as the Rust search_content
+  // rejects with the regex error, so the finder shows the same message either way.
+  if (mode === "regex") re = new RegExp(needle, smart ? "g" : "gi");
   const lc = needle.toLowerCase();
   const out: ContentHit[] = [];
   for (const r of recs.values()) {
