@@ -938,17 +938,20 @@ body {
   right: 8px;
   top: 6px;
   font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-faint);
-  background: transparent;
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--ink-soft);
+  background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 5px;
   padding: 1px 7px;
   cursor: pointer;
-  opacity: 0.65;
+  opacity: 0.75;
+}
+.av-cm .tiptap pre.av-codeblock:hover .av-code-copy,
+.av-cm .tiptap .av-code-copy:focus-visible {
+  opacity: 1;
 }
 .av-cm .tiptap .av-code-copy:hover {
-  opacity: 1;
   color: var(--ink);
 }
 .av-cm .tiptap .av-code-copy.is-copied {

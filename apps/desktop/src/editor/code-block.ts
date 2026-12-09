@@ -193,7 +193,9 @@ export const NsCodeBlock = CodeBlockLowlight.extend({
 
       const apply = (n: typeof node) => {
         const language = (n.attrs.language as string | null) ?? "";
-        lang.textContent = language;
+        // An unlabeled fence still says what it is (display only: the
+        // attr stays empty, so the fence saves without a language).
+        lang.textContent = language || "plain text";
         ensureLanguage(language, () => refreshCodeBlocks(editor));
       };
       apply(node);
