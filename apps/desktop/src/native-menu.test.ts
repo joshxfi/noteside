@@ -50,7 +50,10 @@ describe("native context menus", () => {
     menu.create.mockReset();
     menu.popup.mockClear();
     menu.setText.mockClear();
-    menu.itemClose.mockClear();
+    // mockReset, not mockClear: a test that swaps in a slow close must not
+    // leave it behind for the tests after it.
+    menu.itemClose.mockReset();
+    menu.itemClose.mockImplementation(async () => {});
     menu.itemNew.mockReset();
     menu.create.mockResolvedValue({ close: menu.close, popup: menu.popup });
     menu.itemNew.mockImplementation(async (o: ItemOpts): Promise<MockItem> => ({
@@ -134,6 +137,24 @@ describe("native context menus", () => {
 
     await showNoteContextMenu("a.md", "A", false, noteActions());
     expect(menu.create).toHaveBeenCalledTimes(2);
+    expect(menu.popup).toHaveBeenCalledOnce();
+    await disposeNativeMenus();
+  });
+
+  it("closes the items that were built when one MenuItem.new fails", async () => {
+    const { disposeNativeMenus, showNoteContextMenu } = await import("./native-menu");
+    const ok = menu.itemNew.getMockImplementation()!;
+    menu.itemNew.mockImplementation(async (o: ItemOpts) => {
+      if (o.id === "note-rename") throw new Error("denied");
+      return ok(o);
+    });
+    await expect(showNoteContextMenu("a.md", "A", false, noteActions())).rejects.toThrow("denied");
+    expect(menu.create).not.toHaveBeenCalled();
+    // the other 6 rows were created, so all 6 are released
+    expect(menu.itemClose).toHaveBeenCalledTimes(6);
+
+    menu.itemNew.mockImplementation(ok);
+    await showNoteContextMenu("a.md", "A", false, noteActions());
     expect(menu.popup).toHaveBeenCalledOnce();
     await disposeNativeMenus();
   });
