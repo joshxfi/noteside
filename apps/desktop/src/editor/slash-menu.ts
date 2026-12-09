@@ -9,6 +9,7 @@ import { Suggestion } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
 import { pointerMoved, subseq } from "../components/list-nav";
 import type { CalloutKind } from "./callout";
+import { openNewMath } from "./math-editor";
 
 interface SlashItem {
   title: string;
@@ -98,17 +99,25 @@ export const ITEMS: SlashItem[] = [
   callout("Important callout", "important"),
   callout("Warning callout", "warning", ["warn"]),
   callout("Caution callout", "caution", ["danger"]),
+  // Math opens the LaTeX popover; the node is inserted when it applies
+  // (math-editor.ts), so Esc leaves no placeholder behind.
   {
     title: "Math block",
     hint: "$$",
     keywords: MATH_KEYWORDS,
-    run: (e, r) => e.chain().focus().deleteRange(r).insertBlockMath({ latex: "x" }).run(),
+    run: (e, r) => {
+      e.chain().focus().deleteRange(r).run();
+      openNewMath(e, "blockMath");
+    },
   },
   {
     title: "Inline math",
     hint: "$x$",
     keywords: MATH_KEYWORDS,
-    run: (e, r) => e.chain().focus().deleteRange(r).insertInlineMath({ latex: "x" }).run(),
+    run: (e, r) => {
+      e.chain().focus().deleteRange(r).run();
+      openNewMath(e, "inlineMath");
+    },
   },
   {
     title: "Divider",

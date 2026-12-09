@@ -1001,23 +1001,123 @@ body {
   font-weight: 600;
 }
 
-/* Math (KaTeX) — selected node gets the accent ring; block math centers. */
+/* Math (KaTeX) — selected node gets the accent ring; block math centers. A
+   click opens the LaTeX editor (math-editor.ts), and the node being edited
+   keeps a quieter ring while the popover is open. */
 .av-cm .tiptap .tiptap-mathematics-render {
   border-radius: 4px;
   padding: 0 2px;
+  cursor: pointer;
+}
+.av-cm .tiptap .tiptap-mathematics-render:hover {
+  background: color-mix(in oklab, var(--paper), var(--accent) 7%);
 }
 .av-cm .tiptap .tiptap-mathematics-render.inline-math-node {
   display: inline-block;
 }
-.av-cm .tiptap div[data-type="blockMath"] {
+.av-cm .tiptap div[data-type="block-math"] {
   text-align: center;
   padding: 8px 0;
 }
-.av-cm .tiptap .ProseMirror-selectednode.tiptap-mathematics-render,
-.av-cm .tiptap div[data-type="blockMath"].ProseMirror-selectednode {
+.av-cm .tiptap .ProseMirror-selectednode.tiptap-mathematics-render {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+.av-cm .tiptap .tiptap-mathematics-render.is-editing {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+}
+/* KaTeX's own error rendering (throwOnError: false) and the stock fallback. */
+.av-cm .tiptap .block-math-error,
+.av-cm .tiptap .inline-math-error {
+  color: var(--danger);
+  font-family: var(--mono);
+}
+
+/* The floating panel shared by the math editor and the code-language picker
+   (editor/popover.ts). Fixed-position portal on <body>, like .av-slash. */
+.av-pop {
+  position: fixed;
+  z-index: 60;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  font-size: calc(13px * var(--ui-scale));
+  color: var(--ink);
+}
+.av-mathpop {
+  width: min(440px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.av-mathpop-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  font-family: var(--mono);
+  font-size: calc(13px * var(--ui-scale));
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 8px;
+  outline: none;
+}
+.av-mathpop-input:focus {
+  border-color: color-mix(in oklab, var(--accent), transparent 40%);
+}
+.av-mathpop-preview {
+  min-height: 1.6em;
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px 6px;
+  font-size: var(--editor-size);
+  text-align: center;
+}
+.av-mathpop-preview .katex-display {
+  margin: 0.3em 0;
+}
+.av-mathpop-preview.is-empty,
+.av-mathpop-preview.is-error {
+  font-family: var(--mono);
+  font-size: calc(12px * var(--ui-scale));
+  text-align: left;
+  white-space: pre-wrap;
+}
+.av-mathpop-preview.is-empty {
+  color: var(--ink-faint);
+}
+.av-mathpop-preview.is-error {
+  color: var(--danger);
+}
+.av-mathpop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.av-mathpop-hint {
+  color: var(--ink-faint);
+  font-size: calc(11.5px * var(--ui-scale));
+}
+.av-mathpop-apply {
+  font: inherit;
+  font-size: calc(12px * var(--ui-scale));
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.av-mathpop-apply:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* Images — attrs keep the written src; display resolves via asset protocol.

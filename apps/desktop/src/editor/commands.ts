@@ -68,7 +68,8 @@ export type EditorAction =
   | "tableAddCol"
   | "tableAddColBefore"
   | "tableDelCol"
-  | "tableDelete";
+  | "tableDelete"
+  | "editMath";
 
 export interface Command {
   id: string;
@@ -465,6 +466,18 @@ export const COMMANDS: Command[] = [
     ex: ["deltable"],
     editor: "tableDelete",
     needsNote: true,
+  },
+  // Math and code blocks. No default chords. The pointer paths are a click
+  // on the rendered math (editor/math-editor.ts) and the code block's
+  // language label (editor/code-block.ts).
+  {
+    id: "editMath",
+    title: "Edit math",
+    group: "Note",
+    ex: ["math"],
+    editor: "editMath",
+    needsNote: true,
+    paletteHint: ":math",
   },
   {
     id: "nextNote",

@@ -12,6 +12,7 @@ import { Markdown } from "@tiptap/markdown";
 import { Marked, type marked } from "marked";
 import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { mathExtensions } from "./math";
+import { MathEditing } from "./math-editor";
 import { Chords, type ChordsOptions } from "./chords";
 import { HtmlBlock } from "./html-passthrough";
 import { FootnoteDefinition, FootnoteRef, RefDefinition } from "./source-blocks";
@@ -240,6 +241,7 @@ export function buildExtensions(opts: ExtensionOpts) {
       ...(opts.vim ? { undoRedo: { newGroupDelay: VIM_UNDO_GROUP_DELAY_MS } } : {}),
     }),
     NsCodeBlock,
+    MathEditing,
     StableViews,
     ActiveBlock,
     Placeholder,

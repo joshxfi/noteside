@@ -31,6 +31,7 @@ import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
 import { syncDomSelection } from "./dom-selection";
 import { inHeaderRow, moveBlockTr, toggleTaskTr } from "./block-ops";
+import { editMathAtCaret } from "./math-editor";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -294,6 +295,8 @@ function RichEditor(props: EditorProps) {
         runTableOp(editor.chain().focus().deleteColumn());
       } else if (cmd.editor === "tableDelete") {
         runTableOp(editor.chain().focus().deleteTable());
+      } else if (cmd.editor === "editMath") {
+        if (!editMathAtCaret(editor)) p.onNotify?.("no math at the caret");
       }
     },
     [setFindOpen, runTableOp, runBlockOp, serializeNow],
@@ -481,9 +484,10 @@ function RichEditor(props: EditorProps) {
     //
     // The find bar keeps focus it already holds: run from the palette, it
     // mounts (and focuses its input) in the same commit as the palette's
-    // close, and its effect runs before this one (child first).
+    // close, and its effect runs before this one (child first). The math
+    // editor (popover.ts) opens the same way.
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active.closest(".av-find")) return;
+    if (active instanceof HTMLElement && active.closest(".av-find, .av-pop")) return;
     editorRef.current?.view.focus();
   }, [props.refocusToken]);
 
