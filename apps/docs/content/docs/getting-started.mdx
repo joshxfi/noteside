@@ -16,22 +16,12 @@ Releases](https://github.com/joshxfi/noteside/releases/latest):
 - **Linux.** `.AppImage`, `.deb`, or `.rpm`.
 
 <Callout title="First launch">
-  The builds aren't code-signed yet, so your OS shows a one-time warning on first launch. The app
-  isn't broken; your system just can't verify an unsigned download. Signing is on the roadmap.
+  The macOS app is signed and notarized by Apple, so it opens without a warning. Drag **Noteside**
+  into `/Applications` and open it. Windows builds aren't code-signed yet, so Windows shows a
+  one-time SmartScreen prompt.
 </Callout>
 
-**macOS** reports the app as _"damaged and can't be opened."_ It isn't damaged. That's Gatekeeper
-refusing an unsigned, quarantined download, more strictly on Apple Silicon. Drag **Noteside** into
-`/Applications`, then clear the quarantine flag:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Noteside.app
-```
-
-It opens normally after that. Right-click → **Open** does _not_ clear the "damaged" message. Only
-removing the quarantine flag does.
-
-**Windows** shows a SmartScreen prompt. Click **More info → Run anyway**.
+**Windows** shows a SmartScreen prompt on first launch. Click **More info**, then **Run anyway**.
 
 ## Build from source
 
