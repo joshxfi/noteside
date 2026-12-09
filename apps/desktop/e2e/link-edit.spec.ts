@@ -96,6 +96,56 @@ test.describe("link editing", () => {
     await expect(content.locator("a")).toHaveText("https://example.org");
   });
 
+  test("vim: `:link` links a visual selection and lands back in normal mode", async ({ page }) => {
+    await boot(page, { vimMode: true });
+    // a fresh note opens in insert mode with its title selected
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("h1")).toHaveText("Untitled");
+    await page.keyboard.type("Links");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("see docs");
+    await page.keyboard.press("Escape");
+    const editor = page.locator(".av-editor");
+    await expect(editor).toHaveAttribute("data-vim-mode", "normal");
+    await page.keyboard.type("vb");
+    await expect(editor).toHaveAttribute("data-vim-mode", "visual");
+    await page.waitForFunction(() => window.getSelection()?.toString() === "docs");
+
+    await page.keyboard.press(":");
+    await page.locator(".av-exbar-input").fill("link");
+    await page.keyboard.press("Enter");
+    const input = page.locator(".av-linkedit-input");
+    await expect(input).toBeFocused();
+    await input.fill("https://vim.example");
+    await input.press("Enter");
+
+    await expect(content.locator('a[href="https://vim.example"]')).toHaveText("docs");
+    await expect(content).toBeFocused();
+    await expect(editor).toHaveAttribute("data-vim-mode", "normal");
+  });
+
+  test("a word selected inside a link edits the whole link", async ({ page }) => {
+    await boot(page);
+    await noteWithLine(page, "the docs page");
+    for (let i = 0; i < 13; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.waitForFunction(() => window.getSelection()?.toString() === "the docs page");
+    await runFromPalette(page, "edit link");
+    await page.locator(".av-linkedit-input").fill("https://whole.example");
+    await page.locator(".av-linkedit-input").press("Enter");
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("a")).toHaveText("the docs page");
+
+    // select just "page" (the link's last word) and change the address
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.waitForFunction(() => window.getSelection()?.toString() === "page");
+    await runFromPalette(page, "edit link");
+    await page.locator(".av-linkedit-input").fill("https://other.example");
+    await page.locator(".av-linkedit-input").press("Enter");
+    await expect(content.locator("a")).toHaveCount(1);
+    await expect(content.locator('a[href="https://other.example"]')).toHaveText("the docs page");
+  });
+
   test("Esc cancels and hands focus back", async ({ page }) => {
     await boot(page);
     await noteWithLine(page, "plain");

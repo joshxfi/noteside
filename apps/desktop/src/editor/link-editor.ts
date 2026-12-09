@@ -33,10 +33,10 @@ export function openLinkEditor(editor: Editor, notify: (msg: string) => void): v
   const linkType = state.schema.marks.link;
   if (!linkType) return;
   let { from, to } = state.selection;
-  if (from === to) {
-    const range = getMarkRange(state.doc.resolve(from), linkType);
-    if (range) ({ from, to } = range);
-  }
+  // A caret in a link, or a selection inside one link (a double-clicked
+  // word of it), edits the whole link rather than splitting it.
+  const range = getMarkRange(state.doc.resolve(from), linkType);
+  if (range && range.from <= from && to <= range.to) ({ from, to } = range);
   const current = (editor.getAttributes("link").href as string | undefined) ?? "";
 
   const box = document.createElement("div");
@@ -65,12 +65,20 @@ export function openLinkEditor(editor: Editor, notify: (msg: string) => void): v
 
   const scroller = host.querySelector(".av-editor-scroll");
   let raf = 0;
+  // Below the selection; above it when that would run past the host's
+  // bottom; and always inside the host, so a selection scrolled out of view
+  // never leaves the focused field invisible.
   const place = () => {
     const at = view.coordsAtPos(from);
     const hostRect = host.getBoundingClientRect();
-    const maxLeft = Math.max(4, host.clientWidth - box.offsetWidth - 4);
+    const w = box.offsetWidth;
+    const h = box.offsetHeight;
+    const maxLeft = Math.max(4, host.clientWidth - w - 4);
     box.style.left = `${Math.min(maxLeft, Math.max(4, at.left - hostRect.left))}px`;
-    box.style.top = `${at.bottom - hostRect.top + 6}px`;
+    const maxTop = Math.max(4, host.clientHeight - h - 4);
+    let top = at.bottom - hostRect.top + 6;
+    if (top > maxTop) top = at.top - hostRect.top - h - 6;
+    box.style.top = `${Math.min(maxTop, Math.max(4, top))}px`;
   };
   const onScroll = () => {
     if (raf) return;
@@ -154,7 +162,12 @@ export function openLinkEditor(editor: Editor, notify: (msg: string) => void): v
       backToEditor();
     }
   });
-  input.addEventListener("blur", close);
+  // Focus moving elsewhere in the page cancels. The window losing focus
+  // (switching apps to copy the address) fires blur too, but the field stays
+  // the active element, so the popover stays open.
+  input.addEventListener("blur", () => {
+    if (document.activeElement !== input) close();
+  });
 
   host.appendChild(box);
   place();
