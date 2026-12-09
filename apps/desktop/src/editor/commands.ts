@@ -50,8 +50,26 @@ export const APP_COMMANDS = [
 ] as const;
 export type AppCommand = (typeof APP_COMMANDS)[number];
 
+/** Formatting actions, run through the editor's chain by editor/format.ts. */
+export const FORMAT_ACTIONS = [
+  "bold",
+  "italic",
+  "strike",
+  "code",
+  "heading1",
+  "heading2",
+  "heading3",
+  "bulletList",
+  "orderedList",
+  "taskList",
+  "blockquote",
+  "codeBlock",
+] as const;
+export type FormatAction = (typeof FORMAT_ACTIONS)[number];
+
 /** Editor-scoped actions that need live editor state (not plain AppCommands). */
 export type EditorAction =
+  | FormatAction
   | "save"
   | "quit"
   | "saveQuit"
@@ -505,6 +523,117 @@ export const COMMANDS: Command[] = [
     command: "prevNote",
   },
   // ── Format ────────────────────────────────────────────────────────
+  // The chords are the ones Tiptap binds for these actions; the table owns
+  // them now (editor/format.ts shields the stock bindings), so they show in
+  // the shortcuts sheet and rebind like any other. Pointer path: the palette.
+  // Bold has no chord: Tiptap's Mod-b is the sidebar toggle here.
+  {
+    id: "bold",
+    title: "Bold",
+    group: "Format",
+    ex: ["bold"],
+    editor: "bold",
+    needsNote: true,
+  },
+  {
+    id: "italic",
+    title: "Italic",
+    group: "Format",
+    chord: "Mod-i",
+    ex: ["italic"],
+    editor: "italic",
+    needsNote: true,
+  },
+  {
+    id: "strike",
+    title: "Strikethrough",
+    group: "Format",
+    chord: "Mod-Shift-s",
+    ex: ["strike"],
+    editor: "strike",
+    needsNote: true,
+  },
+  {
+    id: "code",
+    title: "Inline code",
+    group: "Format",
+    chord: "Mod-e",
+    ex: ["code"],
+    editor: "code",
+    needsNote: true,
+  },
+  {
+    id: "heading1",
+    title: "Heading 1",
+    group: "Format",
+    chord: "Mod-Alt-1",
+    ex: ["h1"],
+    editor: "heading1",
+    needsNote: true,
+  },
+  {
+    id: "heading2",
+    title: "Heading 2",
+    group: "Format",
+    chord: "Mod-Alt-2",
+    ex: ["h2"],
+    editor: "heading2",
+    needsNote: true,
+  },
+  {
+    id: "heading3",
+    title: "Heading 3",
+    group: "Format",
+    chord: "Mod-Alt-3",
+    ex: ["h3"],
+    editor: "heading3",
+    needsNote: true,
+  },
+  {
+    id: "bulletList",
+    title: "Bulleted list",
+    group: "Format",
+    chord: "Mod-Shift-8",
+    ex: ["bullets", "ul"],
+    editor: "bulletList",
+    needsNote: true,
+  },
+  {
+    id: "orderedList",
+    title: "Numbered list",
+    group: "Format",
+    chord: "Mod-Shift-7",
+    ex: ["numbered", "ol"],
+    editor: "orderedList",
+    needsNote: true,
+  },
+  {
+    id: "taskList",
+    title: "Task list",
+    group: "Format",
+    chord: "Mod-Shift-9",
+    ex: ["tasklist"],
+    editor: "taskList",
+    needsNote: true,
+  },
+  {
+    id: "blockquote",
+    title: "Quote",
+    group: "Format",
+    chord: "Mod-Shift-b",
+    ex: ["quote"],
+    editor: "blockquote",
+    needsNote: true,
+  },
+  {
+    id: "codeBlock",
+    title: "Code block",
+    group: "Format",
+    chord: "Mod-Alt-c",
+    ex: ["codeblock"],
+    editor: "codeBlock",
+    needsNote: true,
+  },
   // No default chord: Mod-k, the usual one, is prevNote. Pointer path: the
   // command palette (its titlebar button); the popover is the editing UI.
   {
@@ -667,6 +796,49 @@ export function eventChord(e: {
   return [...ordered, key].join("-");
 }
 
+type KeyEventLike = {
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  key: string;
+  keyCode?: number;
+};
+
+/** The chord an event spells by its BASE key, for when `key` is a shifted or
+ *  Option-composed glyph: Mod-Shift-8 arrives as key "*", and macOS
+ *  Cmd-Option-1 as "¡", Cmd-Option-c as "ç". ProseMirror's keymap falls back
+ *  the same way, through `keyCode` (which follows the layout's letters, so a
+ *  Dvorak key is read as what it types, unlike the physical `code`). Letters
+ *  and digits only, with Mod or Alt held. Off macOS, Ctrl+Alt is AltGr, which
+ *  types characters (AZERTY AltGr-3 is "#"), so it is never re-read; the
+ *  ProseMirror keymap draws the same line. Null when there is nothing else
+ *  to try. */
+export function baseKeyChord(e: KeyEventLike, mac: boolean = MAC): string | null {
+  if (!(e.metaKey || e.ctrlKey || e.altKey) || e.key.length !== 1) return null;
+  if (!mac && e.ctrlKey && e.altKey) return null;
+  const code = e.keyCode ?? 0;
+  let base: string;
+  if (code >= 48 && code <= 57) base = String.fromCharCode(code);
+  else if (code >= 65 && code <= 90) base = String.fromCharCode(code + 32);
+  else return null;
+  const chord = eventChord({ ...e, key: base });
+  return chord === eventChord(e) ? null : chord;
+}
+
+/** The command a key event triggers in `map`: by the event's key, else by its
+ *  base key (baseKeyChord). */
+export function commandForEvent(
+  map: Map<string, Command>,
+  e: KeyEventLike,
+  mac: boolean = MAC,
+): Command | undefined {
+  const direct = map.get(eventChord(e));
+  if (direct) return direct;
+  const base = baseKeyChord(e, mac);
+  return base ? map.get(base) : undefined;
+}
+
 /** Human-readable chord, platform-aware (⌘⇧F on macOS, Ctrl+Shift+F elsewhere).
  *  `mac` is injectable so the label is deterministic to test on either platform. */
 export function chordLabel(chord: string, mac: boolean = MAC): string {
@@ -773,10 +945,10 @@ export function globalChordMap(overrides?: ChordOverrides): Map<string, Command>
 
 /** The command a keyboard event triggers when no editor is focused, or undefined. */
 export function globalCommandForEvent(
-  e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string },
+  e: KeyEventLike,
   map: Map<string, Command> = DEFAULT_GLOBAL_MAP,
 ): Command | undefined {
-  return map.get(eventChord(e));
+  return commandForEvent(map, e);
 }
 
 /**
@@ -787,7 +959,7 @@ export function globalCommandForEvent(
  * computes `ctx` from React state + the focused element; this is the testable core.
  */
 export function resolveGlobalChord(
-  e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string },
+  e: KeyEventLike,
   ctx: { enabled: boolean; editingTarget: boolean },
   map?: Map<string, Command>,
 ): AppCommand | null {

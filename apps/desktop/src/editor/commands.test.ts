@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   APP_COMMANDS,
+  baseKeyChord,
   chordConflict,
   chordLabel,
   COMMAND_BY_ID,
   COMMANDS,
+  commandForEvent,
   effectiveChord,
   eventChord,
+  FORMAT_ACTIONS,
   globalCommandForEvent,
   isSafeChord,
   makeEditorChordMap,
@@ -85,6 +88,94 @@ describe("command table", () => {
     expect(c?.ex).toEqual(["link"]);
     expect(c?.chord).toBeUndefined();
     expect(paletteCommands.map((p) => p.id)).toContain("editLink");
+  });
+
+  describe("format commands", () => {
+    it("every format action is a Format-group editor command", () => {
+      for (const action of FORMAT_ACTIONS) {
+        const c = COMMANDS.find((x) => x.editor === action);
+        expect(c, `no command for ${action}`).toBeDefined();
+        expect(c?.group).toBe("Format");
+        expect(c?.needsNote).toBe(true);
+        expect(paletteCommands).toContain(c);
+      }
+    });
+
+    it("default chords are the ones Tiptap binds, minus Mod-b (the sidebar toggle)", () => {
+      const chords = Object.fromEntries(
+        FORMAT_ACTIONS.map((a) => [a, COMMANDS.find((x) => x.editor === a)?.chord]),
+      );
+      expect(chords).toEqual({
+        bold: undefined,
+        italic: "Mod-i",
+        strike: "Mod-Shift-s",
+        code: "Mod-e",
+        heading1: "Mod-Alt-1",
+        heading2: "Mod-Alt-2",
+        heading3: "Mod-Alt-3",
+        bulletList: "Mod-Shift-8",
+        orderedList: "Mod-Shift-7",
+        taskList: "Mod-Shift-9",
+        blockquote: "Mod-Shift-b",
+        codeBlock: "Mod-Alt-c",
+      });
+      expect(COMMAND_BY_ID.nav?.chord).toBe("Mod-b");
+    });
+
+    it("format chords live in the editor map only, never the no-editor fallback", () => {
+      expect(makeEditorChordMap().get("Mod-i")?.id).toBe("italic");
+      expect(makeGlobalChordMap().has("Mod-i")).toBe(false);
+    });
+
+    it("rebinding moves the chord and unbinding frees it", () => {
+      const rebound = makeEditorChordMap({ italic: "Mod-Alt-i" });
+      expect(rebound.get("Mod-Alt-i")?.id).toBe("italic");
+      expect(rebound.has("Mod-i")).toBe(false);
+      expect(makeEditorChordMap({ italic: "" }).has("Mod-i")).toBe(false);
+      expect(chordConflict({}, "Mod-e", "bold")?.id).toBe("code");
+    });
+  });
+
+  // Shifted and Option-composed keys report a glyph in event.key; the base
+  // key (keyCode) is what the chord names.
+  describe("base-key fallback", () => {
+    const key = (
+      k: string,
+      keyCode: number,
+      mods: Partial<{ meta: boolean; ctrl: boolean; alt: boolean; shift: boolean }>,
+    ) => ({ ...ev(k, mods), keyCode });
+    const map = makeEditorChordMap();
+
+    it("reads Mod-Shift-8 sent as '*' and Cmd-Option-1 sent as '¡'", () => {
+      expect(baseKeyChord(key("*", 56, { ctrl: true, shift: true }), false)).toBe("Mod-Shift-8");
+      expect(baseKeyChord(key("¡", 49, { meta: true, alt: true }), true)).toBe("Mod-Alt-1");
+      expect(commandForEvent(map, key("*", 56, { meta: true, shift: true }), true)?.id).toBe(
+        "bulletList",
+      );
+      expect(commandForEvent(map, key("ç", 67, { meta: true, alt: true }), true)?.id).toBe(
+        "codeBlock",
+      );
+      expect(commandForEvent(map, key("&", 55, { ctrl: true, shift: true }), false)?.id).toBe(
+        "orderedList",
+      );
+    });
+
+    it("prefers the typed key, and adds nothing when it already is the base key", () => {
+      expect(baseKeyChord(key("i", 73, { meta: true }), true)).toBeNull();
+      // Dvorak: the key typing "c" is read as "c" (keyCode follows the layout)
+      expect(commandForEvent(map, key("p", 80, { meta: true }), true)?.id).toBe("find");
+    });
+
+    it("never re-reads AltGr (Ctrl+Alt off macOS), which types characters", () => {
+      // AZERTY AltGr-3 types "#": that must stay typing, not Heading 3
+      expect(baseKeyChord(key("#", 51, { ctrl: true, alt: true }), false)).toBeNull();
+      expect(commandForEvent(map, key("#", 51, { ctrl: true, alt: true }), false)).toBeUndefined();
+    });
+
+    it("needs a Mod or Alt key, and a single-character key", () => {
+      expect(baseKeyChord(key("*", 56, { shift: true }), false)).toBeNull();
+      expect(baseKeyChord(key("Dead", 69, { meta: true, alt: true }), true)).toBeNull();
+    });
   });
 
   it("chordLabel renders the modifiers per platform", () => {

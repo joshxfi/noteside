@@ -34,6 +34,7 @@ import { inHeaderRow, moveBlockTr, toggleTaskTr } from "./block-ops";
 import { pickCodeLanguageAtCaret } from "./code-block";
 import { editMathAtCaret } from "./math-editor";
 import { LINK_EDITOR_SELECTOR, openLinkEditor } from "./link-editor";
+import { isFormatAction, runFormat } from "./format";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -303,6 +304,13 @@ function RichEditor(props: EditorProps) {
         if (!pickCodeLanguageAtCaret(editor)) p.onNotify?.("not in a code block");
       } else if (cmd.editor === "editLink") {
         openLinkEditor(editor, (msg) => propsRef.current.onNotify?.(msg));
+      } else if (cmd.editor && isFormatAction(cmd.editor)) {
+        if (!runFormat(editor, cmd.editor)) {
+          p.onNotify?.(`can't apply ${cmd.title.toLowerCase()} here`);
+        } else if (editor.state.selection instanceof TextSelection) {
+          // a block toggle re-maps the selection from a keydown: the WebKit rule
+          syncDomSelection(editor);
+        }
       }
     },
     [setFindOpen, runTableOp, runBlockOp, serializeNow],
