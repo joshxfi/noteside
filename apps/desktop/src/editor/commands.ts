@@ -57,6 +57,8 @@ export type EditorAction =
   | "saveQuit"
   | "follow"
   | "toggleTask"
+  | "moveBlockUp"
+  | "moveBlockDown"
   | "search"
   | "searchNext"
   | "searchPrev"
@@ -381,6 +383,27 @@ export const COMMANDS: Command[] = [
     needsNote: true,
     paletteHint: ":task",
   },
+  // Notion's chords. They take over the native Mod-Shift-Up/Down, which
+  // extends the selection to the document start or end on macOS (paragraph
+  // start or end elsewhere). Pointer path: the drag grip.
+  {
+    id: "moveBlockUp",
+    title: "Move block up",
+    group: "Note",
+    chord: "Mod-Shift-ArrowUp",
+    ex: ["moveup"],
+    editor: "moveBlockUp",
+    needsNote: true,
+  },
+  {
+    id: "moveBlockDown",
+    title: "Move block down",
+    group: "Note",
+    chord: "Mod-Shift-ArrowDown",
+    ex: ["movedown"],
+    editor: "moveBlockDown",
+    needsNote: true,
+  },
   // Table structure ops. Palette-listed (the palette can run editor actions
   // through editor/handlers.ts) and ex-named; the pointer path is the floating
   // toolbar on the active table (editor/table-toolbar.ts) — a thin dispatcher
@@ -617,6 +640,8 @@ export function chordLabel(chord: string, mac: boolean = MAC): string {
     if (p === "Alt") return mac ? "⌥" : "Alt";
     if (p === ",") return ",";
     if (p === "/") return "/";
+    if (p === "ArrowUp") return "↑";
+    if (p === "ArrowDown") return "↓";
     return p.length === 1 ? p.toUpperCase() : p;
   });
   return parts.join(mac ? "" : "+");

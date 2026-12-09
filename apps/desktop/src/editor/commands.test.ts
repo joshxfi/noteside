@@ -84,6 +84,8 @@ describe("command table", () => {
     expect(chordLabel("Mod-Shift-f", false)).toBe("Ctrl+Shift+F");
     expect(chordLabel("Mod-/", false)).toBe("Ctrl+/");
     expect(chordLabel("Mod-,", false)).toBe("Ctrl+,");
+    expect(chordLabel("Mod-Shift-ArrowUp", false)).toBe("Ctrl+Shift+↑");
+    expect(chordLabel("Mod-Shift-ArrowDown", true)).toBe("⌘⇧↓");
     expect(chordLabel("Mod-p", true)).toBe("⌘P");
     expect(chordLabel("Mod-Shift-f", true)).toBe("⌘⇧F");
   });

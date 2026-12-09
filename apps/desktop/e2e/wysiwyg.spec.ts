@@ -223,6 +223,28 @@ test.describe("wysiwyg blocks", () => {
     await expect(content).toBeFocused();
   });
 
+  test("Mod-Shift-Arrow moves the caret's block, the caret riding along", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("h1")).toHaveText("Untitled");
+    await caretToEnd(page);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("first");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("second");
+
+    const paras = content.locator(":scope > p");
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowUp");
+    await expect(paras).toHaveText(["second", "first"]);
+    // the caret stayed at the end of "second": typing lands there
+    await page.keyboard.type("!");
+    await expect(paras).toHaveText(["second!", "first"]);
+
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowDown");
+    await expect(paras).toHaveText(["first", "second!"]);
+  });
+
   test("typing [text](url) makes a link", async ({ page }) => {
     await boot(page);
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();

@@ -30,7 +30,7 @@ import { clearFind, findNext, findPrev } from "./find";
 import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
 import { syncDomSelection } from "./dom-selection";
-import { inHeaderRow, toggleTaskTr } from "./block-ops";
+import { inHeaderRow, moveBlockTr, toggleTaskTr } from "./block-ops";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -272,6 +272,9 @@ function RichEditor(props: EditorProps) {
         findNext(editor);
       } else if (cmd.editor === "searchPrev") {
         findPrev(editor);
+      } else if (cmd.editor === "moveBlockUp" || cmd.editor === "moveBlockDown") {
+        const dir = cmd.editor === "moveBlockUp" ? -1 : 1;
+        runBlockOp(moveBlockTr(editor.state, dir), "can't move further");
       } else if (cmd.editor === "toggleTask") {
         runBlockOp(toggleTaskTr(editor.state), "not in a task list");
       } else if (cmd.editor === "tableAddRow") {
