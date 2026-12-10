@@ -32,6 +32,7 @@ import { MarkdownClipboard } from "./clipboard";
 import { FormatKeyShield } from "./format";
 import { SlashMenu } from "./slash-menu";
 import { TableToolbar } from "./table-toolbar";
+import { SelectionToolbar } from "./selection-toolbar";
 import { Vim, type VimOptions } from "./vim";
 import { installMarkdownEscapes } from "./markdown-escapes";
 import { NsCode, NsLink, installCodeFences } from "./inline-marks";
@@ -259,6 +260,12 @@ export function buildExtensions(opts: ExtensionOpts) {
       notify: opts.notify ?? (() => {}),
     }),
     TableToolbar.configure({ dispatch: opts.chords.dispatch }),
+    SelectionToolbar.configure({
+      dispatch: opts.chords.dispatch,
+      getOverrides: opts.chords.getOverrides,
+      allow: opts.allowSelectionToolbar ?? (() => true),
+      notify: opts.notify ?? (() => {}),
+    }),
     LinkClick.configure({ onOpenUrl: opts.onOpenUrl ?? (() => {}) }),
     MarkdownClipboard,
     Chords.configure(opts.chords),

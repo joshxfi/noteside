@@ -413,13 +413,23 @@ describe("command table", () => {
       // searchNext/Prev → the find bar's own buttons once open (the bar
       // itself is palette-listed); commands → the titlebar button IS the
       // pointer path (don't list "open the palette" in the palette);
-      // saveQuit → keyboard-only composite of two pointer-reachable actions.
+      // saveQuit → keyboard-only composite of two pointer-reachable actions;
+      // focusToolbar → the selection toolbar is under the pointer already
+      // (Alt-F10 is the keyboard way into it).
       // Adding an id here means consciously answering "what's its mouse path?".
       const excluded = COMMANDS.filter((c) => c.inPalette === false)
         .map((c) => c.id)
         .sort();
       expect(excluded).toEqual(
-        ["commands", "follow", "save", "saveQuit", "searchNext", "searchPrev"].sort(),
+        [
+          "commands",
+          "focusToolbar",
+          "follow",
+          "save",
+          "saveQuit",
+          "searchNext",
+          "searchPrev",
+        ].sort(),
       );
     });
   });

@@ -38,6 +38,7 @@ import {
   toggleTaskTr,
 } from "./block-ops";
 import { openTurnIntoPicker } from "./turn-into-picker";
+import { focusSelectionToolbar } from "./selection-toolbar";
 import { pickCodeLanguageAtCaret } from "./code-block";
 import { editMathAtCaret } from "./math-editor";
 import { LINK_EDITOR_SELECTOR, openLinkEditor } from "./link-editor";
@@ -320,6 +321,8 @@ function RichEditor(props: EditorProps) {
         runBlockOp(duplicateBlockTr(editor.state), "nothing to duplicate here");
       } else if (cmd.editor === "deleteBlock") {
         runBlockOp(deleteBlockTr(editor.state), "can't delete the header row");
+      } else if (cmd.editor === "focusToolbar") {
+        if (!focusSelectionToolbar(editor)) p.onNotify?.("select some text to format first");
       } else if (cmd.editor && isFormatAction(cmd.editor)) {
         if (!runFormat(editor, cmd.editor)) {
           p.onNotify?.(`can't apply ${cmd.title.toLowerCase()} here`);

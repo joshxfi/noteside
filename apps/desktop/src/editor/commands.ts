@@ -94,7 +94,8 @@ export type EditorAction =
   | "editLink"
   | "turnInto"
   | "duplicateBlock"
-  | "deleteBlock";
+  | "deleteBlock"
+  | "focusToolbar";
 
 export interface Command {
   id: string;
@@ -684,6 +685,18 @@ export const COMMANDS: Command[] = [
     editor: "turnInto",
     needsNote: true,
     paletteHint: ":turn",
+  },
+  // Alt-F10 is the ARIA convention for reaching a toolbar from the text.
+  // The toolbar itself is the pointer path. Run from the palette, focus
+  // would come back to the text first, so it stays out of the palette.
+  {
+    id: "focusToolbar",
+    title: "Focus formatting toolbar",
+    group: "Format",
+    chord: "Alt-F10",
+    editor: "focusToolbar",
+    needsNote: true,
+    inPalette: false,
   },
   // ── View ──────────────────────────────────────────────────────────
   {

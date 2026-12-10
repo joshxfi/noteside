@@ -1387,6 +1387,64 @@ body {
   color: var(--ink);
 }
 
+/* Selection toolbar (editor/selection-toolbar.ts): floats over a text
+   selection; each button runs the same command as its chord. */
+.av-selbar {
+  position: absolute;
+  z-index: 7;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  box-shadow: 0 6px 18px color-mix(in oklch, var(--ink) 12%, transparent);
+}
+.av-selbar.is-visible {
+  display: flex;
+}
+.av-selbar-btn {
+  min-width: 26px;
+  font-family: var(--mono);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.5;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.av-selbar-btn:hover {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.av-selbar-btn.is-active {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+}
+.av-selbar-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.av-selbar-btn.is-bold {
+  font-weight: 700;
+}
+.av-selbar-btn.is-italic {
+  font-style: italic;
+}
+.av-selbar-btn.is-strike {
+  text-decoration: line-through;
+}
+.av-selbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 3px;
+  background: var(--rule);
+}
+
 /* The link popover (editor/link-editor.ts) — one element per open, anchored
    under the selection. */
 .av-linkedit {
