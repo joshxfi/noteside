@@ -68,10 +68,14 @@ export function ThemePicker({
   const [query, setQuery] = useState("");
   // Open on the current theme: its column, and its index within that column.
   const [col, setCol] = useState<Sel>(slot ?? (following ? "system" : currentTheme.mode));
+  // A slot may hold a theme of the other mode (`set light-theme = dracula`);
+  // then it isn't in the slot's column and the picker opens on the top row.
   const [idx, setIdx] = useState(() =>
     Math.max(
       0,
-      THEMES.filter((t) => t.mode === currentTheme.mode).findIndex((t) => t.id === currentTheme.id),
+      THEMES.filter((t) => t.mode === (slot ?? currentTheme.mode)).findIndex(
+        (t) => t.id === currentTheme.id,
+      ),
     ),
   );
   const inputRef = useRef<HTMLInputElement>(null);
