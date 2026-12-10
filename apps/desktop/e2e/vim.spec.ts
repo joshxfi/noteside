@@ -296,6 +296,22 @@ test.describe("vim mode", () => {
   // deleted text had been, so the first typed characters landed nowhere
   // visible. The pure exec harness cannot see a DOM-selection bug, which is
   // why it lives here, in both engines.
+  test("the normal-mode cursor sits ON a character: $ parks on the last one, l stays put, x steps back", async ({
+    page,
+  }) => {
+    await bootVim(page);
+    await freshLine(page, "abc");
+    const block = await stat(page).innerText();
+    await page.keyboard.press("$");
+    await expect(stat(page)).toHaveText(/:3$/); // offset 2 → col 3, ON "c"
+    await page.keyboard.press("l");
+    await page.keyboard.press("l");
+    await expect(stat(page)).toHaveText(`${block.split(":")[0]}:3`); // same block, same col
+    await page.keyboard.press("x");
+    await expect(lastBlock(page)).toHaveText("ab");
+    await expect(stat(page)).toHaveText(/:2$/); // back onto "b"
+  });
+
   test("typing lands after V c on the title and after v e d i on a body line (issue #31)", async ({
     page,
   }) => {

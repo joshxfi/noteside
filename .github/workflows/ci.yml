@@ -59,6 +59,8 @@ jobs:
             rust:
               - .github/workflows/ci.yml
               - apps/desktop/src-tauri/**
+              # notebook.rs include_str!s the vectors shared with the JS tests.
+              - apps/desktop/src/test-vectors/parity.json
 
   web:
     name: Typecheck, lint, format, test & build
