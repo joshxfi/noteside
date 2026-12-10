@@ -27,7 +27,7 @@ apps/desktop/src-tauri/gen/
 .idea/
 
 # Agent tooling — local only, except the repo skills in .claude/skills.
-# CLAUDE.md is tracked (it points at AGENTS.md).
+# Claude Code reads AGENTS.md directly; a CLAUDE.local.md here would stop that.
 CLAUDE.local.md
 .claude/*
 !.claude/skills/
