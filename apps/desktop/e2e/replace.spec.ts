@@ -144,9 +144,11 @@ test.describe("find and replace", () => {
     await page.keyboard.press("ControlOrMeta+Alt+f");
     const replace = page.locator(".av-replace-input");
     await expect(replace).toBeFocused();
-    // WebKit's Tab skips buttons unless macOS keyboard navigation is on, so
-    // there it only moves between the two inputs.
-    if (browserName === "webkit") {
+    // WebKit on macOS skips buttons on Tab unless the system's keyboard
+    // navigation setting is on, so there it only moves between the two
+    // inputs. Linux WebKit (CI) tabs through buttons like Chromium.
+    const mac = await page.evaluate(() => /Mac/.test(navigator.platform));
+    if (browserName === "webkit" && mac) {
       await page.keyboard.press("Shift+Tab");
       await expect(find).toBeFocused();
       await page.keyboard.press("Tab");
