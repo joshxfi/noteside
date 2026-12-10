@@ -125,6 +125,13 @@ export function moveBlockTr(state: EditorState, dir: 1 | -1): Transaction | null
   if (!parent.canReplace(lo, hi, content)) return null;
   const tr = state.tr.replaceWith(start, end, content);
   // Every selection end sits inside the moved range, so it shifts by delta.
+  shiftSelection(state, tr, delta, from + delta);
+  return tr;
+}
+
+/** Shift every selection end by `delta` (they all sit in a range that moved
+ *  by it); fall back to the nearest valid spot at `fallback`. */
+function shiftSelection(state: EditorState, tr: Transaction, delta: number, fallback: number) {
   const json = state.selection.toJSON() as Record<string, unknown>;
   for (const k of ["anchor", "head", "pos"]) {
     if (typeof json[k] === "number") json[k] = (json[k] as number) + delta;
@@ -132,8 +139,53 @@ export function moveBlockTr(state: EditorState, dir: 1 | -1): Transaction | null
   try {
     tr.setSelection(Selection.fromJSON(tr.doc, json));
   } catch {
-    tr.setSelection(Selection.near(tr.doc.resolve(from + delta)));
+    tr.setSelection(Selection.near(tr.doc.resolve(fallback)));
   }
+}
+
+/** Duplicate the caret's block (the same units `moveBlockTr` moves) right
+ *  below it; the selection moves onto the copy. A top-level list lands as
+ *  more items of the same list, since markdown would merge two adjacent
+ *  lists of one kind on reopen anyway. */
+export function duplicateBlockTr(state: EditorState): Transaction | null {
+  const unit = unitRange(state);
+  if (!unit) return null;
+  const { parent, first, last, from, to } = unit;
+  const copies: PMNode[] = [];
+  for (let i = first; i <= last; i++) copies.push(parent.child(i));
+  if (!parent.canReplace(last + 1, last + 1, Fragment.fromArray(copies))) return null;
+  const tr = state.tr.insert(to, copies);
+  shiftSelection(state, tr, to - from, to);
+  // Two lists of one kind side by side: join them, the reopened shape. The
+  // selection maps through the join.
+  const $at = tr.doc.resolve(to);
+  const before = $at.nodeBefore;
+  const after = $at.nodeAfter;
+  if (before && after && before.type === after.type && /List$/.test(before.type.name)) {
+    tr.join(to);
+  }
+  return tr;
+}
+
+/** Delete the caret's block (the units `moveBlockTr` moves). The caret goes
+ *  to the block after it, else the one before. The sole item of a list or
+ *  the last paragraph of a quote takes the emptied wrapper along, and the
+ *  last block of a note leaves an empty paragraph. Null for a table's header
+ *  row (GFM needs one). */
+export function deleteBlockTr(state: EditorState): Transaction | null {
+  const unit = unitRange(state);
+  if (!unit) return null;
+  const { parent, first, last, from, to, rows } = unit;
+  if (rows && first === 0) return null;
+  const tr = state.tr;
+  if (parent.type.name === "doc" && first === 0 && last === parent.childCount - 1) {
+    tr.replaceWith(from, to, state.schema.nodes.paragraph.create());
+    tr.setSelection(Selection.atStart(tr.doc));
+    return tr;
+  }
+  tr.deleteRange(from, to);
+  const at = Math.min(tr.mapping.map(from, -1), tr.doc.content.size);
+  tr.setSelection(Selection.near(tr.doc.resolve(at), 1));
   return tr;
 }
 

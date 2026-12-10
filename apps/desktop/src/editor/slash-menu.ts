@@ -7,131 +7,61 @@ import { Extension } from "@tiptap/core";
 import type { Editor, Range } from "@tiptap/core";
 import { Suggestion } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
-import { pointerMoved, subseq } from "../components/list-nav";
+import { pointerMoved } from "../components/list-nav";
+import { BLOCK_TYPES, type BlockType, matchesBlockType } from "./block-types";
 import type { CalloutKind } from "./callout";
 import { openNewMath } from "./math-editor";
 
-interface SlashItem {
-  title: string;
-  hint: string;
-  /** Other words a user may type for this block ("todo", "hr", "latex").
-   *  Matched by prefix, one word at a time, so they don't widen the title's
-   *  subsequence match into noise. */
-  keywords: string[];
+interface SlashItem extends BlockType {
   run: (editor: Editor, range: Range) => void;
 }
 
-const CALLOUT_KEYWORDS = ["callout", "alert", "admonition"];
+type Run = SlashItem["run"];
 
-const callout = (title: string, kind: CalloutKind, extra: string[] = []): SlashItem => ({
-  title,
-  hint: `> [!${kind.toUpperCase()}]`,
-  keywords: [...CALLOUT_KEYWORDS, ...extra],
-  run: (e, r) => e.chain().focus().deleteRange(r).wrapIn("callout", { kind }).run(),
-});
+const callout =
+  (kind: CalloutKind): Run =>
+  (e, r) =>
+    e.chain().focus().deleteRange(r).wrapIn("callout", { kind }).run();
 
-const MATH_KEYWORDS = ["latex", "equation", "formula", "tex", "katex"];
+// Math opens the LaTeX popover; the node is inserted when it applies
+// (math-editor.ts), so Esc leaves no placeholder behind.
+const math =
+  (kind: "blockMath" | "inlineMath"): Run =>
+  (e, r) => {
+    e.chain().focus().deleteRange(r).run();
+    openNewMath(e, kind);
+  };
 
-export const ITEMS: SlashItem[] = [
-  {
-    title: "Text",
-    hint: "",
-    keywords: ["paragraph", "plain"],
-    run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run(),
-  },
-  {
-    title: "Heading 1",
-    hint: "#",
-    keywords: ["h1", "title"],
-    run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 1 }).run(),
-  },
-  {
-    title: "Heading 2",
-    hint: "##",
-    keywords: ["h2", "subtitle"],
-    run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 2 }).run(),
-  },
-  {
-    title: "Heading 3",
-    hint: "###",
-    keywords: ["h3"],
-    run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 3 }).run(),
-  },
-  {
-    title: "Bullet list",
-    hint: "-",
-    keywords: ["ul", "unordered", "bullets"],
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run(),
-  },
-  {
-    title: "Numbered list",
-    hint: "1.",
-    keywords: ["ol", "ordered"],
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run(),
-  },
-  {
-    title: "Task list",
-    hint: "- [ ]",
-    keywords: ["todo", "checkbox", "checklist"],
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
-  },
-  {
-    title: "Table",
-    hint: "3×3",
-    keywords: ["grid"],
-    run: (e, r) =>
-      e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-  {
-    title: "Code block",
-    hint: "```",
-    keywords: ["pre", "fence", "snippet"],
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
-  },
-  {
-    title: "Quote",
-    hint: ">",
-    keywords: ["blockquote", "citation"],
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run(),
-  },
-  callout("Note callout", "note", ["info"]),
-  callout("Tip callout", "tip", ["hint"]),
-  callout("Important callout", "important"),
-  callout("Warning callout", "warning", ["warn"]),
-  callout("Caution callout", "caution", ["danger"]),
-  // Math opens the LaTeX popover; the node is inserted when it applies
-  // (math-editor.ts), so Esc leaves no placeholder behind.
-  {
-    title: "Math block",
-    hint: "$$",
-    keywords: MATH_KEYWORDS,
-    run: (e, r) => {
-      e.chain().focus().deleteRange(r).run();
-      openNewMath(e, "blockMath");
-    },
-  },
-  {
-    title: "Inline math",
-    hint: "$x$",
-    keywords: MATH_KEYWORDS,
-    run: (e, r) => {
-      e.chain().focus().deleteRange(r).run();
-      openNewMath(e, "inlineMath");
-    },
-  },
-  {
-    title: "Divider",
-    hint: "---",
-    keywords: ["hr", "rule", "line", "separator", "horizontal"],
-    run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
-  },
-];
+/** What each block type's row inserts, keyed by BlockType id. The titles,
+ *  hints and keywords live in block-types.ts, shared with "Turn into". */
+const RUN: Record<string, Run> = {
+  text: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run(),
+  h1: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 1 }).run(),
+  h2: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 2 }).run(),
+  h3: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 3 }).run(),
+  bulletList: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run(),
+  orderedList: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run(),
+  taskList: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
+  table: (e, r) =>
+    e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  codeBlock: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
+  quote: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run(),
+  "callout-note": callout("note"),
+  "callout-tip": callout("tip"),
+  "callout-important": callout("important"),
+  "callout-warning": callout("warning"),
+  "callout-caution": callout("caution"),
+  mathBlock: math("blockMath"),
+  inlineMath: math("inlineMath"),
+  divider: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
+};
+
+export const ITEMS: SlashItem[] = BLOCK_TYPES.map((t) => ({ ...t, run: RUN[t.id] }));
 
 /** The items a `/query` shows: a fuzzy title match, or a keyword that starts
  *  with the query. */
 export function filterSlashItems(query: string): SlashItem[] {
-  const q = query.toLowerCase();
-  return ITEMS.filter((i) => subseq(q, i.title) || i.keywords.some((k) => k.startsWith(q)));
+  return ITEMS.filter((i) => matchesBlockType(query, i));
 }
 
 class SlashPopup {

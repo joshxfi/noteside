@@ -5,9 +5,21 @@ import { describe, expect, it } from "vitest";
 import { getSchema } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { type Command, EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import {
+  type Command,
+  EditorState,
+  NodeSelection,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { addColumnBefore, addRowBefore } from "@tiptap/pm/tables";
-import { inHeaderRow, moveBlockTr, toggleTaskTr } from "./block-ops";
+import {
+  deleteBlockTr,
+  duplicateBlockTr,
+  inHeaderRow,
+  moveBlockTr,
+  toggleTaskTr,
+} from "./block-ops";
 import { markdownExtensions, privateMarked } from "./extensions";
 
 const exts = markdownExtensions();
@@ -160,6 +172,92 @@ describe("moveBlock", () => {
     expect(md(next.doc)).toBe("---\n\none\n\ntwo");
     expect(next.selection).toBeInstanceOf(NodeSelection);
     expect((next.selection as NodeSelection).node.type.name).toBe("horizontalRule");
+  });
+});
+
+describe("duplicate and delete block", () => {
+  /** Run `op` from a caret on `at` (or the given state); the markdown after,
+   *  which must reopen as itself, and the caret's line. */
+  const after = (state: EditorState, op: (s: EditorState) => Transaction | null) => {
+    const tr = op(state);
+    if (!tr) return null;
+    const next = state.apply(tr);
+    next.doc.check();
+    expect(docOf(md(next.doc)).toJSON()).toEqual(next.doc.toJSON());
+    return { md: md(next.doc), line: next.selection.$head.parent.textContent };
+  };
+
+  it("duplicates the caret's block below it, the caret moving onto the copy", () => {
+    expect(after(stateOf("one\n\ntwo", "one"), duplicateBlockTr)).toEqual({
+      md: "one\n\none\n\ntwo",
+      line: "one",
+    });
+    const r = after(stateOf("- a\n- b\n\nafter", "a"), duplicateBlockTr)!;
+    expect(r.md).toBe("- a\n- a\n- b\n\nafter");
+    // an item carries its children
+    expect(after(stateOf("- a\n  - x\n- b", "a"), duplicateBlockTr)!.md).toBe(
+      "- a\n  - x\n- a\n  - x\n- b",
+    );
+    expect(after(stateOf("> [!TIP]\n> hint", "hint"), duplicateBlockTr)!.md).toBe(
+      "> [!TIP]\n> hint\n\n> [!TIP]\n> hint",
+    );
+  });
+
+  it("the copy's caret is on the copy, not the original", () => {
+    const state = stateOf("one\n\ntwo", "one");
+    const next = state.apply(duplicateBlockTr(state)!);
+    expect(next.selection.$head.index(0)).toBe(1);
+  });
+
+  it("a node-selected top-level list duplicates into the same list", () => {
+    const doc = docOf("- a\n- b\n\nafter");
+    const state = EditorState.create({ doc, selection: NodeSelection.create(doc, 0) });
+    expect(after(state, duplicateBlockTr)!.md).toBe("- a\n- b\n- a\n- b\n\nafter");
+  });
+
+  it("duplicates a table body row", () => {
+    const r = after(stateOf("| h |\n| --- |\n| a |", "a"), duplicateBlockTr)!;
+    expect(r.md.split("\n").map((l) => l.replace(/ +/g, " "))).toEqual([
+      "| h |",
+      "| --- |",
+      "| a |",
+      "| a |",
+    ]);
+  });
+
+  it("deletes the caret's block, the caret landing on the next one", () => {
+    expect(after(stateOf("one\n\ntwo\n\nthree", "two"), deleteBlockTr)).toEqual({
+      md: "one\n\nthree",
+      line: "three",
+    });
+    expect(after(stateOf("one\n\ntwo", "two"), deleteBlockTr)).toEqual({ md: "one", line: "one" });
+    expect(after(stateOf("- a\n- b\n- c", "b"), deleteBlockTr)!.md).toBe("- a\n- c");
+  });
+
+  it("the sole item takes its list along, the last block leaves an empty note", () => {
+    expect(after(stateOf("before\n\n- a\n\nafter", "a"), deleteBlockTr)!.md).toBe(
+      "before\n\nafter",
+    );
+    // (an empty note saves as "", which reopens as the same empty note)
+    const only = stateOf("only", "only");
+    const next = only.apply(deleteBlockTr(only)!);
+    expect(next.doc.toJSON()).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(md(next.doc)).toBe("");
+  });
+
+  it("never deletes a table's header row", () => {
+    expect(deleteBlockTr(stateOf("| h |\n| --- |\n| a |", "h"))).toBeNull();
+    const r = after(stateOf("| h |\n| --- |\n| a |\n| b |", "a"), deleteBlockTr)!;
+    expect(r.md).not.toContain("| a |");
+  });
+
+  it("a node-selected block deletes", () => {
+    const doc = docOf("one\n\n---\n\ntwo");
+    const state = EditorState.create({
+      doc,
+      selection: NodeSelection.create(doc, doc.child(0).nodeSize),
+    });
+    expect(after(state, deleteBlockTr)).toEqual({ md: "one\n\ntwo", line: "two" });
   });
 });
 
