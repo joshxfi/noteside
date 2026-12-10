@@ -465,7 +465,8 @@ export const Vim = Extension.create<VimOptions>({
               openLine(editor, r.openLine === "above", staleAfterNow());
             }
             if (r.searchWord) {
-              setFindQuery(editor, r.searchWord.word);
+              // whole words, like vim's \<word\>: `*` on "in" skips "into"
+              setFindQuery(editor, r.searchWord.word, { wholeWord: true });
               if (r.searchWord.dir === 1) findNext(editor, true);
               else findPrev(editor);
             }
