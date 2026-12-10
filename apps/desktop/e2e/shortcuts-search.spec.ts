@@ -13,7 +13,7 @@ test.describe("keyboard shortcuts search", () => {
     await expect(page.locator(".cheat-search-input")).toBeFocused();
 
     // filter down to a single command
-    await page.keyboard.type("duplicate");
+    await page.keyboard.type("duplicate note");
     const rows = page.locator(".cheat-row");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Duplicate note");
