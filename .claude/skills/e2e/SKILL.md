@@ -50,4 +50,4 @@ gh run view <run-id> --log-failed | grep -E "\) \[|Error:|Expected|Received|> [0
 
 ## When a spec changes
 
-UI changes such as settings rows, picker markup or chords have to update the specs in the same commit. CI runs the whole suite on every PR that touches the desktop web app, as six jobs: each engine split into three shards. A failed job uploads its HTML report as `playwright-report-<engine>-<shard>`. To run one CI shard locally: `CI=1 ./node_modules/.bin/playwright test --project=webkit --shard=2/3`.
+UI changes such as settings rows, picker markup or chords have to update the specs in the same commit. CI runs the whole suite on every PR that touches the desktop web app, as seven jobs: Chromium in two shards and WebKit in five. A failed job uploads its HTML report as `playwright-report-<engine>-<shard>`. To run one CI shard locally: `CI=1 ./node_modules/.bin/playwright test --project=webkit --shard=2/5`.

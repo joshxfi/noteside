@@ -123,7 +123,7 @@ jobs:
       - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 
   e2e:
-    name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/3
+    name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }}
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.desktop-web == 'true') }}
     runs-on: ubuntu-latest
@@ -133,8 +133,16 @@ jobs:
       matrix:
         # Chromium ≈ WebView2 (Windows), WebKit ≈ WKWebView/WebKitGTK. Each
         # engine is its own job, so a job installs one browser and its libs.
-        browser: [chromium, webkit]
-        shard: [1, 2, 3]
+        # WebKit runs the same specs about 4× slower on the runner (1.3 min
+        # per third against 20s), so it gets more shards.
+        include:
+          - { browser: chromium, shard: 1, shards: 2 }
+          - { browser: chromium, shard: 2, shards: 2 }
+          - { browser: webkit, shard: 1, shards: 5 }
+          - { browser: webkit, shard: 2, shards: 5 }
+          - { browser: webkit, shard: 3, shards: 5 }
+          - { browser: webkit, shard: 4, shards: 5 }
+          - { browser: webkit, shard: 5, shards: 5 }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -151,7 +159,7 @@ jobs:
           key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm --filter @noteside/desktop exec playwright install --with-deps ${{ matrix.browser }}
       # The config builds the app and serves it with `vite preview` on :1420.
-      - run: pnpm --filter @noteside/desktop exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3
+      - run: pnpm --filter @noteside/desktop exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
