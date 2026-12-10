@@ -169,7 +169,7 @@ export function FindBar(props: {
 
   const runReplace = () => {
     setMessage(null);
-    replaceCurrent(editor, replaceText, props.skipCurrent);
+    replaceCurrent(editor, replaceText);
     refresh();
   };
 

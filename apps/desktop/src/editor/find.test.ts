@@ -169,7 +169,7 @@ describe("search highlights", () => {
         // a replace, the way the bar runs it (every fifth step: the LCG's low
         // bits are too regular to pick it reliably)
         const repl = ["", "ab", "X", "abab"][(i / 5) % 4];
-        const r = i % 3 === 0 ? replaceAllTr(s, repl) : replaceCurrentTr(s, repl, i % 2 === 0);
+        const r = i % 3 === 0 ? replaceAllTr(s, repl) : replaceCurrentTr(s, repl);
         if (!r) continue;
         s = s.apply(r.tr);
         expect(ranges(s)).toEqual(fullRanges(s));
@@ -440,17 +440,42 @@ describe("replace", () => {
     expect(replaceCurrentTr(s, "ox")).toBeNull();
   });
 
-  it("with no selected match, replaces the next match after the cursor", () => {
+  it("a cursor touching a match replaces it; between matches, the next one", () => {
+    // inside the first match: the counter calls it current, so it goes
     let s = stateOf("zebra one zebra", "zebra");
-    s = selectRange(s, 3); // inside the first match
+    s = selectRange(s, 3);
+    s = s.apply(replaceCurrentTr(s, "ox")!.tr);
+    expect(texts(s)).toBe("ox one zebra");
+    // at the end of a match, as after typing it
+    s = stateOf("zebra one zebra", "zebra");
+    s = selectRange(s, 6);
+    s = s.apply(replaceCurrentTr(s, "ox")!.tr);
+    expect(texts(s)).toBe("ox one zebra");
+    // between the two: the next one
+    s = stateOf("zebra one zebra", "zebra");
+    s = selectRange(s, 8);
     s = s.apply(replaceCurrentTr(s, "ox")!.tr);
     expect(texts(s)).toBe("zebra one ox");
+  });
+
+  it("a lone match the cursor sits inside is found after the wrap", () => {
+    let s = stateOf("one zebra", "zebra");
+    s = selectRange(s, 8, 9); // a ranged selection inside the only match
+    s = s.apply(replaceCurrentTr(s, "ox")!.tr);
+    expect(texts(s)).toBe("one ox");
+  });
+
+  it("the wrap never cuts the cursor's block, so a boundary regex can't match at the cut", () => {
+    // `foo\b` has no match in "foobar"; a wrap bounded at the cursor saw "foo"
+    const s = selectRange(stateOf("foobar", "foo\\b", { regexp: true }), 4);
+    expect(ranges(s)).toEqual([]);
+    expect(replaceCurrentTr(s, "x")).toBeNull();
   });
 
   it("vim: a collapsed cursor on a match start replaces that match", () => {
     let s = stateOf("zebra one zebra", "zebra");
     s = selectRange(s, 1);
-    s = s.apply(replaceCurrentTr(s, "ox", true)!.tr);
+    s = s.apply(replaceCurrentTr(s, "ox")!.tr);
     expect(texts(s)).toBe("ox one zebra");
     // the next match is selected, and FIND_META lets vim park on its start
     expect([s.selection.from, s.selection.to]).toEqual([8, 13]);

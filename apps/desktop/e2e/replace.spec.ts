@@ -33,13 +33,16 @@ test.describe("find and replace", () => {
     // no query yet, so the find input has focus
     await expect(find).toBeFocused();
     await find.fill("zebra");
-    await expect(page.locator(".av-find-count")).toHaveText(/\/3$/);
+    // the caret ends the last match, which makes it the current one
+    await expect(page.locator(".av-find-count")).toHaveText("3/3");
 
     await replace.fill("ox");
-    await page.keyboard.press("Enter"); // the caret is past the last match: wraps to the first
-    await expect(body(page)).toHaveText("ox one zebra two zebra");
     await page.keyboard.press("Enter");
-    await expect(body(page)).toHaveText("ox one ox two zebra");
+    await expect(body(page)).toHaveText("zebra one zebra two ox");
+    // the next match wraps to the first
+    await expect(page.locator(".av-find-count")).toHaveText("1/2");
+    await page.keyboard.press("Enter");
+    await expect(body(page)).toHaveText("ox one zebra two ox");
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(body(page)).toHaveText("ox one ox two ox");
     await expect(page.locator(".av-find-count")).toHaveText("Replaced 1");
@@ -48,9 +51,9 @@ test.describe("find and replace", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".av-find")).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(body(page)).toHaveText("ox one ox two zebra");
+    await expect(body(page)).toHaveText("ox one zebra two ox");
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(body(page)).toHaveText("ox one zebra two zebra");
+    await expect(body(page)).toHaveText("zebra one zebra two ox");
   });
 
   test("Replace all is one undo step", async ({ page }) => {
@@ -117,6 +120,48 @@ test.describe("find and replace", () => {
     await page.locator(".av-replace-input").fill("$2$1");
     await page.getByRole("button", { name: "Replace all" }).click();
     await expect(body(page)).toHaveText("ebraZ horse ebrazs");
+  });
+
+  test("an invalid regex says so; Mod-Alt-f inside the bar moves to the replace row; Tab walks it", async ({
+    page,
+    browserName,
+  }) => {
+    await boot(page);
+    await page.locator(".av-cm .tiptap").click();
+    await page.keyboard.press("ControlOrMeta+f");
+    const find = page.locator(".av-find-input");
+    await find.fill("zebra(");
+    await page.keyboard.press("Alt+r");
+    await expect(page.locator(".av-find-count")).toHaveText("invalid regex");
+    await expect(find).toHaveAttribute("aria-invalid", "true");
+    await find.fill("zebra");
+    await expect(find).not.toHaveAttribute("aria-invalid", "true");
+
+    await page.keyboard.press("ControlOrMeta+Alt+f");
+    const replace = page.locator(".av-replace-input");
+    await expect(replace).toBeFocused();
+    // WebKit's Tab skips buttons unless macOS keyboard navigation is on, so
+    // there it only moves between the two inputs.
+    if (browserName === "webkit") {
+      await page.keyboard.press("Shift+Tab");
+      await expect(find).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(replace).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".av-find")).toHaveCount(0);
+      return;
+    }
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Replace", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Replace all" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(replace).toBeFocused();
+    // Esc from a button closes the bar too
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".av-find")).toHaveCount(0);
   });
 
   test("the command palette opens the bar with the replace row", async ({ page }) => {

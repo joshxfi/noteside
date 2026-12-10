@@ -89,17 +89,47 @@ export function makeQuery(text: string, opts: Partial<FindOptions> = {}): Search
 
 const emptyQuery = () => makeQuery("");
 
-/** Every match inside [from, to] as plain decorations. Callers pass
- *  textblock-aligned bounds, so no match is cut in half by the range. */
+/** Every match in the textblocks inside [from, to], in document order.
+ *  Callers pass textblock-aligned bounds, so no match is cut by the range.
+ *
+ *  Each textblock is searched inside a one-block document. The matcher walks
+ *  down from the root on every findNext call, visiting each top-level block
+ *  before the position, so scanning a whole note through the real document
+ *  cost O(matches × blocks): ~100ms for 8k matches in 4k paragraphs, and
+ *  ~640ms for a regex like `x*` that the empty-match filter rejects at every
+ *  character (measured). A one-block document makes each call O(1) to reach
+ *  its block. The results are the same: the matcher reads one textblock at a
+ *  time, and whole-word checks look only at that block's own text. */
+function eachMatch(
+  state: EditorState,
+  query: SearchQuery,
+  from: number,
+  to: number,
+  f: (r: SearchResult) => void,
+): void {
+  if (!query.valid) return;
+  const { doc } = state;
+  doc.nodesBetween(from, to, (block, pos) => {
+    if (!block.isTextblock) return true;
+    const off = pos; // block content starts at off + 1, as in the one-block doc
+    const one = { doc: doc.type.create(null, block) } as EditorState;
+    const end = Math.min(to, pos + block.nodeSize - 1) - off;
+    for (let at = Math.max(from, pos + 1) - off; ;) {
+      const r = query.findNext(one, at, end);
+      if (!r) break;
+      f({ ...r, from: r.from + off, to: r.to + off, matchStart: r.matchStart + off });
+      at = Math.max(r.to, at + 1); // never loop on a zero-length match
+    }
+    return false;
+  });
+}
+
+/** Every match inside [from, to] as plain decorations. */
 function scanMatches(state: EditorState, query: SearchQuery, from: number, to: number) {
   const out: Decoration[] = [];
-  if (!query.valid) return out;
-  for (let pos = from; ;) {
-    const next = query.findNext(state, pos, to);
-    if (!next) break;
-    out.push(Decoration.inline(next.from, next.to, { class: MATCH_CLASS }));
-    pos = Math.max(next.to, pos + 1); // never loop on a zero-length match
-  }
+  eachMatch(state, query, from, to, (r) => {
+    out.push(Decoration.inline(r.from, r.to, { class: MATCH_CLASS }));
+  });
   return out;
 }
 
@@ -245,16 +275,16 @@ function findCommand(editor: Editor, dir: 1 | -1, skipCurrent: boolean): boolean
   if (!q?.valid) return false;
   const { from, to, empty } = state.selection;
   const end = state.doc.content.size;
+  // The wrap passes scan the WHOLE document. Bounding them at the cursor cut
+  // the cursor's textblock there, which missed a lone match the cursor sits
+  // inside and let a regex like `foo\b` match at the cut.
   let next;
   if (dir > 0) {
     const start = skipCurrent && empty ? from + 1 : to;
-    next =
-      q.findNext(state, start, end) ??
-      q.findNext(state, 0, from) ??
-      // a lone match under the cursor: stay on it (vim re-finds it after the wrap)
-      (skipCurrent ? q.findNext(state, from, end) : null);
+    // a lone match under the cursor wraps onto itself (vim re-finds it)
+    next = q.findNext(state, start, end) ?? q.findNext(state, 0, end);
   } else {
-    next = q.findPrev(state, from, 0) ?? q.findPrev(state, end, to);
+    next = q.findPrev(state, from, 0) ?? q.findPrev(state, end, 0);
   }
   if (!next) return false;
   view.dispatch(
@@ -332,8 +362,10 @@ function marksFor(doc: PMNode, r: SearchResult): readonly Mark[] {
   return doc.resolve(r.from).marksAcross(doc.resolve(r.to)) ?? Mark.none;
 }
 
-/** The first match from `from` to the end, then from the start to `from`,
- *  that `accept` takes. */
+/** The first match that `accept` takes, starting at `from` and wrapping to
+ *  the document start. Both passes scan to the document end: a pass bounded
+ *  at `from` would cut that textblock there, missing a match that spans
+ *  `from` and letting a regex like `foo\b` match at the cut. */
 function nextAccepted(
   state: EditorState,
   q: SearchQuery,
@@ -341,34 +373,36 @@ function nextAccepted(
   accept: (r: SearchResult) => boolean,
 ): SearchResult | null {
   const end = state.doc.content.size;
-  for (const [a, b] of [
-    [from, end],
-    [0, from],
-  ]) {
-    for (let pos = a; ;) {
-      const r = q.findNext(state, pos, b);
-      if (!r) break;
-      if (accept(r)) return r;
-      pos = Math.max(r.to, pos + 1);
-    }
+  for (let pos = from; ;) {
+    const r = q.findNext(state, pos, end);
+    if (!r) break;
+    if (accept(r)) return r;
+    pos = Math.max(r.to, pos + 1);
+  }
+  for (let pos = 0; ;) {
+    const r = q.findNext(state, pos, end);
+    if (!r || r.from >= from) break; // the first pass covered the rest
+    if (accept(r)) return r;
+    pos = Math.max(r.to, pos + 1);
   }
   return null;
 }
 
-/** The match the selection marks as current: exactly the selected range, or
- *  (vim, `skipCurrent`) the match starting at a collapsed cursor, which is
- *  where a find leaves the vim cursor. */
-function currentMatch(
-  state: EditorState,
-  q: SearchQuery,
-  skipCurrent: boolean,
-): SearchResult | null {
+/** The match the selection marks as current, the one the bar's counter
+ *  numbers: exactly the selected range, or the first match a collapsed cursor
+ *  touches (where a find leaves the vim cursor, or the end of a match just
+ *  typed). The cursor's textblock is scanned from its start, the way the
+ *  highlights scan it. */
+function currentMatch(state: EditorState, q: SearchQuery): SearchResult | null {
   const { from, to, empty, $from } = state.selection;
-  if (empty && !skipCurrent) return null;
   if (!$from.parent.isTextblock) return null;
-  const r = q.findNext(state, from, $from.end());
-  if (!r || r.from !== from || (!empty && r.to !== to)) return null;
-  return r;
+  const end = $from.end();
+  for (let pos = $from.start(); ;) {
+    const r = q.findNext(state, pos, end);
+    if (!r || r.from > from) return null;
+    if (empty ? r.to >= from : r.from === from && r.to === to) return r;
+    pos = Math.max(r.to, pos + 1);
+  }
 }
 
 export interface ReplaceResult {
@@ -382,15 +416,11 @@ export interface ReplaceResult {
  *  selection is replaced instead, so every Replace replaces something. The
  *  next match is found in the OLD document, so a replacement that contains
  *  the query is never matched again. */
-export function replaceCurrentTr(
-  state: EditorState,
-  replace: string,
-  skipCurrent = false,
-): ReplaceResult | null {
+export function replaceCurrentTr(state: EditorState, replace: string): ReplaceResult | null {
   const q = searchKey.getState(state)?.query;
   if (!q?.valid) return null;
   const ok = (r: SearchResult) => isTextOnly(state.doc, r.from, r.to);
-  const cur = currentMatch(state, q, skipCurrent);
+  const cur = currentMatch(state, q);
   const target =
     cur && ok(cur) ? cur : nextAccepted(state, q, cur ? cur.to : state.selection.from, ok);
   if (!target) return null;
@@ -459,20 +489,15 @@ export function replaceAllTr(
   const q = searchKey.getState(state)?.query;
   if (!q?.valid) return null;
   const { doc } = state;
-  const end = doc.content.size;
   // Matches grouped by textblock, in document order. This is the same scan
   // the highlights come from.
   const blocks: SearchResult[][] = [];
-  for (let pos = 0; ;) {
-    const r = q.findNext(state, pos, end);
-    if (!r) break;
-    if (isTextOnly(doc, r.from, r.to)) {
-      const last = blocks[blocks.length - 1];
-      if (last && last[0].matchStart === r.matchStart) last.push(r);
-      else blocks.push([r]);
-    }
-    pos = Math.max(r.to, pos + 1);
-  }
+  eachMatch(state, q, 0, doc.content.size, (r) => {
+    if (!isTextOnly(doc, r.from, r.to)) return;
+    const last = blocks[blocks.length - 1];
+    if (last && last[0].matchStart === r.matchStart) last.push(r);
+    else blocks.push([r]);
+  });
   if (blocks.length === 0) return null;
 
   const edits = new Map<number, BlockEdit>();
@@ -536,8 +561,8 @@ function dispatchReplace(editor: Editor, tr: Transaction): void {
 }
 
 /** Replace the current match and select the next. False when nothing matched. */
-export function replaceCurrent(editor: Editor, replace: string, skipCurrent = false): boolean {
-  const r = replaceCurrentTr(editor.state, replace, skipCurrent);
+export function replaceCurrent(editor: Editor, replace: string): boolean {
+  const r = replaceCurrentTr(editor.state, replace);
   if (!r) return false;
   dispatchReplace(editor, r.tr);
   return true;
