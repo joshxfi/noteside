@@ -1,6 +1,6 @@
 [package]
 name = "noteside"
-version = "1.8.3"
+version = "1.9.0"
 description = "Noteside — notes for keyboard people"
 authors = ["Noteside"]
 edition = "2021"

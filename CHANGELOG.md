@@ -1,3 +1,13 @@
+## [1.9.0](https://github.com/joshxfi/noteside/compare/v1.8.3...v1.9.0) (2026-12-10)
+
+### Features
+
+* **desktop:** switch to tabler icons and run a usability pass ([#78](https://github.com/joshxfi/noteside/issues/78)) ([5bf0012](https://github.com/joshxfi/noteside/commit/5bf0012b41aaf568bc7fc1beb9fe325993918ec8))
+
+### Documentation
+
+* drop the macos quarantine steps for signed builds ([0dc4165](https://github.com/joshxfi/noteside/commit/0dc4165031d285b9446488f28c32295e0ac9577d))
+
 ## [1.8.3](https://github.com/joshxfi/noteside/compare/v1.8.2...v1.8.3) (2026-12-09)
 
 ### Bug Fixes
