@@ -82,6 +82,7 @@ export type EditorAction =
   | "search"
   | "searchNext"
   | "searchPrev"
+  | "replace"
   | "tableAddRow"
   | "tableAddRowBefore"
   | "tableDelRow"
@@ -182,6 +183,17 @@ export const COMMANDS: Command[] = [
     editor: "searchPrev",
     needsNote: true,
     inPalette: false,
+  },
+  // Mod-h, the usual chord, hides the app on macOS. `:s` stays out of the vim
+  // subset; `:replace` opens the same bar.
+  {
+    id: "replace",
+    title: "Find and replace",
+    group: "Find",
+    chord: "Mod-Alt-f",
+    ex: ["replace"],
+    editor: "replace",
+    needsNote: true,
   },
   {
     id: "commands",

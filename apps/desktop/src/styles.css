@@ -1514,7 +1514,7 @@ body {
    prosemirror-search's fixed class names below. */
 .av-find {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   padding: 7px 14px;
   border-bottom: 1px solid var(--rule-soft);
@@ -1522,7 +1522,8 @@ body {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
 }
-.av-find-input {
+.av-find-input,
+.av-replace-input {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
   color: var(--ink);
@@ -1533,7 +1534,8 @@ body {
   outline: none;
   width: min(320px, 60%);
 }
-.av-find-input:focus-visible {
+.av-find-input:focus-visible,
+.av-replace-input:focus-visible {
   border-color: var(--accent);
 }
 .av-find-count {
@@ -1547,7 +1549,11 @@ body {
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 6px;
-  padding: 1px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(22px * var(--ui-scale));
+  padding: 0 6px;
   cursor: pointer;
 }
 .av-find-btn:hover {
@@ -1556,6 +1562,43 @@ body {
 }
 .av-find-close {
   margin-left: auto;
+}
+/* Find and replace: the chevron shows the replace row under the find row,
+   and the option toggles sit right of the find input. */
+.av-find-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.av-find-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.av-find-btn svg {
+  width: calc(15px * var(--ui-scale));
+  height: calc(15px * var(--ui-scale));
+}
+.av-find-text {
+  padding: 0 9px;
+}
+.av-find-toggle {
+  border-color: transparent;
+  background: transparent;
+}
+.av-find-opts {
+  display: flex;
+  gap: 2px;
+}
+.av-find-opt[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent), transparent 88%);
+}
+.av-find-input[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 .av-cm .tiptap .ProseMirror-search-match {
   background: color-mix(in oklab, var(--accent), transparent 62%);

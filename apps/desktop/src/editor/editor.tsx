@@ -185,7 +185,9 @@ function RichEditor(props: EditorProps) {
   const modeRef = useRef(props.vimMode ? "normal" : "text");
   // showcmd: the pending vim count/operator ("2d", "ci"); "" when idle.
   const [pending, setPending] = useState("");
-  const [findOpen, setFindOpen] = useState(false);
+  // The find bar: null when closed. `seq` bumps on every replace command, so
+  // the bar can focus its replace input even when it is already open.
+  const [findBar, setFindBar] = useState<{ replace: boolean; seq: number } | null>(null);
   const [exOpen, setExOpen] = useState(false);
   const [stat, setStat] = useState<EditorStat>({
     words: 0,
@@ -282,7 +284,9 @@ function RichEditor(props: EditorProps) {
         const url = urlAtCaret(editor);
         if (url) p.onOpenUrl(url);
       } else if (cmd.editor === "search") {
-        setFindOpen((open) => !open);
+        setFindBar((bar) => (bar ? null : { replace: false, seq: 0 }));
+      } else if (cmd.editor === "replace") {
+        setFindBar((bar) => ({ replace: true, seq: (bar?.seq ?? 0) + 1 }));
       } else if (cmd.editor === "searchNext") {
         findNext(editor);
       } else if (cmd.editor === "searchPrev") {
@@ -332,7 +336,7 @@ function RichEditor(props: EditorProps) {
         }
       }
     },
-    [setFindOpen, runTableOp, runBlockOp, serializeNow],
+    [setFindBar, runTableOp, runBlockOp, serializeNow],
   );
 
   // Built ONCE per mount. @tiptap/react compares `extensions` by element
@@ -370,7 +374,7 @@ function RichEditor(props: EditorProps) {
             hooks: {
               palette: () => propsRef.current.onCommand("palette"),
               exBar: () => setExOpen(true),
-              findBar: () => setFindOpen(true),
+              findBar: () => setFindBar((bar) => bar ?? { replace: false, seq: 0 }),
               follow: () => {
                 const ed = editorRef.current;
                 if (!ed) return;
@@ -567,8 +571,17 @@ function RichEditor(props: EditorProps) {
   return (
     <div className="av-editor" data-vim-mode={props.vimMode ? mode : undefined}>
       <div className="av-cm">
-        {findOpen && editor && (
-          <FindBar editor={editor} skipCurrent={props.vimMode} onClose={() => setFindOpen(false)} />
+        {findBar && editor && (
+          <FindBar
+            editor={editor}
+            skipCurrent={props.vimMode}
+            replace={findBar.replace}
+            replaceSeq={findBar.seq}
+            chordOverrides={props.chordOverrides}
+            onToggleReplace={() => setFindBar((bar) => bar && { ...bar, replace: !bar.replace })}
+            onReplace={() => setFindBar((bar) => ({ replace: true, seq: (bar?.seq ?? 0) + 1 }))}
+            onClose={() => setFindBar(null)}
+          />
         )}
         <EditorContent editor={editor} className="av-editor-scroll" />
         {exOpen && editor && (
