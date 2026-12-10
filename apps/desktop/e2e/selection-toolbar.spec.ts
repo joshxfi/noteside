@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { boot, expect, test } from "./fixtures";
+import { boot, expect, test, titleReady } from "./fixtures";
 
 // The selection toolbar (editor/selection-toolbar.ts): a format bar over a
 // text selection the user made. Keyboard selection and Alt-F10 run in both
@@ -14,6 +14,7 @@ const shown = (page: Page) => page.locator(".av-selbar.is-visible");
 async function noteWithLine(page: Page, text: string): Promise<void> {
   await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
   await expect(content(page).locator("h1")).toHaveText("Untitled");
+  await titleReady(page);
   await page.keyboard.type("Formats");
   await expect(content(page).locator("h1")).toHaveText("Formats");
   await page.keyboard.press("Enter");

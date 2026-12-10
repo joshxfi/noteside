@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { boot, expect, test } from "./fixtures";
+import { boot, expect, test, titleReady } from "./fixtures";
 
 // Block actions: "Turn into" (editor/turn-into.ts + turn-into-picker.ts) from
 // the palette and `:turn`, Duplicate and Delete block, and the grip's block
@@ -14,6 +14,7 @@ const content = (page: Page) => page.locator(".av-cm .tiptap");
 async function noteWithLines(page: Page, lines: string[]): Promise<void> {
   await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
   await expect(content(page).locator("h1")).toHaveText("Untitled");
+  await titleReady(page);
   await page.keyboard.type("Blocks");
   await expect(content(page).locator("h1")).toHaveText("Blocks");
   for (const line of lines) {

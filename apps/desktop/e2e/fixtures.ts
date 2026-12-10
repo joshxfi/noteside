@@ -53,4 +53,12 @@ export async function caretToEnd(page: Page): Promise<void> {
   throw new Error("caretToEnd: the selection never collapsed");
 }
 
+/** Wait until a fresh note's editor has focus with "Untitled" selected. The
+ *  h1 renders before the mount focus selects it, and keys typed in between
+ *  land in the old caret position and are then overwritten by the selection. */
+export async function titleReady(page: Page): Promise<void> {
+  await expect(page.locator(".av-cm .tiptap")).toBeFocused();
+  await page.waitForFunction(() => window.getSelection()?.toString() === "Untitled");
+}
+
 export { base as test, expect };

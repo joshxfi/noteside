@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { boot, expect, test } from "./fixtures";
+import { boot, expect, test, titleReady } from "./fixtures";
 
 // The `editLink` command (editor/link-editor.ts): a URL popover opened from
 // the command palette (its pointer path) or `:link`. Enter applies, an empty
@@ -10,6 +10,7 @@ async function noteWithLine(page: Page, text: string): Promise<void> {
   await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
   const content = page.locator(".av-cm .tiptap");
   await expect(content.locator("h1")).toHaveText("Untitled");
+  await titleReady(page);
   await page.keyboard.type("Links");
   await expect(content.locator("h1")).toHaveText("Links");
   await page.keyboard.press("Enter");
@@ -117,6 +118,7 @@ test.describe("link editing", () => {
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
     const content = page.locator(".av-cm .tiptap");
     await expect(content.locator("h1")).toHaveText("Untitled");
+    await titleReady(page);
     await page.keyboard.type("Links");
     await page.keyboard.press("Enter");
     await page.keyboard.type("see docs");

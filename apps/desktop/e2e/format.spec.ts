@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { boot, expect, test } from "./fixtures";
+import { boot, expect, test, titleReady } from "./fixtures";
 
 // The Format group in the command table (editor/format.ts): Tiptap's own
 // format chords, now owned by the table — listed in the shortcuts sheet,
@@ -11,6 +11,7 @@ async function noteWithLine(page: Page, text: string): Promise<void> {
   await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
   const content = page.locator(".av-cm .tiptap");
   await expect(content.locator("h1")).toHaveText("Untitled");
+  await titleReady(page);
   await page.keyboard.type("Formats");
   await expect(content.locator("h1")).toHaveText("Formats");
   await page.keyboard.press("Enter");

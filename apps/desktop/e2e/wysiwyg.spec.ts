@@ -1,4 +1,4 @@
-import { caretToEnd, boot, expect, test } from "./fixtures";
+import { caretToEnd, boot, expect, test, titleReady } from "./fixtures";
 
 // The WYSIWYG block layer: markdown parses into REAL blocks (tables, task
 // lists, KaTeX math, highlighted code, callouts) and edits serialize back to
@@ -239,6 +239,7 @@ test.describe("wysiwyg blocks", () => {
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
     const content = page.locator(".av-cm .tiptap");
     await expect(content.locator("h1")).toHaveText("Untitled");
+    await titleReady(page);
     // a fresh note opens with its title selected: type over it, then go on
     await page.keyboard.type("Moves");
     await expect(content.locator("h1")).toHaveText("Moves");

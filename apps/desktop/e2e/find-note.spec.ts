@@ -1,4 +1,4 @@
-import { boot, expect, test } from "./fixtures";
+import { boot, expect, test, titleReady } from "./fixtures";
 
 // In-note find (editor/find.ts + find-bar.tsx over prosemirror-search):
 // Mod-f toggles the bar, Enter/F3 cycle matches, Esc closes the bar but keeps
@@ -39,6 +39,7 @@ test.describe("find in note", () => {
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
     const content = page.locator(".av-cm .tiptap");
     await expect(content.locator("h1")).toHaveText("Untitled");
+    await titleReady(page);
     await page.keyboard.type("Seeds");
     await page.keyboard.press("Enter");
     await page.keyboard.type("alpha beta alpha");

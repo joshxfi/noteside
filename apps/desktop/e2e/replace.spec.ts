@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { boot, expect, test } from "./fixtures";
+import { boot, expect, test, titleReady } from "./fixtures";
 
 // Find and replace (editor/find.ts + find-bar.tsx): the replace command
 // (Mod-Alt-f, `:replace`, the palette) or the bar's chevron shows a replace
@@ -13,6 +13,7 @@ const body = (page: Page) => page.locator(".av-cm .tiptap p").first();
 async function freshNote(page: Page, text: string) {
   await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
   await expect(page.locator(".av-cm .tiptap h1")).toHaveText("Untitled");
+  await titleReady(page);
   await page.keyboard.type("Replace test");
   await page.keyboard.press("Enter");
   await page.keyboard.type(text);
