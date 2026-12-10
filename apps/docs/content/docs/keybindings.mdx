@@ -31,6 +31,7 @@ panel) and these are all you need. They stay available with vim on, too.
 | `⌘⇧P`         | Command palette (searchable) |
 | `⌘⇧F`         | Search note contents (grep)  |
 | `⌘F`          | Find in note                 |
+| `⌘⌥F`         | Find and replace             |
 | `F3` / `⇧F3`  | Next / previous match        |
 | `⌘L`          | Leader menu                  |
 | `⌘O`          | Switch notebook              |
@@ -41,6 +42,7 @@ panel) and these are all you need. They stay available with vim on, too.
 | `⌘J` / `⌘K`   | Next / previous note         |
 | `⌥↵`          | Open URL under cursor        |
 | `⌘B`          | Toggle sidebar               |
+| `⌘⇧E`         | Focus the sidebar            |
 | `⌘=` / `⌘-`   | Editor font larger / smaller |
 | `⌘0`          | Editor font reset            |
 | `⌘⇧=` / `⌘⇧-` | Interface larger / smaller   |
@@ -59,6 +61,7 @@ panel) and these are all you need. They stay available with vim on, too.
 | `⌘⇧B`                 | Quote                         |
 | `⌘⌥C`                 | Code block                    |
 | `⌘⇧↑` / `⌘⇧↓`         | Move block up / down          |
+| `⌥F10`                | Focus the formatting toolbar  |
 
 Bold and **Edit link** have no chord, because `⌘B` toggles the sidebar and `⌘K` goes
 to the previous note. Run them from `⌘⇧P` or `:bold` / `:link`, or bind a key in the
@@ -201,6 +204,14 @@ These need the cursor inside a table; the floating table toolbar runs the same f
 | `:settings` `:prefs`            | Settings panel                                |
 | `:config`                       | Edit `~/.notesiderc`                          |
 | `:help`                         | Keyboard shortcuts                            |
+
+### The sidebar from the keyboard
+
+`⌘⇧E` (or `:sidebar`) moves focus to the note list. `↑`/`↓`, `Home`/`End` and
+`PageUp`/`PageDown` move; `Enter` opens a note and returns to the editor, while `Space`
+opens it and stays in the list. `←`/`→` fold and unfold a folder (or step to its header
+or first note), `F2` renames, `Delete` asks to move the note to the Trash, `⇧F10` opens
+its menu, and typing letters jumps to a matching title. `Esc` goes back to the editor.
 
 <Callout title="Mouse gestures in the sidebar">
   Every note command has a pointer twin. **Right-click** a note (or use the **⋯** button that

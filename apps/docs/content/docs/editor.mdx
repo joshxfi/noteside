@@ -61,6 +61,21 @@ Prefer the mouse? Two ways in:
   it to move the whole block, or click it to select the block, so `Backspace`, `⌘C` and
   `⌘X` act on all of it.
 
+**The block menu.** Click a block's `⋮⋮` grip for **Turn into**, **Move up**,
+**Move down**, **Duplicate** and **Delete**. `Esc` closes it and leaves the block
+selected.
+
+**Turn into.** Change a block's type without retyping it: text, headings 1–3, bullet,
+numbered or task list, quote, code block, or a callout. Use the block menu, the toolbar
+over selected text, or **Turn into…** in the palette (`:turn`). Turning one list item
+into another list kind changes the whole list, since a Markdown list has one kind.
+Blocks inside a table can't change type.
+
+**The formatting toolbar.** Select text with the mouse or `⇧`+arrows and a small toolbar
+appears above it: bold, italic, strikethrough, inline code, link, and Turn into. `⌥F10`
+moves focus into it, `←`/`→` move between buttons, and `Esc` returns to the text. It
+stays out of code blocks, and with vim on it shows only in insert mode.
+
 **Moving blocks from the keyboard.** `⌘⇧↑` and `⌘⇧↓` move the block under the caret up
 or down: a list item, a task, a table row, or otherwise the whole top-level block. The
 palette and `:moveup`/`:movedown` do the same.
@@ -187,13 +202,20 @@ blocks puts Markdown on the clipboard.
 
 ## Find in the note
 
-`⌘F` opens the find bar at the top of the editor. If you have a word or phrase
+`⌘F` opens the find bar at the top of the editor. `⌘⌥F` (or `:replace`) opens it with
+a replace field too; the chevron at the bar's left shows or hides that field. If you have a word or phrase
 selected on one line, the bar starts with it as the query. `Enter` and `⇧Enter` (or the `‹` `›`
 buttons) cycle matches, and a counter shows where you are. `F3` and `⇧F3` do the same
 with the bar closed.
 
 `Esc` closes the bar but leaves the highlights lit, vim's `hlsearch` behavior, so `F3`
 keeps cycling. The `✕` button clears them.
+
+**Replace.** `Enter` in the replace field replaces the current match and moves to the
+next; `⌘Enter` (or **Replace all**) replaces every match in one undoable step. The
+**Aa**, **W** and **.\*** buttons (`⌥C`, `⌥W`, `⌥R`) match case, whole words, and a
+regular expression; with a regex, `$1` in the replacement inserts the first group.
+Matched text keeps its formatting.
 
 Vim users get the same engine: `/`, `n`/`N`, `*`/`#` all search through it, and `:noh`
 clears the highlights. See [Search](/search) for the other two search surfaces (`⌘P`
