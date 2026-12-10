@@ -1218,7 +1218,7 @@ body {
 }
 .av-turninto-hint {
   font-size: 0.85em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* The grip's block menu (editor/block-menu.ts). Focus marks the row, so
@@ -1253,7 +1253,7 @@ body {
 .av-blockmenu-keys {
   font-family: var(--mono);
   font-size: 0.85em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* Images — attrs keep the written src; display resolves via asset protocol.
