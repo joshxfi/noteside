@@ -167,6 +167,28 @@ export function readableMute(
   return deepenUntil(base03, base05, [paper, paper2], MUTE_MIN);
 }
 
+/**
+ * Secondary ink (folder headers, the window title, quotes, settings controls,
+ * dialog text): base04, deepened toward base05 until it reads SOFT_OVER_MUTE
+ * times as strongly as the muted ink, capped at base05. Without it, lifting
+ * --ink-mute left 30 of 51 schemes with secondary text FAINTER than their
+ * timestamps.
+ */
+export function readableSoft(
+  base04: string,
+  base05: string,
+  mute: string,
+  paper: string,
+  paper2: string,
+): string {
+  const surfaces = [paper, paper2];
+  const floor = Math.max(MUTE_MIN, minContrast(mute, surfaces)) * SOFT_OVER_MUTE;
+  return deepenUntil(base04, base05, surfaces, floor);
+}
+/** The builtins' --ink-soft reads about 1.16 times the contrast of --ink-mute
+ *  (6.31 vs 5.42 on light paper); base16 secondary ink keeps that step. */
+export const SOFT_OVER_MUTE = 1.15;
+
 /** The worst contrast of `fg` across `surfaces`. */
 const minContrast = (fg: string, surfaces: string[]): number =>
   Math.min(...surfaces.map((bg) => contrast(fg, bg)));
@@ -202,12 +224,13 @@ export function schemeToPalette(p: Base16Palette): Record<string, string> {
       : p.base02;
 
   const ink = p.base05;
-  const inkSoft = p.base04;
   // Faint ink = comments (base03), deepened toward the body ink when it would be
   // too pale to read as UI text (see readableFaint).
   const inkFaint = readableFaint(p.base03, p.base05, p.base00);
   // Muted TEXT: the same comment slot, deepened further until it reads as text.
   const inkMute = readableMute(p.base03, p.base05, p.base00, p.base01);
+  // Secondary text: base04, kept at least as strong as the muted text.
+  const inkSoft = readableSoft(p.base04, p.base05, inkMute, p.base00, p.base01);
 
   // Borders derived as faint ink-tinted paper — robust in both polarities and
   // visible even when the surface ramp is flat.

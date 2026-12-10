@@ -44,6 +44,26 @@ const ratio = (fg: [number, number, number], bg: [number, number, number]) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
+describe("--ink-faint is for glyphs only", () => {
+  // --ink-faint sits near 3:1, too low for text. Text takes --ink-mute; these
+  // rules color icons and arrows. A new `color: var(--ink-faint)` fails here
+  // so the choice is made on purpose.
+  const GLYPHS = [
+    ".av-grouphead .av-chev",
+    ".av-cfg-glyph",
+    ".av-grip",
+    ".set-selectarrow",
+    ".nb-openicon",
+    ".cheat-search-glyph",
+  ];
+  it("colors no text", () => {
+    const users = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((r) => /(^|;|\s)color:\s*var\(--ink-faint\)/.test(r[2]))
+      .map((r) => r[1].replace(/\/\*[\s\S]*?\*\//g, "").trim());
+    expect(users).toEqual(GLYPHS);
+  });
+});
+
 describe("builtin text contrast", () => {
   for (const mode of ["light", "dark"] as const) {
     const t = block(mode);

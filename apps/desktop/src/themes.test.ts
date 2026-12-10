@@ -10,6 +10,7 @@ import {
   DEFAULT_THEME,
   effectiveTheme,
   MUTE_MIN,
+  SOFT_OVER_MUTE,
   resolveConcreteThemeId,
   resolveThemeId,
   SYSTEM_THEME,
@@ -26,7 +27,7 @@ const ramp = (): Base16Palette => ({
   base01: "#202020",
   base02: "#303030",
   base03: "#606060",
-  base04: "#909090",
+  base04: "#a8a8a8", // a step above base03 once that lifts to 4.5:1
   base05: "#d0d0d0",
   base06: "#e8e8e8",
   base07: "#ffffff",
@@ -284,6 +285,20 @@ describe("readableFaint across the shipped catalog", () => {
   });
 });
 
+// Schemes where --ink-soft lands on the body ink (base05): their body ink is
+// within one SOFT_OVER_MUTE step of the lifted muted ink.
+const SOFT_AT_BODY = [
+  "solarized-light",
+  "solarized-dark",
+  "material-palenight",
+  "everforest-light",
+  "papercolor-light",
+  "papercolor-dark",
+  "selenized-light",
+  "selenized-dark",
+  "oxocarbon-light",
+];
+
 describe("readableMute (text-grade muted ink)", () => {
   // Schemes whose BODY ink (base05) misses 4.5:1 on base00 or base01. Muted text
   // can't beat the body text without inverting the hierarchy, so these land on
@@ -324,6 +339,25 @@ describe("readableMute (text-grade muted ink)", () => {
     const p = ramp();
     p.base03 = "#a0a0a0"; // about 7:1 on #202020
     expect(schemeToPalette(p)["--ink-mute"]).toBe(p.base03);
+  });
+
+  it("keeps secondary ink a step above muted ink, capped at the body ink", () => {
+    const capped: string[] = [];
+    for (const t of THEMES) {
+      if (t.kind !== "base16") continue;
+      const p = t.scheme!.palette;
+      const v = schemeToPalette(p);
+      const soft = worst(v["--ink-soft"], p);
+      const mute = worst(v["--ink-mute"], p);
+      expect(soft, `${t.id} soft vs body`).toBeLessThanOrEqual(worst(p.base05, p) + 1e-9);
+      expect(soft, `${t.id} soft vs mute`).toBeGreaterThanOrEqual(mute);
+      if (!(t.id in BODY_BELOW_AA)) expect(soft, t.id).toBeGreaterThanOrEqual(MUTE_MIN);
+      if (v["--ink-soft"] === p.base05 && p.base04 !== p.base05) capped.push(t.id);
+      else expect(soft, `${t.id} soft step`).toBeGreaterThanOrEqual(mute * SOFT_OVER_MUTE);
+    }
+    // Schemes whose body ink sits too close to the lifted muted ink for a full
+    // step: secondary text lands on the body ink. Pinned so it can't grow silently.
+    expect(capped).toEqual(SOFT_AT_BODY);
   });
 
   it("measures against paper-2 too, not just paper", () => {
