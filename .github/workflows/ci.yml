@@ -126,7 +126,9 @@ jobs:
     name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }}
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.desktop-web == 'true') }}
-    runs-on: ubuntu-latest
+    # Pinned: some ubuntu-26.04 images (20261207) ship with no Ubuntu apt
+    # source, so `playwright install --with-deps` can't find the browser libs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
