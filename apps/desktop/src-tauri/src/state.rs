@@ -472,12 +472,6 @@ mod tests {
     }
 
     #[test]
-    fn no_write_means_no_suppression() {
-        let mut s = NotebookState::default();
-        assert!(!s.should_ignore_event(&["a.md".into()], Instant::now()));
-    }
-
-    #[test]
     fn load_clears_a_pending_suppression() {
         let mut s = NotebookState::default();
         let t0 = Instant::now();

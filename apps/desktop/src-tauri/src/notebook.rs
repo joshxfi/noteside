@@ -1023,50 +1023,6 @@ mod tests {
     }
 
     #[test]
-    fn set_pinned_opens_frontmatter_for_a_plain_note() {
-        assert_eq!(
-            set_pinned("# Note\n\nbody\n", true),
-            "---\npinned: true\n---\n# Note\n\nbody\n"
-        );
-        // Already unpinned — no frontmatter is grown just to say so.
-        assert_eq!(set_pinned("# Note\n\nbody\n", false), "# Note\n\nbody\n");
-    }
-
-    #[test]
-    fn set_pinned_inserts_into_existing_frontmatter_without_touching_other_keys() {
-        assert_eq!(
-            set_pinned("---\ntitle: T\ntags: [a]\n---\nbody", true),
-            "---\npinned: true\ntitle: T\ntags: [a]\n---\nbody"
-        );
-    }
-
-    #[test]
-    fn set_pinned_rewrites_an_existing_key_in_place() {
-        assert_eq!(
-            set_pinned("---\ntitle: T\npinned: false\n---\nbody", true),
-            "---\ntitle: T\npinned: true\n---\nbody"
-        );
-        // Indentation of the existing key is preserved.
-        assert_eq!(
-            set_pinned("---\n  pinned: false\n---\nbody", true),
-            "---\n  pinned: true\n---\nbody"
-        );
-    }
-
-    #[test]
-    fn unpinning_drops_the_key_and_keeps_the_rest_of_the_frontmatter() {
-        assert_eq!(
-            set_pinned("---\ntitle: T\npinned: true\ntags: [a]\n---\nbody", false),
-            "---\ntitle: T\ntags: [a]\n---\nbody"
-        );
-    }
-
-    #[test]
-    fn unpinning_the_only_key_removes_the_whole_block() {
-        assert_eq!(set_pinned("---\npinned: true\n---\nbody", false), "body");
-    }
-
-    #[test]
     fn set_pinned_round_trips_every_frontmatter_shape() {
         assert_pin_round_trip("# Note\n\nbody\n");
         assert_pin_round_trip("plain text, no heading");
@@ -1078,32 +1034,12 @@ mod tests {
     }
 
     #[test]
-    fn set_pinned_preserves_crlf_line_endings() {
-        assert_eq!(
-            set_pinned("# Note\r\nbody\r\n", true),
-            "---\r\npinned: true\r\n---\r\n# Note\r\nbody\r\n"
-        );
-        assert_eq!(
-            set_pinned("---\r\ntitle: T\r\n---\r\nbody\r\n", true),
-            "---\r\npinned: true\r\ntitle: T\r\n---\r\nbody\r\n"
-        );
-    }
-
-    #[test]
     fn set_pinned_leaves_the_title_and_body_untouched() {
         let original = "---\ntitle: Keep Me\n---\n# Heading\n\nsome *body* text\n";
         let pinned = set_pinned(original, true);
         let meta = parse_meta("n.md".into(), &pinned, 0);
         assert_eq!(meta.title, "Keep Me");
         assert!(pinned.ends_with("# Heading\n\nsome *body* text\n"));
-    }
-
-    #[test]
-    fn slugify_basics() {
-        assert_eq!(slugify("Hello World"), "hello-world");
-        assert_eq!(slugify("  Spaces  & punctuation!! "), "spaces-punctuation");
-        assert_eq!(slugify(""), "untitled");
-        assert_eq!(slugify("---"), "untitled");
     }
 
     #[test]

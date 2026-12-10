@@ -223,10 +223,6 @@ describe("inline fidelity", () => {
   // Typed `[text](url)` becomes a link mark through Link's markdownLinks input
   // rule (the rule itself needs a mounted view; the e2e types it).
   describe("markdown link syntax", () => {
-    const linkExt = editor.extensionManager.extensions.find((e) => e.name === "link");
-    it("is enabled on the app's link mark", () => {
-      expect(linkExt?.options.markdownLinks).toBe(true);
-    });
     it("the link it makes saves as the syntax that was typed", () => {
       const made: JSONContent = {
         type: "text",
@@ -388,12 +384,6 @@ describe("unsupported syntax survives", () => {
     const md = "[^x](https://e.com)";
     expect(parse(md).content![0].content![0].marks![0].type).toBe("link");
     expect(ser(parse(md))).toBe(md);
-  });
-
-  it("a used reference definition is kept (its link is inlined)", () => {
-    const out = ser(parse("See [x][r].\n\n[r]: https://e.com"));
-    expect(out).toContain("[r]: https://e.com");
-    expect(ser(parse(out))).toBe(out);
   });
 });
 

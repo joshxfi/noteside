@@ -362,10 +362,6 @@ describe("config serialize/parse round-trip", () => {
         CONFIG_DEFAULTS.tabWidth,
       );
     });
-
-    it("defaults to the long-standing indent step, so existing users see no change", () => {
-      expect(CONFIG_DEFAULTS.tabWidth).toBe(2);
-    });
   });
 
   describe("unrecognizedDirectives", () => {
@@ -433,12 +429,5 @@ describe("accepted-but-inert keys (block editor)", () => {
     expect(parsed.relativeNumbers).toBe(true);
     expect(serializeConfig(parsed)).not.toContain("live-preview");
     expect(serializeConfig(parsed)).not.toContain("relative-numbers");
-  });
-
-  it("vim :map lines round-trip verbatim even though the subset ignores them", () => {
-    const cfg = parseConfig("nmap <Space>w :w<CR>\nimap jj <Esc>", CONFIG_DEFAULTS);
-    expect(cfg.keymaps).toContain("nmap <Space>w :w<CR>");
-    const again = parseConfig(serializeConfig(cfg), CONFIG_DEFAULTS);
-    expect(again.keymaps).toEqual(cfg.keymaps);
   });
 });

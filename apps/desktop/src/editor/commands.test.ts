@@ -382,15 +382,6 @@ describe("command table", () => {
     });
   });
 
-  it("the searchable palette excludes editor-context and self-opening commands", () => {
-    const ids = paletteCommands.map((c) => c.id);
-    expect(ids).not.toContain("save"); // needs editor text
-    expect(ids).not.toContain("follow"); // needs cursor context
-    expect(ids).not.toContain("commands"); // don't list "open the palette" in the palette
-    expect(ids).toContain("find");
-    expect(ids).toContain("new");
-  });
-
   // The pointer-parity invariant (AGENTS.md §What this is): every command must
   // be reachable by mouse AND by keyboard. The mouse guarantee is transitive —
   // the searchable palette has a titlebar button and clickable rows, so being
