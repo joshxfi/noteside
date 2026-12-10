@@ -26,7 +26,9 @@ apps/desktop/src-tauri/gen/
 !.vscode/extensions.json
 .idea/
 
-# Agent tooling — local only. CLAUDE.md is tracked (it points at AGENTS.md).
+# Agent tooling — local only, except the repo skills in .claude/skills.
+# CLAUDE.md is tracked (it points at AGENTS.md).
 CLAUDE.local.md
-.claude/
+.claude/*
+!.claude/skills/
 .superpowers/
