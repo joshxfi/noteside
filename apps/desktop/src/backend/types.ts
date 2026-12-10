@@ -40,6 +40,28 @@ export interface FolderContents {
   dirs: number;
 }
 
+/** How a delete removes its target. By default a note or folder moves to the
+ *  OS trash. `permanent` removes it for good; the app sends it only after the
+ *  user confirmed it because the trash failed (see TrashUnavailableError). */
+export interface DeleteOptions {
+  permanent?: boolean;
+}
+
+/** The OS trash refused the item (a network share, a Linux volume with no
+ *  trash directory). Nothing was removed, so the caller may offer a permanent
+ *  delete. The Tauri adapter turns the Rust "trash unavailable:" error into
+ *  this class, and the mock throws it directly. */
+export class TrashUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TrashUnavailableError";
+  }
+}
+
+export function isTrashUnavailable(e: unknown): e is TrashUnavailableError {
+  return e instanceof TrashUnavailableError;
+}
+
 export interface FileHit {
   id: string;
   path: string;
@@ -103,8 +125,10 @@ export interface Backend {
    *  (notes, other files incl. hidden, subfolders). The confirm dialog is
    *  built from this so the approved count is the destroyed count. */
   folderContents(dir: string): Promise<FolderContents>;
-  /** Delete a folder RECURSIVELY (callers confirm with folderContents first). */
-  deleteFolder(dir: string): Promise<void>;
+  /** Delete a folder RECURSIVELY (callers confirm with folderContents first),
+   *  to the OS trash by default. Rejects with TrashUnavailableError, having
+   *  removed nothing, when the trash refuses it. */
+  deleteFolder(dir: string, opts?: DeleteOptions): Promise<void>;
   /** Copy a note to a "<title> copy" sibling (same directory, retitled so the two
    *  don't share a title); returns the new note's meta. */
   duplicateNote(path: string): Promise<NoteMeta>;
@@ -117,7 +141,10 @@ export interface Backend {
    *  sort first in the sidebar and in the finder's empty-query recents. Unpinning
    *  removes the key (and an emptied frontmatter block) rather than writing false. */
   setPinned(path: string, pinned: boolean): Promise<NoteMeta>;
-  deleteNote(path: string): Promise<void>;
+  /** Delete a note, to the OS trash by default. Rejects with
+   *  TrashUnavailableError, having removed nothing, when the trash refuses it.
+   *  A note that is already gone is a success. */
+  deleteNote(path: string, opts?: DeleteOptions): Promise<void>;
   /** A user opened this note (finder/sidebar/link/step — NOT watcher reloads).
    *  Feeds the frecency ranking in searchFiles; best-effort, fire-and-forget. */
   recordOpen(path: string): Promise<void>;

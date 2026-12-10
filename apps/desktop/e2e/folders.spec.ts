@@ -252,12 +252,12 @@ test.describe("folder groups", () => {
   test("delete folder confirms with the note count and removes the subtree", async ({ page }) => {
     await boot(page);
     await page.locator('.av-grouphead[data-dir="work"]').click({ button: "right" });
-    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Delete folder" }).click();
+    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Move folder to Trash" }).click();
     const dialog = page.locator(".cfm-panel");
-    await expect(dialog).toContainText("Delete folder “work”?");
+    await expect(dialog).toContainText("Move folder “work” to Trash?");
     await expect(dialog).toContainText("3 notes");
-    await dialog.locator(".cfm-btn.danger").click();
-    await expect(page.locator(".av-toast")).toContainText("folder deleted");
+    await dialog.locator(".cfm-btn.primary").click();
+    await expect(page.locator(".av-toast")).toContainText("Moved folder “work” to Trash");
     await expect(page.locator('.av-grouphead[data-dir="work"]')).toHaveCount(0);
     await expect(page.locator('.av-item[data-dir="work"]')).toHaveCount(0);
   });
@@ -267,7 +267,7 @@ test.describe("folder groups", () => {
     await page.keyboard.press("ControlOrMeta+Shift+p");
     await page.keyboard.type("folder");
     await expect(page.locator(".fnd-row", { hasText: "Rename folder…" })).toHaveCount(0);
-    await expect(page.locator(".fnd-row", { hasText: "Delete folder" })).toHaveCount(0);
+    await expect(page.locator(".fnd-row", { hasText: "Move folder to Trash" })).toHaveCount(0);
     await expect(page.locator(".fnd-row", { hasText: "New folder…" })).toHaveCount(1);
     await page.keyboard.press("Escape");
     // Open a foldered note — now the folder-scoped commands appear.
@@ -275,7 +275,7 @@ test.describe("folder groups", () => {
     await page.keyboard.press("ControlOrMeta+Shift+p");
     await page.keyboard.type("folder");
     await expect(page.locator(".fnd-row", { hasText: "Rename folder…" })).toHaveCount(1);
-    await expect(page.locator(".fnd-row", { hasText: "Delete folder" })).toHaveCount(1);
+    await expect(page.locator(".fnd-row", { hasText: "Move folder to Trash" })).toHaveCount(1);
     await page.keyboard.press("Escape");
   });
 

@@ -121,13 +121,13 @@ test.describe("delete the last note in a folder", () => {
     // The danger path delete.spec.ts drives: palette → inline confirm → modal.
     await page.keyboard.press("ControlOrMeta+Shift+p");
     await expect(page.locator(".fnd-input")).toBeFocused();
-    await page.keyboard.type("delete note");
+    await page.keyboard.type("trash");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter"); // inline danger confirm
     await expect(page.locator(".cfm-panel")).toBeVisible();
     await page.keyboard.press("Enter");
 
-    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
     await expect(page.locator(".av-item")).toHaveCount(before - 1);
     await expect(page.locator('.av-item[data-dir="recipes"]')).toHaveCount(0);
     // Empty folders are first-class: the header stays, ready to be filled again

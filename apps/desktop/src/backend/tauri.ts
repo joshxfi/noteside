@@ -3,15 +3,16 @@ import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { load, type Store } from "@tauri-apps/plugin-store";
 import type { Config } from "../settings";
-import type {
-  Backend,
-  ContentHit,
-  Degradation,
-  FileHit,
-  FolderContents,
-  NoteDoc,
-  NoteMeta,
-  NotebookRef,
+import {
+  type Backend,
+  type ContentHit,
+  type Degradation,
+  type FileHit,
+  type FolderContents,
+  type NoteDoc,
+  type NoteMeta,
+  type NotebookRef,
+  TrashUnavailableError,
 } from "./types";
 
 let storeP: Promise<Store> | null = null;
@@ -43,6 +44,23 @@ function queueNotebooksWrite(run: () => Promise<void>): Promise<void> {
   const next = notebooksTail.then(run, run);
   notebooksTail = next.catch(() => {});
   return next;
+}
+
+/** The message prefix of Rust's AppError::TrashUnavailable (error.rs). */
+const TRASH_UNAVAILABLE = "trash unavailable:";
+
+/** Run a delete command and turn the trash-refused error into its typed class,
+ *  so callers never match error strings. */
+async function deleting(cmd: string, args: Record<string, unknown>): Promise<void> {
+  try {
+    await invoke<void>(cmd, args);
+  } catch (e) {
+    const msg = typeof e === "string" ? e : e instanceof Error ? e.message : "";
+    if (msg.startsWith(TRASH_UNAVAILABLE)) {
+      throw new TrashUnavailableError(msg.slice(TRASH_UNAVAILABLE.length).trim());
+    }
+    throw e;
+  }
 }
 
 /** Real backend: talks to the Rust notebook over Tauri IPC; settings via the store plugin. */
@@ -89,12 +107,14 @@ export const tauriBackend: Backend = {
   createFolder: (dir) => invoke<string>("create_folder", { dir }),
   renameFolder: (dir, name) => invoke<string>("rename_folder", { dir, name }),
   folderContents: (dir) => invoke<FolderContents>("folder_contents_of", { dir }),
-  deleteFolder: (dir) => invoke<void>("delete_folder", { dir }),
+  deleteFolder: (dir, opts) =>
+    deleting("delete_folder", { dir, permanent: opts?.permanent ?? false }),
   duplicateNote: (path) => invoke<NoteMeta>("duplicate_note", { path }),
   retitleNote: (path, title) => invoke<NoteMeta>("retitle_note", { path, title }),
   revealNote: (path) => invoke<void>("reveal_note", { path }),
   setPinned: (path, pinned) => invoke<NoteMeta>("set_note_pinned", { path, pinned }),
-  deleteNote: (path) => invoke<void>("delete_note", { path }),
+  deleteNote: (path, opts) =>
+    deleting("delete_note", { path, permanent: opts?.permanent ?? false }),
   recordOpen: (path) => invoke<void>("record_open", { path }),
   searchFiles: (query) => invoke<FileHit[]>("search_files", { query }),
   searchContent: (query, mode) => invoke<ContentHit[]>("search_content", { query, mode }),

@@ -37,10 +37,10 @@ test.describe("note context menu (web)", () => {
     const title = await target.locator(".av-item-titletext").innerText();
     const before = await page.locator(".av-item").count();
     await target.click({ button: "right" });
-    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Delete" }).click();
+    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Move to Trash" }).click();
     await expect(page.locator(".cfm-title")).toContainText(title);
-    await page.locator(".cfm-btn", { hasText: "Delete" }).click();
-    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await page.locator(".cfm-btn", { hasText: "Move to Trash" }).click();
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
     await expect(page.locator(".av-item")).toHaveCount(before - 1);
   });
 

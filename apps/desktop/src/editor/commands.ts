@@ -8,6 +8,7 @@
 // normChord) is reused by the editor's chord layer, the plain-text buffer, and
 // the document-level fallback for the no-note-open state.
 import { isSafeChord } from "../shortcut";
+import { TRASH } from "../trash-name";
 
 export { isSafeChord } from "../shortcut";
 
@@ -324,11 +325,14 @@ export const COMMANDS: Command[] = [
     needsNote: true,
     needsFolder: true,
   },
+  // Deletes move to the OS trash (Recycle Bin on Windows), so the titles say
+  // where the item goes. The `delete` ex names keep the old word findable in
+  // the palette, which matches titles and ex names only.
   {
     id: "deleteFolder",
-    title: "Delete folder",
+    title: `Move folder to ${TRASH}`,
     group: "Note",
-    ex: ["rmdir"],
+    ex: ["rmdir", "deletefolder"],
     command: "deleteFolder",
     needsNote: true,
     needsFolder: true,
@@ -376,9 +380,9 @@ export const COMMANDS: Command[] = [
   },
   {
     id: "delete",
-    title: "Delete note",
+    title: `Move note to ${TRASH}`,
     group: "Note",
-    ex: ["rm"],
+    ex: ["rm", "trash", "delete"],
     leader: "d",
     command: "delete",
     danger: true,

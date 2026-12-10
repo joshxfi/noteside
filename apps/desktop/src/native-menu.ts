@@ -17,6 +17,7 @@
 // built with `MenuItem.new` lives in the webview's resource table until we
 // `close()` it, so its channel survives. native-menu.test.ts
 // pins that no object passed to `Menu.new` carries an `action`.
+import { TRASH } from "./trash-name";
 import { isTauri } from "./use-window-controls";
 
 type NativeMenu = import("@tauri-apps/api/menu").Menu;
@@ -161,9 +162,11 @@ function noteMenu(): Promise<Retained> {
           action: withNote((c) => c.actions.onRename(c.id, c.title)),
         },
         "separator",
+        // The label is fixed for the session (the platform can't change), so
+        // it is set at build time; only the Pin row needs setText.
         {
           id: "note-delete",
-          text: "Delete",
+          text: `Move to ${TRASH}`,
           action: withNote((c) => c.actions.onDelete(c.id, c.title)),
         },
       ]),
@@ -255,7 +258,7 @@ function folderMenu(): Promise<Retained> {
         "separator",
         {
           id: "folder-delete",
-          text: "Delete folder",
+          text: `Move folder to ${TRASH}`,
           action: withFolder((c) => c.actions.onDelete(c.dir)),
         },
       ]),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMMANDS } from "../editor/commands";
+import { TRASH } from "../trash-name";
 import { EX_FIELD, rankCommands } from "./list-nav";
 
 // The command palette ranks the REAL command table. The e2e `runCommand`
@@ -11,7 +12,8 @@ const idOf = (title: string) => COMMANDS.find((c) => c.title === title)?.id;
 
 describe("rankCommands", () => {
   it.each([
-    ["delete note", "Delete note"],
+    ["trash", `Move note to ${TRASH}`],
+    ["move note to", `Move note to ${TRASH}`],
     ["duplicate", "Duplicate note"],
     ["move to folder", "Move to folder…"],
     ["notesiderc", "Edit ~/.notesiderc"],
@@ -27,6 +29,12 @@ describe("rankCommands", () => {
   it("pin note / unpin pick their command when both are offered", () => {
     expect(top("pin note")).toBe(idOf("Pin note"));
     expect(top("unpin")).toBe(idOf("Unpin note"));
+  });
+
+  it("still finds the trash commands by the old word", () => {
+    const ids = rankCommands(palette, "delete").map((r) => r.item.id);
+    expect(ids).toContain("delete");
+    expect(ids).toContain("deleteFolder");
   });
 
   it("finds commands by ex name", () => {

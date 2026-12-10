@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { mockBackend, seedAge, setPinnedBody } from "./mock";
+import { describe, expect, it, vi } from "vitest";
+import { mockBackend, mockTrashed, seedAge, setPinnedBody } from "./mock";
+import { TrashUnavailableError } from "./types";
 
 // The mock backs browser dev + the landing demo; the live Rust search is tested
 // separately (cargo test). These cover the mock's behavioral parity.
@@ -285,6 +286,29 @@ describe("mock backend — folders", () => {
     expect(a.path).toBe("cabinet/filed.md");
     expect(await mockBackend.listFolders()).toContain("cabinet");
     await mockBackend.deleteFolder("cabinet");
+  });
+
+  it("delete moves to the trash; a refused trash removes nothing until permanent", async () => {
+    const a = await mockBackend.createNote("Trash Me");
+    await mockBackend.deleteNote(a.path);
+    expect(mockTrashed).toContain(a.path);
+    await mockBackend.deleteNote(a.path); // already gone: success, not a trash prompt
+
+    const store = new Map<string, string>([["noteside:mock-trash-fails", "1"]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null });
+    try {
+      const b = await mockBackend.createNote("Stuck", "nas");
+      await expect(mockBackend.deleteNote(b.path)).rejects.toBeInstanceOf(TrashUnavailableError);
+      await expect(mockBackend.deleteFolder("nas")).rejects.toBeInstanceOf(TrashUnavailableError);
+      expect((await mockBackend.listNotes()).some((n) => n.path === b.path)).toBe(true);
+      expect(await mockBackend.listFolders()).toContain("nas");
+
+      await mockBackend.deleteFolder("nas", { permanent: true });
+      expect((await mockBackend.listNotes()).some((n) => n.path === b.path)).toBe(false);
+      expect(mockTrashed).not.toContain("nas/");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

@@ -28,7 +28,8 @@ import {
   IconSearch,
   IconSquareChevronRight,
 } from "@tabler/icons-react";
-import { backend, type FolderContents, type NoteMeta } from "./backend";
+import { backend, type FolderContents, isTrashUnavailable, type NoteMeta } from "./backend";
+import { TRASH } from "./trash-name";
 import type { AppCommand } from "./editor/commands";
 import { Finder } from "./components/finder";
 import { SettingsPanel } from "./components/settings-panel";
@@ -1246,6 +1247,11 @@ export function App() {
     dir: string;
     contents: FolderContents;
   } | null>(null);
+  // The trash refused a delete (no trash on that volume) and nothing was
+  // removed: this second confirm offers the permanent delete. Never automatic.
+  const [pendingPermanent, setPendingPermanent] = useState<
+    { kind: "note"; id: string; title: string } | { kind: "folder"; dir: string } | null
+  >(null);
   // Open in-app folder context menu (web/demo only — Tauri pops the native one).
   const [folderMenu, setFolderMenu] = useState<{ dir: string; x: number; y: number } | null>(null);
   // Open in-app note context menu (web/demo only — Tauri pops the native one).
@@ -1753,8 +1759,12 @@ export function App() {
   // right-clicked sidebar row. Deleting the active note drops its queued save (so
   // it can't resurrect the file) and opens the next note; deleting an inactive
   // note leaves the current buffer untouched.
-  const deleteNoteById = async (id: string) => {
+  // The note goes to the OS trash. `permanent` is set only by the second
+  // confirm, after the trash refused it (TrashUnavailableError: nothing was
+  // removed, so the note stays put and the user decides).
+  const deleteNoteById = async (id: string, permanent = false) => {
     const wasActive = s.status === "note" && s.activeId === id;
+    const title = notesRef.current.find((n) => n.id === id)?.title ?? id;
     // The buffer under the config overlay / remembered after :q still has this
     // id: its queued autosave would recreate the file after the delete, and its
     // :q target would point at a dead path (the heldNoteId rule move/rename use).
@@ -1765,7 +1775,7 @@ export function App() {
     const gen = notebookLoad.current;
     try {
       if (held) await session.cancelAutosave();
-      await backend.deleteNote(id);
+      await backend.deleteNote(id, { permanent });
       if (notebookChangedSince(gen)) return;
       // Filter + stable re-sort ≙ the old listNotes refetch (see insertMeta).
       // Functional + ref-based: a row patched during the delete IPC (autosave
@@ -1783,10 +1793,13 @@ export function App() {
       } else if (held) {
         session.forgetNote(id);
       }
-      flash("note deleted");
+      flash(permanent ? `Deleted “${title}”` : `Moved “${title}” to ${TRASH}`);
     } catch (e) {
-      if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`delete failed: ${cleanError(e)}`, "error");
+      const stale = notebookChangedSince(gen);
+      if (held && !stale) session.resumeAutosave();
+      if (!permanent && !stale && isTrashUnavailable(e)) {
+        setPendingPermanent({ kind: "note", id, title });
+      } else flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -2123,7 +2136,9 @@ export function App() {
     [setPendingFolderDelete],
   );
 
-  const deleteFolder = async (dir: string) => {
+  // Like deleteNoteById: to the OS trash, `permanent` only from the second
+  // confirm after the trash refused the folder.
+  const deleteFolder = async (dir: string, permanent = false) => {
     const prefix = dir + "/";
     const wasActiveInside = s.status === "note" && !!s.activeId && s.activeId.startsWith(prefix);
     // Same held-note rule as deleteNoteById: a note parked under the config
@@ -2137,7 +2152,7 @@ export function App() {
     const gen = notebookLoad.current;
     try {
       if (heldInside) await session.cancelAutosave();
-      await backend.deleteFolder(dir);
+      await backend.deleteFolder(dir, { permanent });
       if (notebookChangedSince(gen)) return;
       setNotes((ns) => ns.filter((n) => !n.path.startsWith(prefix)).sort(metaOrder));
       setFolders((prev) => prev.filter((f) => f !== dir && !f.startsWith(prefix)));
@@ -2159,10 +2174,13 @@ export function App() {
       } else if (heldInside && heldId) {
         session.forgetNote(heldId);
       }
-      flash("folder deleted");
+      flash(permanent ? `Deleted folder “${dir}”` : `Moved folder “${dir}” to ${TRASH}`);
     } catch (e) {
-      if (heldInside && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`delete failed: ${cleanError(e)}`, "error");
+      const stale = notebookChangedSince(gen);
+      if (heldInside && !stale) session.resumeAutosave();
+      if (!permanent && !stale && isTrashUnavailable(e))
+        setPendingPermanent({ kind: "folder", dir });
+      else flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -2351,6 +2369,7 @@ export function App() {
       pendingNewFolder ||
       pendingFolderRename ||
       pendingFolderDelete ||
+      pendingPermanent ||
       noteMenu ||
       folderMenu
     ),
@@ -2750,19 +2769,21 @@ export function App() {
               { label: "Rename…", run: () => requestRename(noteMenu.id, noteMenu.title) },
               "sep",
               {
-                label: "Delete",
+                label: `Move to ${TRASH}`,
                 danger: true,
                 run: () => requestDelete(noteMenu.id, noteMenu.title),
               },
             ]}
           />
         )}
+        {/* Lighter than the old permanent-delete confirm (the trash can undo
+            it), but still a confirm: a slip must not move a file. */}
         {pendingDelete && (
           <ConfirmDialog
-            title={`Delete “${pendingDelete.title}”?`}
-            message="This permanently removes the note file — it can't be undone."
-            confirmLabel="Delete"
-            danger
+            title={`Move “${pendingDelete.title}” to ${TRASH}?`}
+            message={`You can restore it from the ${TRASH}.`}
+            confirmLabel={`Move to ${TRASH}`}
+            primary
             onConfirm={() => {
               const { id } = pendingDelete;
               setPendingDelete(null);
@@ -2876,7 +2897,7 @@ export function App() {
               { label: "Expand all", run: expandAll },
               "sep",
               {
-                label: "Delete folder",
+                label: `Move folder to ${TRASH}`,
                 danger: true,
                 run: () => requestFolderDelete(folderMenu.dir),
               },
@@ -2931,16 +2952,16 @@ export function App() {
         )}
         {pendingFolderDelete && (
           <ConfirmDialog
-            title={`Delete folder “${pendingFolderDelete.dir}”?`}
+            title={`Move folder “${pendingFolderDelete.dir}” to ${TRASH}?`}
             message={
               folderDeleteSummary(pendingFolderDelete.contents)
-                ? `This permanently removes the folder and the ${folderDeleteSummary(
+                ? `The folder and the ${folderDeleteSummary(
                     pendingFolderDelete.contents,
-                  )} inside it — it can't be undone.`
-                : "This permanently removes the (empty) folder."
+                  )} inside it go to the ${TRASH}. You can restore them from there.`
+                : `The folder is empty. You can restore it from the ${TRASH}.`
             }
-            confirmLabel="Delete"
-            danger
+            confirmLabel={`Move to ${TRASH}`}
+            primary
             onConfirm={() => {
               const { dir } = pendingFolderDelete;
               setPendingFolderDelete(null);
@@ -2949,6 +2970,33 @@ export function App() {
             }}
             onCancel={() => {
               setPendingFolderDelete(null);
+              setRefocus((r) => r + 1);
+            }}
+          />
+        )}
+        {/* The trash refused the item and nothing was removed. Deleting for
+            good is offered, never done on its own. */}
+        {pendingPermanent && (
+          <ConfirmDialog
+            title={
+              pendingPermanent.kind === "note"
+                ? `Couldn't move “${pendingPermanent.title}” to ${TRASH}`
+                : `Couldn't move folder “${pendingPermanent.dir}” to ${TRASH}`
+            }
+            message={`The ${TRASH} isn't available for this location. Delete ${
+              pendingPermanent.kind === "note" ? "the note" : "the folder and everything in it"
+            } permanently instead? You can't undo this.`}
+            confirmLabel="Delete permanently"
+            danger
+            onConfirm={() => {
+              const p = pendingPermanent;
+              setPendingPermanent(null);
+              setRefocus((r) => r + 1);
+              if (p.kind === "note") void deleteNoteById(p.id, true);
+              else void deleteFolder(p.dir, true);
+            }}
+            onCancel={() => {
+              setPendingPermanent(null);
               setRefocus((r) => r + 1);
             }}
           />

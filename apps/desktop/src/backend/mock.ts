@@ -5,14 +5,16 @@ import { NOTES } from "../data";
 import { slugifyTitle, stemMatchesSlug } from "../links";
 import { frontmatterEndLine } from "../markdown";
 import type { Config } from "../settings";
-import type {
-  Backend,
-  ContentHit,
-  FileHit,
-  GrepMode,
-  NoteDoc,
-  NoteMeta,
-  NotebookRef,
+import {
+  type Backend,
+  type ContentHit,
+  type DeleteOptions,
+  type FileHit,
+  type GrepMode,
+  type NoteDoc,
+  type NoteMeta,
+  type NotebookRef,
+  TrashUnavailableError,
 } from "./types";
 
 interface Rec {
@@ -155,6 +157,29 @@ function bump(path: string): void {
 }
 
 const LS = (k: string) => `noteside:${k}`;
+
+/** What the mock "moved to the trash", oldest first: note paths, and folder
+ *  dirs with a trailing slash. The demo has no real trash to restore from. */
+export const mockTrashed: string[] = [];
+
+/** e2e hook: localStorage `noteside:mock-trash-fails` = "1" makes every trash
+ *  move fail the way an unsupported volume does, so the permanent-delete
+ *  fallback can be driven without a real one. */
+function trashFails(): boolean {
+  try {
+    return localStorage.getItem(LS("mock-trash-fails")) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** The trash half of a mock delete. Throws (having removed nothing) when the
+ *  trash is "unavailable"; a permanent delete skips it. */
+function toTrash(item: string, opts: DeleteOptions | undefined): void {
+  if (opts?.permanent) return;
+  if (trashFails()) throw new TrashUnavailableError("this location has no trash");
+  mockTrashed.push(item);
+}
 
 function notebookName(path: string): string {
   const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
@@ -659,8 +684,11 @@ export const mockBackend: Backend = {
     // The in-memory demo holds only notes — no attachments to count.
     return { notes, otherFiles: 0, dirs };
   },
-  async deleteFolder(dir) {
+  async deleteFolder(dir, opts) {
     const prefix = `${dir}/`;
+    // Already gone: idempotent success, like Rust (never a trash prompt).
+    const exists = folders.has(dir) || [...recs.keys()].some((p) => p.startsWith(prefix));
+    if (exists) toTrash(prefix, opts);
     folders.delete(dir);
     for (const f of [...folders]) if (f.startsWith(prefix)) folders.delete(f);
     for (const p of [...recs.keys()]) {
@@ -741,7 +769,8 @@ export const mockBackend: Backend = {
     recs.set(path, { meta, body });
     return meta;
   },
-  async deleteNote(path) {
+  async deleteNote(path, opts) {
+    if (recs.has(path)) toTrash(path, opts);
     recs.delete(path);
     frecency.delete(path);
   },

@@ -90,7 +90,7 @@ test.describe("pointer ergonomics", () => {
     await boot(page);
     const before = await page.locator(".av-item").count();
     await page.locator(".av-titlebar").getByRole("button", { name: "commands" }).click();
-    await page.keyboard.type("delete");
+    await page.keyboard.type("trash");
     await page.keyboard.press("Enter"); // danger → in-palette confirm
     await page.locator(".cfm-btn", { hasText: "No" }).click();
     await expect(page.locator(".fnd-row").first()).toBeVisible(); // back to the list
