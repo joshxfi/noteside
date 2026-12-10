@@ -245,6 +245,12 @@ describe("duplicate and delete block", () => {
     expect(md(next.doc)).toBe("");
   });
 
+  it("never duplicates a table's header row; a body row duplicates", () => {
+    expect(duplicateBlockTr(stateOf("| h |\n| --- |\n| a |", "h"))).toBeNull();
+    const r = after(stateOf("| h |\n| --- |\n| a |", "a"), duplicateBlockTr)!;
+    expect(r.md).toBe("| h   |\n| --- |\n| a   |\n| a   |");
+  });
+
   it("never deletes a table's header row", () => {
     expect(deleteBlockTr(stateOf("| h |\n| --- |\n| a |", "h"))).toBeNull();
     const r = after(stateOf("| h |\n| --- |\n| a |\n| b |", "a"), deleteBlockTr)!;

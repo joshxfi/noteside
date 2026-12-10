@@ -146,11 +146,14 @@ function shiftSelection(state: EditorState, tr: Transaction, delta: number, fall
 /** Duplicate the caret's block (the same units `moveBlockTr` moves) right
  *  below it; the selection moves onto the copy. A top-level list lands as
  *  more items of the same list, since markdown would merge two adjacent
- *  lists of one kind on reopen anyway. */
+ *  lists of one kind on reopen anyway. Null for a table's header row. */
 export function duplicateBlockTr(state: EditorState): Transaction | null {
   const unit = unitRange(state);
   if (!unit) return null;
-  const { parent, first, last, from, to } = unit;
+  const { parent, first, last, from, to, rows } = unit;
+  // A copy of the header row would be a second row of header cells, which GFM
+  // saves as a body row: the note would reopen with a different shape.
+  if (rows && first === 0) return null;
   const copies: PMNode[] = [];
   for (let i = first; i <= last; i++) copies.push(parent.child(i));
   if (!parent.canReplace(last + 1, last + 1, Fragment.fromArray(copies))) return null;
