@@ -7,6 +7,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -80,14 +81,21 @@ import {
   allDirs,
   buildSidebarRows,
   folderDeleteSummary,
+  initialCursor,
   insertMeta,
   metaOrder,
   noteDir,
+  recoverCursor,
   relTime,
   rewritePrefix,
+  rowIndexOf,
   sameMetaList,
   type SidebarRow,
+  sidebarRowDomId,
+  sidebarRowKey,
   stepVisibleNote,
+  treeKey,
+  typeAheadMatch,
 } from "./note-groups";
 import { MovePicker } from "./components/move-picker";
 
@@ -269,38 +277,29 @@ const NoteRow = memo(function NoteRow({
   // A <div>, not a <button>: the hover-revealed action buttons live inside the
   // row, and interactive content is invalid inside a <button>. The reveal is
   // CSS-only (.av-item:hover) so pointer motion never re-renders the memo'd row.
-  // tabIndex=0 + the Enter/Space handler reimplement what the old <button> gave
-  // for free — rows stay tab- and screen-reader-reachable (inner action buttons
-  // are tabIndex=-1 so each note stays ONE tab stop).
+  // Rows are tree items, not tab stops: the list itself holds focus and points
+  // aria-activedescendant at the keyboard cursor's row (useSidebarTree), so a
+  // virtualized row that isn't mounted never has to hold focus.
+  const dir = noteDir(note.path);
   return (
     <div
       ref={measureRef}
+      id={sidebarRowDomId(note.id)}
       data-index={index}
       data-id={note.id}
-      data-dir={noteDir(note.path)}
-      role="button"
-      tabIndex={0}
+      data-dir={dir}
+      role="treeitem"
+      aria-level={dir ? 2 : 1}
+      aria-selected={active}
+      aria-label={note.title}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(DRAG_TYPE, note.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      className={
-        "av-item" + (active ? " is-active" : "") + (noteDir(note.path) ? " is-nested" : "")
-      }
+      className={"av-item" + (active ? " is-active" : "") + (dir ? " is-nested" : "")}
       aria-current={active ? "page" : undefined}
       onClick={() => onPick(note.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onPick(note.id);
-        } else if (isMenuKey(e)) {
-          e.preventDefault();
-          openedFromKeyboard();
-          const r = e.currentTarget.getBoundingClientRect();
-          onContext(note.id, note.title, note.pinned, r.left + 16, r.bottom);
-        }
-      }}
       onDoubleClick={(e) => {
         // a double-click on the hover actions must not read as rename-the-row
         if ((e.target as Element).closest(".av-item-actions")) return;
@@ -375,8 +374,9 @@ const NoteRow = memo(function NoteRow({
 // A folder group header: chevron · folder icon (open/closed) · name · count.
 // The chevron rotation and the hover-revealed kebab are CSS-driven (no per-row
 // state — the pointer-affordance perf rule); the whole row toggles collapse,
-// Enter/Space mirror the click, right-click (or the kebab) opens the folder
-// menu. `here` marks the OPEN note's folder (the name takes the accent — a
+// right-click (or the kebab) opens the folder menu, and the keys (Enter, Space,
+// the arrows, the menu key) arrive through the list's tree handler. `here`
+// marks the OPEN note's folder (the name takes the accent — a
 // "where am I" cue that survives scrolling the note itself out of view).
 // `data-dir` doubles as the drop target for the note drag-and-drop below.
 const FolderRow = memo(function FolderRow({
@@ -401,24 +401,15 @@ const FolderRow = memo(function FolderRow({
   return (
     <div
       ref={measureRef}
+      id={sidebarRowDomId("d:" + dir)}
       data-index={index}
       data-dir={dir}
-      role="button"
-      tabIndex={0}
+      role="treeitem"
+      aria-level={1}
       aria-expanded={!collapsed}
+      aria-label={dir}
       className={"av-grouphead" + (collapsed ? "" : " is-open") + (here ? " is-here" : "")}
       onClick={() => onToggle(dir)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onToggle(dir);
-        } else if (isMenuKey(e)) {
-          e.preventDefault();
-          openedFromKeyboard();
-          const r = e.currentTarget.getBoundingClientRect();
-          onContext(dir, r.left + 16, r.bottom);
-        }
-      }}
       onContextMenu={(e) => {
         e.preventDefault();
         if (isKeyboardMenuEcho()) return;
@@ -467,7 +458,9 @@ const FolderRow = memo(function FolderRow({
 
 // The hairline between the last folder group and the loose root notes. A row
 // (not a CSS margin) so the row model stays exhaustive; data-dir="" makes it a
-// root drop target like the empty space around it.
+// root drop target like the empty space around it. Hidden from the tree's
+// accessibility model (a separator isn't a valid tree child); the keyboard
+// cursor skips it.
 function DividerRow({
   top,
   index,
@@ -482,7 +475,8 @@ function DividerRow({
       ref={measureRef}
       data-index={index}
       data-dir=""
-      role="separator"
+      role="none"
+      aria-hidden="true"
       className="av-divider"
       style={
         top === undefined
@@ -513,12 +507,8 @@ interface RowHandlers {
   now: number;
 }
 
-// Row keys must be unique across kinds (a folder named "x.md" can't collide
-// with a note, but a stable prefix keeps the invariant obvious).
-function rowKey(r: SidebarRow): string {
-  if (r.kind === "divider") return "divider";
-  return r.kind === "note" ? r.note.id : "d:" + r.dir;
-}
+// Row keys are unique across kinds (see note-groups.ts).
+const rowKey = sidebarRowKey;
 
 function renderRow(
   r: SidebarRow,
@@ -724,19 +714,244 @@ const activeRowIndex = (rows: SidebarRow[], activeId: string | null) =>
 const needsScroll = (activeId: string | null, activeIndex: number, shownFor: string | null) =>
   activeIndex >= 0 && !!activeId && activeId !== shownFor;
 
+// ── keyboard navigation of the sidebar ──────────────────────────────────────
+// The list is ONE focus stop with role="tree". The keyboard cursor lives in a
+// ref (by row KEY, so a collapse or an autosave reorder can't move it to the
+// wrong row) and is drawn by two imperative writes per move: a `data-cursor`
+// attribute on the row and `aria-activedescendant` on the list. No row holds
+// React state for it, so a cursor move re-renders nothing, and a virtualized
+// row that isn't mounted never has to hold focus. The layout effect repaints
+// after every list render because virtual rows remount as they scroll in.
+// An attribute, not a class: React rewrites className when `is-active` flips.
+//
+// `data-hold-focus` on the list tells the editor's mount focus to yield (see
+// editor.tsx): Space opens a note without leaving the list, and the remount
+// must not take focus. A pointer press, Enter, Esc and blur clear it.
+
+/** What the tree does beyond the row handlers. Stable identities from App. */
+interface TreeActions {
+  /** Bumped by the focusSidebar command (and after a dialog the tree opened). */
+  focusToken: number;
+  onRename: (id: string, title: string) => void;
+  onDelete: (id: string, title: string) => void;
+  onFolderRename: (dir: string) => void;
+  onFolderDelete: (dir: string) => void;
+  /** Esc: hand focus back to the editor. */
+  onLeave: () => void;
+}
+
+const TYPEAHEAD_MS = 700;
+const HOLD_FOCUS = "data-hold-focus";
+
+function useSidebarTree(
+  rows: SidebarRow[],
+  handlers: RowHandlers,
+  tree: TreeActions,
+  listRef: React.RefObject<HTMLElement | null>,
+  revealRef: React.RefObject<((index: number) => void) | null>,
+) {
+  const cursor = useRef<string | null>(null);
+  const lastIndex = useRef(0);
+  const typed = useRef({ text: "", at: 0 });
+  const latest = useRef({ rows, handlers, tree });
+  useLayoutEffect(() => {
+    latest.current = { rows, handlers, tree };
+  });
+
+  // Resolve the cursor against the current rows (recovering a vanished row),
+  // then mark its element and point aria-activedescendant at it.
+  const paint = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const all = latest.current.rows;
+    let at = rowIndexOf(all, cursor.current);
+    if (at < 0 && cursor.current !== null)
+      at = recoverCursor(all, cursor.current, lastIndex.current);
+    if (at >= 0) {
+      cursor.current = sidebarRowKey(all[at]);
+      lastIndex.current = at;
+    }
+    const id = at >= 0 ? sidebarRowDomId(cursor.current ?? "") : "";
+    const el = id ? document.getElementById(id) : null;
+    const prev = list.querySelector("[data-cursor]");
+    if (prev && prev !== el) prev.removeAttribute("data-cursor");
+    if (el && list.contains(el)) {
+      el.setAttribute("data-cursor", "");
+      list.setAttribute("aria-activedescendant", id);
+    } else {
+      list.removeAttribute("aria-activedescendant");
+    }
+  }, [listRef]);
+  useLayoutEffect(() => paint());
+
+  const move = useCallback(
+    (index: number) => {
+      const all = latest.current.rows;
+      if (index < 0 || index >= all.length) return;
+      cursor.current = sidebarRowKey(all[index]);
+      lastIndex.current = index;
+      revealRef.current?.(index);
+      paint();
+    },
+    [paint, revealRef],
+  );
+
+  // The cursor follows the open note (a click, Mod-j/k, the finder), so the
+  // next arrow key starts from what the user is looking at.
+  const activeId = handlers.activeId;
+  const activeShown = rowIndexOf(rows, activeId) >= 0;
+  useEffect(() => {
+    if (!activeId || !activeShown) return;
+    cursor.current = activeId;
+    paint();
+  }, [activeId, activeShown, paint]);
+
+  // The cursor's row index, falling back to the open note's row (first focus)
+  // or the nearest row (its row vanished). -1 for an empty list.
+  const ensureCursor = useCallback((): number => {
+    const { rows: all, handlers: h } = latest.current;
+    const at = rowIndexOf(all, cursor.current);
+    if (at >= 0) return at;
+    return cursor.current === null
+      ? initialCursor(all, h.activeId)
+      : recoverCursor(all, cursor.current, lastIndex.current);
+  }, []);
+
+  // The focusSidebar command: focus the list and bring the cursor into view.
+  // Only a token bump AFTER mount counts: the list remounts when the notebook
+  // crosses the virtualization threshold, and that must not pull focus.
+  const seenToken = useRef(tree.focusToken);
+  useEffect(() => {
+    const list = listRef.current;
+    if (tree.focusToken === seenToken.current || !list) return;
+    seenToken.current = tree.focusToken;
+    list.classList.add("is-kbd");
+    list.setAttribute(HOLD_FOCUS, "");
+    list.focus({ preventScroll: true });
+    move(ensureCursor());
+  }, [tree.focusToken, listRef, move, ensureCursor]);
+
+  return useMemo(() => {
+    return {
+      role: "tree" as const,
+      tabIndex: 0,
+      "aria-label": "Notes",
+      onFocus(e: React.FocusEvent<HTMLElement>) {
+        if (e.target !== e.currentTarget) return;
+        const at = ensureCursor();
+        if (at >= 0) {
+          cursor.current = sidebarRowKey(latest.current.rows[at]);
+          lastIndex.current = at;
+        }
+        paint();
+      },
+      onBlur(e: React.FocusEvent<HTMLElement>) {
+        if (e.target !== e.currentTarget) return;
+        e.currentTarget.classList.remove("is-kbd");
+        e.currentTarget.removeAttribute(HOLD_FOCUS);
+      },
+      // A pointer press puts the cursor on the pressed row and hands the
+      // remount focus back to the editor (a clicked note opens to type in).
+      onMouseDown(e: React.MouseEvent<HTMLElement>) {
+        const list = e.currentTarget;
+        list.classList.remove("is-kbd");
+        list.removeAttribute(HOLD_FOCUS);
+        const row = (e.target as Element).closest?.('[role="treeitem"]');
+        if (row && row.id.startsWith("sbr-")) {
+          cursor.current = decodeURIComponent(row.id.slice(4));
+          paint();
+        }
+      },
+      // The ContextMenu key fires a native contextmenu at the focused list;
+      // rows stop their own, this swallows the list's.
+      onContextMenu(e: React.MouseEvent<HTMLElement>) {
+        if (e.target === e.currentTarget) e.preventDefault();
+      },
+      onKeyDown(e: React.KeyboardEvent<HTMLElement>) {
+        if (e.target !== e.currentTarget || e.nativeEvent.isComposing) return;
+        const list = e.currentTarget;
+        const { rows: all, handlers: h, tree: t } = latest.current;
+        const at = ensureCursor();
+        list.classList.add("is-kbd");
+        const row = at >= 0 ? all[at] : undefined;
+        if (isMenuKey(e)) {
+          if (!row || row.kind === "divider") return;
+          e.preventDefault();
+          openedFromKeyboard();
+          const el = document.getElementById(sidebarRowDomId(sidebarRowKey(row)));
+          const r = (el ?? list).getBoundingClientRect();
+          if (row.kind === "note") {
+            h.onContext(row.note.id, row.note.title, row.note.pinned, r.left + 16, r.bottom);
+          } else h.onFolderContext(row.dir, r.left + 16, r.bottom);
+          return;
+        }
+        // Type-ahead: printable keys jump to the next row whose label starts
+        // with what was typed in the last 700ms. One repeated letter cycles
+        // through the rows starting with it.
+        if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          const now = performance.now();
+          const buf = typed.current;
+          buf.text = now - buf.at < TYPEAHEAD_MS ? buf.text + e.key : e.key;
+          buf.at = now;
+          const q = /^(.)\1+$/u.test(buf.text) ? buf.text[0] : buf.text;
+          const hit = typeAheadMatch(all, at, q);
+          if (hit >= 0) move(hit);
+          return;
+        }
+        const page = Math.max(1, Math.floor(list.clientHeight / 52) - 1);
+        const intent = treeKey(all, at, e, page);
+        if (!intent) return;
+        e.preventDefault();
+        switch (intent.kind) {
+          case "cursor":
+            move(intent.index);
+            return;
+          case "toggle":
+            if (at >= 0) move(at);
+            h.onToggleFolder(intent.dir);
+            return;
+          case "open":
+            if (intent.stay) {
+              if (intent.id === h.activeId) return;
+              list.setAttribute(HOLD_FOCUS, "");
+            } else list.removeAttribute(HOLD_FOCUS);
+            h.onPick(intent.id);
+            return;
+          case "rename":
+            if (intent.row.kind === "note") t.onRename(intent.row.note.id, intent.row.note.title);
+            else if (intent.row.kind === "folder") t.onFolderRename(intent.row.dir);
+            return;
+          case "delete":
+            if (intent.row.kind === "note") t.onDelete(intent.row.note.id, intent.row.note.title);
+            else if (intent.row.kind === "folder") t.onFolderDelete(intent.row.dir);
+            return;
+          case "leave":
+            list.removeAttribute(HOLD_FOCUS);
+            list.blur();
+            t.onLeave();
+            return;
+        }
+      },
+    };
+  }, [move, paint, ensureCursor]);
+}
+
 // The plain list for typical notebooks. Rows render as DIRECT children of the
-// nav in row-model order — the invariant scrollRowIntoView's
+// list in row-model order — the invariant scrollRowIntoView's
 // container.children[index] mapping depends on.
 function PlainNoteList({
   rows,
   handlers,
+  tree,
   dnd,
 }: {
   rows: SidebarRow[];
   handlers: RowHandlers;
+  tree: TreeActions;
   dnd: ListDnd;
 }) {
-  const listRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const shownFor = useRef<string | null>(null);
   const activeId = handlers.activeId;
   const activeIndex = activeRowIndex(rows, activeId);
@@ -745,11 +960,16 @@ function PlainNoteList({
     shownFor.current = activeId;
     scrollRowIntoView(listRef.current, activeIndex);
   }, [activeId, activeIndex]);
+  const revealRef = useRef<((index: number) => void) | null>(null);
+  useEffect(() => {
+    revealRef.current = (index) => scrollRowIntoView(listRef.current, index);
+  }, []);
+  const treeProps = useSidebarTree(rows, handlers, tree, listRef, revealRef);
 
   return (
-    <nav className="av-list" ref={listRef} aria-label="Notes" {...dnd}>
+    <div className="av-list" ref={listRef} {...treeProps} {...dnd}>
       {rows.map((r) => renderRow(r, handlers))}
-    </nav>
+    </div>
   );
 }
 
@@ -758,10 +978,12 @@ function PlainNoteList({
 function VirtualNoteList({
   rows,
   handlers,
+  tree,
   dnd,
 }: {
   rows: SidebarRow[];
   handlers: RowHandlers;
+  tree: TreeActions;
   dnd: ListDnd;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -789,9 +1011,17 @@ function VirtualNoteList({
     virt.scrollToIndex(activeIndex, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, activeIndex]);
+  // The tree's reveal goes through the virtualizer: an off-screen cursor row
+  // isn't mounted until scrollToIndex brings it in, and the tree's layout
+  // effect then marks it on the render that mounts it.
+  const revealRef = useRef<((index: number) => void) | null>(null);
+  useEffect(() => {
+    revealRef.current = (index) => virt.scrollToIndex(index, { align: "auto" });
+  });
+  const treeProps = useSidebarTree(rows, handlers, tree, scrollRef, revealRef);
 
   return (
-    <nav className="av-list" ref={scrollRef} aria-label="Notes" {...dnd}>
+    <div className="av-list" ref={scrollRef} {...treeProps} {...dnd}>
       {/* flexShrink 0: .av-list is a column flexbox and these rows are
           absolutely positioned (zero content height), so a shrinkable sizer
           collapsed to the viewport — the scroll extent then ended at the last
@@ -808,7 +1038,7 @@ function VirtualNoteList({
           }),
         )}
       </div>
-    </nav>
+    </div>
   );
 }
 
@@ -816,6 +1046,7 @@ const Sidebar = memo(function Sidebar({
   open,
   rows,
   activeId,
+  tree,
   onPick,
   onContext,
   onTogglePin,
@@ -836,6 +1067,8 @@ const Sidebar = memo(function Sidebar({
   open: boolean;
   rows: SidebarRow[];
   activeId: string | null;
+  /** Keyboard-tree actions + the focus token (a memoized object from App). */
+  tree: TreeActions;
   /** The user's chord overrides, for the tooltips (a stable reference). */
   chords?: ChordOverrides;
   /** The open notebook's folder name (null before one loads) — the brand's subline. */
@@ -940,9 +1173,9 @@ const Sidebar = memo(function Sidebar({
           )}
         </div>
         {rows.length <= VIRTUAL_THRESHOLD ? (
-          <PlainNoteList rows={rows} handlers={handlers} dnd={dnd} />
+          <PlainNoteList rows={rows} handlers={handlers} tree={tree} dnd={dnd} />
         ) : (
-          <VirtualNoteList rows={rows} handlers={handlers} dnd={dnd} />
+          <VirtualNoteList rows={rows} handlers={handlers} tree={tree} dnd={dnd} />
         )}
         <div className="av-sidefoot">
           {/* New folder rides beside New note — the one always-visible pointer
@@ -1208,6 +1441,8 @@ export function App() {
   const [cmdSearchOpen, setCmdSearchOpen] = useState(false);
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
   const [refocus, setRefocus] = useState(0);
+  // Bumped to move focus into the sidebar's note list (see useSidebarTree).
+  const [sidebarFocus, setSidebarFocus] = useState(0);
   // The open editor's command dispatch (registered via onRegisterDispatch) —
   // lets the searchable palette run editor-action commands (table ops).
   const editorDispatchRef = useRef<((cmd: Command) => void) | null>(null);
@@ -1749,6 +1984,12 @@ export function App() {
   const toggleNav = () => {
     setNavOpen((v) => !v);
     setRefocus((r) => r + 1);
+  };
+  // :sidebar / Mod-Shift-e: open the sidebar if it is collapsed and move focus
+  // into the note list (the list's own effect focuses it on the token bump).
+  const focusSidebar = () => {
+    setNavOpen(true);
+    setSidebarFocus((n) => n + 1);
   };
   // Create/delete patch the sidebar list locally — the meta (or the removal) is
   // already known, so refetching all N metas over IPC is wasted; the watcher's
@@ -2305,6 +2546,7 @@ export function App() {
     else if (c === "grep") openFinder("content");
     else if (c === "notebooks") setNotebookSwitcherOpen(true);
     else if (c === "nav") toggleNav();
+    else if (c === "focusSidebar") focusSidebar();
     else if (c === "settings") openSettings();
     else if (c === "theme") setThemePickerOpen(true);
     else if (c === "config") openConfig();
@@ -2399,6 +2641,40 @@ export function App() {
   );
   const onNewNote = useCallback(() => void createNoteInRef.current(), []);
   const onNewFolder = useCallback(() => setPendingNewFolder({ parent: "" }), [setPendingNewFolder]);
+  // The sidebar tree's keyboard actions. A rename or delete started from the
+  // list returns focus to the list when its dialog closes (every dialog close
+  // bumps `refocus`, which would otherwise send focus to the editor), so a
+  // keyboard user can keep working down the list. `sidebarReturn` is set only
+  // by those in-app dialogs, which always close through setRefocus.
+  const sidebarReturn = useRef(false);
+  useEffect(() => {
+    if (!sidebarReturn.current) return;
+    sidebarReturn.current = false;
+    setSidebarFocus((n) => n + 1);
+  }, [refocus]);
+  const sidebarTree = useMemo<TreeActions>(
+    () => ({
+      focusToken: sidebarFocus,
+      onRename: (id, title) => {
+        sidebarReturn.current = true;
+        requestRename(id, title);
+      },
+      onDelete: (id, title) => {
+        sidebarReturn.current = true;
+        requestDelete(id, title);
+      },
+      onFolderRename: (dir) => {
+        sidebarReturn.current = true;
+        setPendingFolderRename({ dir });
+      },
+      onFolderDelete: (dir) => {
+        sidebarReturn.current = true;
+        requestFolderDelete(dir);
+      },
+      onLeave: () => setRefocus((r) => r + 1),
+    }),
+    [sidebarFocus, requestRename, requestDelete, requestFolderDelete, setPendingFolderRename],
+  );
   // setNotePinned/duplicateNote close over fresh notes/session state each
   // render, but their consumers (the memo'd rows' pin toggle AND the
   // once-created native context menu) need ONE stable identity — so both are
@@ -2585,6 +2861,7 @@ export function App() {
               open={navOpen}
               rows={rows}
               activeId={s.activeId}
+              tree={sidebarTree}
               onPick={openNote}
               onContext={openNoteMenu}
               onTogglePin={onTogglePin}

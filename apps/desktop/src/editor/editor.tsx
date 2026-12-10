@@ -436,14 +436,16 @@ function RichEditor(props: EditorProps) {
       // finder the user opened in that window must keep its input (its close
       // hands focus back through refocusToken). Stealing it here left the
       // user typing a command into a note. A modal panel that holds focus
-      // itself (Settings, opened before the editor mounted) counts too.
+      // itself (Settings, opened before the editor mounted) counts too, and so
+      // does the sidebar's note list while a keyboard user works in it
+      // (`data-hold-focus`: Space opens a note without leaving the list).
       const active = document.activeElement;
       const overlayOwnsFocus =
         active instanceof HTMLElement &&
         !ed.view.dom.contains(active) &&
         (active.tagName === "INPUT" ||
           active.tagName === "TEXTAREA" ||
-          active.closest('[role="dialog"]') !== null);
+          active.closest('[role="dialog"], [data-hold-focus]') !== null);
       if (!overlayOwnsFocus) ed.view.focus();
       setCursorStat(ed);
     },

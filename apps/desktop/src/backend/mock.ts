@@ -114,6 +114,20 @@ const JOURNAL: Seed[] = [
   },
 ];
 
+// A notebook big enough to cross the sidebar's virtualization threshold, so
+// e2e can drive the windowed list. Seeded only when something opens it (it is
+// not in the recents list), so the switcher and the demo never show it.
+const LARGE = "/demo-large";
+function largeSeeds(): Seed[] {
+  const out: Seed[] = [];
+  for (let i = 1; i <= 150; i++) {
+    const n = String(i).padStart(3, "0");
+    const dir = i <= 10 ? "batch/" : "";
+    out.push({ path: `${dir}note-${n}.md`, title: `Note ${n}`, body: `# Note ${n}\n\nFiller.\n` });
+  }
+  return out;
+}
+
 const DEMO = "/demo-notebook";
 const NOW0 = Date.now();
 const demoNb: Notebook = {
@@ -476,7 +490,13 @@ export const mockBackend: Backend = {
   async openNotebook(path) {
     let nb = notebooks.get(path);
     if (!nb) {
-      nb = { recs: new Map(), frecency: new Map(), folders: new Set(), lastOpened: Date.now() };
+      const seeds = path === LARGE ? largeSeeds() : [];
+      nb = {
+        recs: seedRecs(seeds, Date.now()),
+        frecency: new Map(),
+        folders: seedFolders(seeds),
+        lastOpened: Date.now(),
+      };
       notebooks.set(path, nb);
     }
     current = path;

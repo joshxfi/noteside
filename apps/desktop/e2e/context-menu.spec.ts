@@ -58,10 +58,12 @@ test.describe("note context menu (web)", () => {
     await expect(menu).toHaveCount(0);
   });
 
-  test("Shift-F10 on a focused row opens one menu at the row", async ({ page }) => {
+  test("Shift-F10 on the sidebar's cursor row opens one menu at the row", async ({ page }) => {
     await boot(page);
-    const row = page.locator(".av-item").first();
-    await row.focus();
+    // The note list is one focus stop; the chord focuses it with the cursor
+    // on the open note.
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    await expect(page.locator(".av-list")).toBeFocused();
     await page.keyboard.press("Shift+F10");
     const menu = page.locator(".ctx-menu");
     await expect(menu).toHaveCount(1);

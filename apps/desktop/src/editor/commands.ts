@@ -19,6 +19,7 @@ export const APP_COMMANDS = [
   "grep",
   "notebooks",
   "nav",
+  "focusSidebar",
   "settings",
   "theme",
   "config",
@@ -660,6 +661,17 @@ export const COMMANDS: Command[] = [
     ex: ["nav"],
     leader: "b",
     command: "nav",
+  },
+  // The keyboard way into the note list: arrows move, Enter opens, F2
+  // renames, Delete moves to the trash, Esc returns to the editor.
+  // Mod-Shift-e is VS Code's explorer chord. Pointer path: the list itself.
+  {
+    id: "focusSidebar",
+    title: "Focus the sidebar",
+    group: "View",
+    chord: "Mod-Shift-e",
+    ex: ["sidebar"],
+    command: "focusSidebar",
   },
   // Font/scale zoom follows the writing-app convention (iA Writer, Bear):
   // Mod± zooms the editor text; Mod-Shift± zooms the UI chrome. `=` is the

@@ -204,6 +204,16 @@ describe("command table", () => {
     expect(globalCommandForEvent(ev("b", { ctrl: true }))?.id).toBe("nav");
   });
 
+  it("focusSidebar owns Mod-Shift-e, works without an editor, and is palette-listed", () => {
+    const c = COMMAND_BY_ID.focusSidebar;
+    expect(c.chord).toBe("Mod-Shift-e");
+    expect(c.ex).toContain("sidebar");
+    // the chord was free: nothing else claims it
+    expect(chordConflict({}, "Mod-Shift-e", "focusSidebar")).toBeUndefined();
+    expect(globalCommandForEvent(ev("E", { ctrl: true, shift: true }))?.id).toBe("focusSidebar");
+    expect(paletteCommands.map((p) => p.id)).toContain("focusSidebar");
+  });
+
   it("does NOT match editor-action chords globally (need a focused editor)", () => {
     // Mod-s is `save` (editor action) — not reachable via the no-editor fallback.
     expect(globalCommandForEvent(ev("s", { meta: true }))).toBeUndefined();

@@ -354,6 +354,17 @@ body {
   flex-direction: column;
   gap: 2px;
 }
+/* The list is one focus stop (role=tree). It draws no outline of its own: the
+   row under the keyboard cursor ([data-cursor], set imperatively) carries the
+   ring instead. :focus-visible covers Tab and the focus command; .is-kbd covers
+   a key pressed after a mouse click focused the list. */
+.av-list:focus {
+  outline: none;
+}
+.av-list:focus-visible [data-cursor],
+.av-list.is-kbd:focus [data-cursor] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
 .av-item {
   position: relative;
   display: flex;
@@ -445,10 +456,11 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-/* Keyboard focus reveals them, a click does not: :focus-within kept a clicked
-   row's (or a clicked kebab's) actions stuck on screen. */
+/* The keyboard cursor reveals them, a click does not: :focus-within kept a
+   clicked row's (or a clicked kebab's) actions stuck on screen. */
 .av-item:hover .av-item-actions,
-.av-item:focus-visible .av-item-actions,
+.av-list:focus-visible .av-item[data-cursor] .av-item-actions,
+.av-list.is-kbd:focus .av-item[data-cursor] .av-item-actions,
 .av-item-actions:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
@@ -526,7 +538,8 @@ body {
   color: var(--accent);
 }
 .av-grouphead:hover .av-item-actions,
-.av-grouphead:focus-visible .av-item-actions,
+.av-list:focus-visible .av-grouphead[data-cursor] .av-item-actions,
+.av-list.is-kbd:focus .av-grouphead[data-cursor] .av-item-actions,
 .av-grouphead .av-item-actions:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
