@@ -48,7 +48,9 @@ describe("builtin text contrast", () => {
   for (const mode of ["light", "dark"] as const) {
     const t = block(mode);
     for (const ink of ["--ink", "--ink-soft", "--ink-mute"]) {
-      for (const surface of ["--paper", "--paper-2"]) {
+      // --paper-3 is the hover surface. The color-mix row fills (hover, the open
+      // note, a picker's selected row) measured 4.60:1 or more for --ink-mute.
+      for (const surface of ["--paper", "--paper-2", "--paper-3"]) {
         it(`${mode} ${ink} on ${surface} is at least 4.5:1`, () => {
           expect(ratio(t[ink], t[surface])).toBeGreaterThanOrEqual(4.5);
         });

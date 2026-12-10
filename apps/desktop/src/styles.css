@@ -23,9 +23,10 @@
   --ink: oklch(0.315 0.022 53);
   --ink-soft: oklch(0.47 0.02 56);
   /* --ink-mute is the quietest TEXT (metadata, hints, placeholders, the status
-     bar): at least 4.5:1 on --paper and --paper-2 (styles-contrast.test.ts).
+     bar): at least 4.5:1 on --paper, --paper-2 and --paper-3
+     (styles-contrast.test.ts).
      --ink-faint is for glyphs and decoration only: scrollbars, chevrons, the grip. */
-  --ink-mute: oklch(0.52 0.016 60);
+  --ink-mute: oklch(0.505 0.016 60);
   --ink-faint: oklch(0.635 0.016 60);
   --rule: oklch(0.886 0.016 75);
   --rule-soft: oklch(0.918 0.013 76);
@@ -46,7 +47,7 @@
   --paper-3: oklch(0.312 0.015 58);
   --ink: oklch(0.892 0.016 78);
   --ink-soft: oklch(0.72 0.017 72);
-  --ink-mute: oklch(0.645 0.016 66);
+  --ink-mute: oklch(0.68 0.016 66);
   --ink-faint: oklch(0.56 0.016 66);
   --rule: oklch(0.345 0.013 60);
   --rule-soft: oklch(0.3 0.012 60);
