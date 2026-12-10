@@ -3,8 +3,11 @@ import {
   type Config,
   CONFIG_DEFAULTS,
   isFirstLaunch,
+  LINE_WIDTH_FULL,
+  lineWidthCss,
   parseConfig,
   serializeConfig,
+  stepLineWidth,
   unrecognizedDirectives,
 } from "./settings";
 
@@ -22,7 +25,9 @@ describe("config serialize/parse round-trip", () => {
       editorFont: "spectral",
       fontSize: 22,
       lineHeight: 1.9,
+      lineWidth: 920,
       tabWidth: 4,
+      spellcheck: false,
       uiScale: 1.2,
       sidebarWidth: 320,
       relativeNumbers: true,
@@ -93,6 +98,62 @@ describe("config serialize/parse round-trip", () => {
       expect(c.theme).toBe("dracula");
       expect(c.lightTheme).toBe("noteside-light");
       expect(c.darkTheme).toBe("noteside-dark");
+    });
+  });
+
+  describe("line width", () => {
+    it("defaults to the column's old 760px and round-trips px and full", () => {
+      expect(CONFIG_DEFAULTS.lineWidth).toBe(760);
+      expect(serializeConfig(CONFIG_DEFAULTS)).toMatch(/^set line-width\s*=\s*760$/m);
+      for (const lineWidth of [560, 1040, LINE_WIDTH_FULL]) {
+        const text = serializeConfig({ ...CONFIG_DEFAULTS, lineWidth });
+        expect(parseConfig(text, CONFIG_DEFAULTS).lineWidth).toBe(lineWidth);
+        expect(serializeConfig(parseConfig(text, CONFIG_DEFAULTS))).toBe(text);
+      }
+      expect(serializeConfig({ ...CONFIG_DEFAULTS, lineWidth: LINE_WIDTH_FULL })).toMatch(
+        /^set line-width\s*=\s*full$/m,
+      );
+    });
+
+    it("clamps numbers, takes px and the full spellings, keeps junk as written", () => {
+      const w = (line: string) => parseConfig(line, CONFIG_DEFAULTS).lineWidth;
+      expect(w("set line-width = 900px")).toBe(900);
+      expect(w("set line-width = 9000")).toBe(1200);
+      expect(w("set line-width = 0")).toBe(560);
+      expect(w("set line-width = none")).toBe(LINE_WIDTH_FULL);
+      expect(w("set editor-width = 100%")).toBe(LINE_WIDTH_FULL);
+      const bad = parseConfig("set line-width = wide", CONFIG_DEFAULTS);
+      expect(bad.lineWidth).toBe(760);
+      expect(unrecognizedDirectives(bad)).toEqual(["set line-width = wide"]);
+    });
+
+    it("steps by 40px with full past the widest step", () => {
+      expect(stepLineWidth(760, 1)).toBe(800);
+      expect(stepLineWidth(760, -1)).toBe(720);
+      expect(stepLineWidth(560, -1)).toBe(560);
+      expect(stepLineWidth(1200, 1)).toBe(LINE_WIDTH_FULL);
+      expect(stepLineWidth(LINE_WIDTH_FULL, 1)).toBe(LINE_WIDTH_FULL);
+      expect(stepLineWidth(LINE_WIDTH_FULL, -1)).toBe(1200);
+      expect(lineWidthCss(LINE_WIDTH_FULL)).toBe("none");
+      expect(lineWidthCss(760)).toBe("760px");
+    });
+  });
+
+  describe("spellcheck", () => {
+    it("defaults on and round-trips off", () => {
+      expect(serializeConfig(CONFIG_DEFAULTS)).toMatch(/^set spellcheck\s*=\s*on$/m);
+      const off = serializeConfig({ ...CONFIG_DEFAULTS, spellcheck: false });
+      expect(off).toMatch(/^set spellcheck\s*=\s*off$/m);
+      expect(parseConfig(off, CONFIG_DEFAULTS).spellcheck).toBe(false);
+      expect(serializeConfig(parseConfig(off, CONFIG_DEFAULTS))).toBe(off);
+    });
+
+    it("accepts the other spellings and keeps a bad value as written", () => {
+      expect(parseConfig("set spell = no", CONFIG_DEFAULTS).spellcheck).toBe(false);
+      expect(parseConfig("set spell-check = yes", CONFIG_DEFAULTS).spellcheck).toBe(true);
+      const bad = parseConfig("set spellcheck = sometimes", CONFIG_DEFAULTS);
+      expect(bad.spellcheck).toBe(true);
+      expect(unrecognizedDirectives(bad)).toEqual(["set spellcheck = sometimes"]);
     });
   });
 

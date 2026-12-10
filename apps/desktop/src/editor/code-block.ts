@@ -184,6 +184,7 @@ export const NsCodeBlock = CodeBlockLowlight.extend({
     return ({ node, editor, getPos }) => {
       const dom = document.createElement("pre");
       dom.className = "av-codeblock";
+      dom.spellcheck = false; // code is never prose, whatever the spellcheck setting
 
       const lang = document.createElement("button");
       lang.type = "button";

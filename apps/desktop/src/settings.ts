@@ -29,8 +29,13 @@ export interface Config {
   editorFont: string;
   fontSize: number;
   lineHeight: number;
+  /** The editor column's max width in px, padding included; LINE_WIDTH_FULL
+   *  (0) fills the window. */
+  lineWidth: number;
   /** Indent width in spaces `Tab` inserts, and the code-block indent step. */
   tabWidth: number;
+  /** The browser's spellcheck on note text. Code and the config buffer never get it. */
+  spellcheck: boolean;
   /** Interface-size multiplier — scales the UI chrome (not the editor). */
   uiScale: number;
   /** Sidebar width in px (drag the sidebar edge; double-click resets). */
@@ -93,7 +98,9 @@ export const CONFIG_DEFAULTS: Config = {
   editorFont: "newsreader",
   fontSize: 19,
   lineHeight: 1.75,
+  lineWidth: 760, // the column's long-standing max-width, so nothing moves by default
   tabWidth: 2, // the long-standing indent step — unchanged for existing users
+  spellcheck: true, // the contenteditable default the editor always had
   uiScale: 1,
   sidebarWidth: 250,
   relativeNumbers: false,
@@ -113,6 +120,27 @@ export const CONFIG_DEFAULTS: Config = {
 
 export const TAB_WIDTH_MIN = 1;
 export const TAB_WIDTH_MAX = 8;
+
+// Line width: px steps on a grid the 760 default sits on, then "full" past the
+// widest step. 0 is full rather than a huge number so the CSS can say `none`.
+export const LINE_WIDTH_FULL = 0;
+export const LINE_WIDTH_MIN = 560;
+export const LINE_WIDTH_MAX = 1200;
+export const LINE_WIDTH_STEP = 40;
+/** A stored or typed width brought into range (full stays full). */
+export const clampLineWidth = (w: number): number =>
+  w === LINE_WIDTH_FULL
+    ? LINE_WIDTH_FULL
+    : Math.round(Math.max(LINE_WIDTH_MIN, Math.min(LINE_WIDTH_MAX, w)));
+/** One stepper press: a step of 40px, with full past the widest step. */
+export function stepLineWidth(w: number, d: number): number {
+  if (w === LINE_WIDTH_FULL) return d < 0 ? LINE_WIDTH_MAX : LINE_WIDTH_FULL;
+  const next = w + d * LINE_WIDTH_STEP;
+  return next > LINE_WIDTH_MAX ? LINE_WIDTH_FULL : clampLineWidth(next);
+}
+export const lineWidthLabel = (w: number): string => (w === LINE_WIDTH_FULL ? "full" : `${w}px`);
+/** The --editor-width value: the column's max-width. */
+export const lineWidthCss = (w: number): string => (w === LINE_WIDTH_FULL ? "none" : `${w}px`);
 
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 420;
@@ -175,6 +203,7 @@ export function serializeConfig(c: Config): string {
   L.push(`set editor-font  = ${eLabel}`);
   L.push(`set font-size    = ${c.fontSize}`);
   L.push(`set line-height  = ${c.lineHeight}`);
+  L.push(`set line-width   = ${c.lineWidth === LINE_WIDTH_FULL ? "full" : c.lineWidth}`);
   L.push(`set tab-width    = ${c.tabWidth}`);
   L.push(`set ui-scale     = ${Math.round(c.uiScale * 100)}%`);
   L.push("");
@@ -183,6 +212,9 @@ export function serializeConfig(c: Config): string {
   // vim block decoration): parseConfig still understands every spelling so old
   // configs never error, but the keys are no longer emitted. C.cursor stays in
   // the constants so an old buffer's header is recognized as ours, not kept.
+  L.push(C.editor);
+  L.push(`set spellcheck   = ${c.spellcheck ? "on" : "off"}`);
+  L.push("");
   L.push(C.updates);
   L.push(`set auto-update  = ${c.autoUpdateCheck ? "on" : "off"}`);
   L.push("");
@@ -279,6 +311,15 @@ export function parseConfig(text: string, base: Config): Config {
         const v = parseFloat(val);
         if (!isNaN(v)) c.lineHeight = Math.max(1.4, Math.min(2.1, Math.round(v * 100) / 100));
         else known = false;
+      } else if (key === "line-width" || key === "linewidth" || key === "editor-width") {
+        // "full" (or none/max/100%) fills the window; otherwise px, "px" optional.
+        const v = /^(full|none|max|100%)$/i.test(val)
+          ? LINE_WIDTH_FULL
+          : /^\d+(px)?$/i.test(val)
+            ? Math.max(LINE_WIDTH_MIN, Math.min(LINE_WIDTH_MAX, parseInt(val, 10)))
+            : NaN;
+        if (!isNaN(v)) c.lineWidth = v;
+        else known = false;
         // vim's own spellings are accepted: someone reaching for indent width
         // types `set tabstop=4` long before they read our key list (issue #24).
       } else if (["tab-width", "tabwidth", "tabstop", "ts", "shiftwidth", "sw"].includes(key)) {
@@ -306,6 +347,10 @@ export function parseConfig(text: string, base: Config): Config {
       } else if (key === "live-preview" || key === "preview") {
         const b = parseBool(val);
         if (b !== null) c.livePreview = b;
+        else known = false;
+      } else if (key === "spellcheck" || key === "spell-check" || key === "spell") {
+        const b = parseBool(val);
+        if (b !== null) c.spellcheck = b;
         else known = false;
       } else if (key === "auto-update" || key === "auto-updates" || key === "update-check") {
         const b = parseBool(val);

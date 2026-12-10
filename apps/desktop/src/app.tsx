@@ -55,11 +55,13 @@ import {
   withChordOverrides,
 } from "./editor/commands";
 import {
+  clampLineWidth,
   clampSidebarWidth,
   CONFIG_DEFAULTS,
   type Config,
   fontStack,
   isFirstLaunch,
+  lineWidthCss,
   parseConfig,
   serializeConfig,
   unrecognizedDirectives,
@@ -1636,7 +1638,8 @@ export function App() {
     r.style.setProperty("--editor-lh", String(cfg.lineHeight));
     r.style.setProperty("--ui-scale", String(cfg.uiScale));
     r.style.setProperty("--sidebar-w", cfg.sidebarWidth + "px");
-  }, [cfg.editorFont, cfg.fontSize, cfg.lineHeight, cfg.uiScale, cfg.sidebarWidth]);
+    r.style.setProperty("--editor-width", lineWidthCss(cfg.lineWidth));
+  }, [cfg.editorFont, cfg.fontSize, cfg.lineHeight, cfg.uiScale, cfg.sidebarWidth, cfg.lineWidth]);
 
   // persist config, debounced: held settings steppers fire per key-repeat, and
   // each store.set is an IPC (a sync localStorage write in the demo). The tail
@@ -1842,6 +1845,11 @@ export function App() {
           lightTheme: slot(stored.lightTheme, c.lightTheme),
           darkTheme: slot(stored.darkTheme, c.darkTheme),
           chords: sanitizeChordOverrides(stored.chords),
+          lineWidth:
+            typeof stored.lineWidth === "number" && Number.isFinite(stored.lineWidth)
+              ? clampLineWidth(stored.lineWidth)
+              : c.lineWidth,
+          spellcheck: typeof stored.spellcheck === "boolean" ? stored.spellcheck : c.spellcheck,
         }));
       } else if (last) {
         // A notebook but no stored config = a pre-onboarding install that never
@@ -2949,6 +2957,7 @@ export function App() {
                     dirty={s.status === "note" ? s.dirty : undefined}
                     vimMode={cfg.vimMode}
                     tabWidth={cfg.tabWidth}
+                    spellcheck={cfg.spellcheck}
                     chordOverrides={cfg.chords}
                     escMap={cfg.escMap}
                     gotoLine={s.gotoLine}

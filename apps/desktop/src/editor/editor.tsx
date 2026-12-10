@@ -54,6 +54,9 @@ export interface EditorProps {
   vimMode: boolean;
   /** Indent width in spaces — what Tab inserts (code blocks, loose text). */
   tabWidth: number;
+  /** The browser's spellcheck on the note text (default on, the contenteditable
+   *  default). Code blocks and inline code opt out at their own DOM. */
+  spellcheck?: boolean;
   /** Non-vim chord overrides (`bind` lines), read live by the chord layer. */
   chordOverrides?: ChordOverrides;
   /** Vim insert-escape sequence (e.g. "jk"); consumed by the vim layer. */
@@ -363,8 +366,18 @@ function RichEditor(props: EditorProps) {
     }),
   );
 
+  // A new object only when spellcheck flips: useEditor compares options by
+  // identity, and a changed editorProps is what sends the attribute to the live
+  // view (setOptions → view.setProps), with no remount.
+  const spellcheck = props.spellcheck ?? true;
+  const editorProps = useMemo(
+    () => ({ attributes: { spellcheck: spellcheck ? "true" : "false" } }),
+    [spellcheck],
+  );
+
   const editor = useEditor({
     extensions,
+    editorProps,
     content: io.body,
     contentType: "markdown",
     // Focus is dispatched from onCreate below, NOT via the autofocus option:

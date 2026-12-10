@@ -4,6 +4,9 @@
   --editor-font: var(--serif);
   --editor-size: 19px;
   --editor-lh: 1.75;
+  /* The editor column's max-width, padding included (the line-width setting;
+     "none" when full). */
+  --editor-width: 760px;
   /* Interface-size knob: multiplies the chrome font-sizes (calc below). The
      editor is immune — it sizes from --editor-size, never from --ui-scale. */
   --ui-scale: 1;
@@ -725,7 +728,7 @@ body {
 }
 .av-cm .tiptap {
   min-height: 100%;
-  max-width: 760px;
+  max-width: var(--editor-width);
   margin: 0 auto;
   padding: 40px 24px 36vh;
   outline: none;

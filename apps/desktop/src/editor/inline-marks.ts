@@ -29,6 +29,10 @@ export const NsCode = Code.extend({
   // Below the default 100 of bold/italic/strike (link is 1000): the
   // serializer opens marks in extension order, so code opens last — innermost.
   priority: 90,
+  // Inline code is never prose, whatever the spellcheck setting.
+  addOptions() {
+    return { ...this.parent!(), HTMLAttributes: { spellcheck: "false" } };
+  },
   renderMarkdown(node, h) {
     if (!node.content) return "";
     const fence = (node.attrs?.[FENCE] as string | undefined) ?? "`";

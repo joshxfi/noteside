@@ -7,6 +7,8 @@ import {
   CONFIG_DEFAULTS,
   EDITOR_FONTS,
   ESC_PRESETS,
+  lineWidthLabel,
+  stepLineWidth,
   TAB_WIDTH_MAX,
   TAB_WIDTH_MIN,
 } from "../settings";
@@ -294,10 +296,12 @@ export function SettingsPanel({
           Math.min(2.1, Math.round((cfg.lineHeight + d * 0.05) * 100) / 100),
         ),
       }),
+    lineWidth: (d: number) => setCfg({ lineWidth: stepLineWidth(cfg.lineWidth, d) }),
     tabWidth: (d: number) =>
       setCfg({
         tabWidth: Math.max(TAB_WIDTH_MIN, Math.min(TAB_WIDTH_MAX, cfg.tabWidth + d)),
       }),
+    spellcheck: () => setCfg({ spellcheck: !cfg.spellcheck }),
     vimMode: () => setCfg({ vimMode: !cfg.vimMode }),
     escMap: () => setCfg({ escMap: cfg.escMap ? "" : customEsc || "jj" }),
     shortcuts: () => onShortcuts(), // opens the keymap editor (cheatsheet)
@@ -313,7 +317,9 @@ export function SettingsPanel({
     "fontSize",
     "uiScale",
     "lineHeight",
+    "lineWidth",
     "tabWidth",
+    "spellcheck",
     "vimMode",
     ...(cfg.vimMode ? (["escMap"] as const) : []),
     "shortcuts",
@@ -496,6 +502,21 @@ export function SettingsPanel({
             />
           </Row>
           <Row
+            idx={idx("lineWidth")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Line width"
+            hint="how wide the text column gets"
+          >
+            <Stepper
+              name="line width"
+              value={lineWidthLabel(cfg.lineWidth)}
+              step={cycles.lineWidth}
+              isDefault={cfg.lineWidth === CONFIG_DEFAULTS.lineWidth}
+              reset={() => setCfg({ lineWidth: CONFIG_DEFAULTS.lineWidth })}
+            />
+          </Row>
+          <Row
             idx={idx("tabWidth")}
             focus={cur}
             setFocus={setFocus}
@@ -509,6 +530,25 @@ export function SettingsPanel({
               isDefault={cfg.tabWidth === CONFIG_DEFAULTS.tabWidth}
               reset={() => setCfg({ tabWidth: CONFIG_DEFAULTS.tabWidth })}
             />
+          </Row>
+          <Row
+            idx={idx("spellcheck")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Check spelling"
+            hint="underlines misspelled words, never in code"
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              role="switch"
+              aria-checked={cfg.spellcheck}
+              aria-label="Check spelling"
+              className={"set-switch" + (cfg.spellcheck ? " is-on" : "")}
+              onClick={() => setCfg({ spellcheck: !cfg.spellcheck })}
+            >
+              <span className="set-knob" />
+            </button>
           </Row>
 
           <div className="set-sec">Keys</div>
