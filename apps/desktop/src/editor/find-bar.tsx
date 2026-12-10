@@ -85,6 +85,9 @@ export function FindBar(props: {
   replace: boolean;
   /** Bumps on every replace command: focus moves to the replace row. */
   replaceSeq: number;
+  /** Bumps on every find command while the bar is open: focus returns to the
+   *  find input with its text selected. */
+  findSeq: number;
   chordOverrides?: ChordOverrides;
   onToggleReplace: () => void;
   /** The replace command, run from inside the bar. */
@@ -147,6 +150,12 @@ export function FindBar(props: {
     target?.focus();
     target?.select();
   }, [props.replaceSeq]);
+
+  useEffect(() => {
+    if (props.findSeq === 0) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [props.findSeq]);
 
   const apply = (q: string, opts: FindOptions = options) => {
     setQuery(q);

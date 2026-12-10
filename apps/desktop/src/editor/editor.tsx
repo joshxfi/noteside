@@ -187,7 +187,11 @@ function RichEditor(props: EditorProps) {
   const [pending, setPending] = useState("");
   // The find bar: null when closed. `seq` bumps on every replace command, so
   // the bar can focus its replace input even when it is already open.
-  const [findBar, setFindBar] = useState<{ replace: boolean; seq: number } | null>(null);
+  const [findBar, setFindBar] = useState<{
+    replace: boolean;
+    seq: number;
+    findSeq: number;
+  } | null>(null);
   const [exOpen, setExOpen] = useState(false);
   const [stat, setStat] = useState<EditorStat>({
     words: 0,
@@ -284,9 +288,20 @@ function RichEditor(props: EditorProps) {
         const url = urlAtCaret(editor);
         if (url) p.onOpenUrl(url);
       } else if (cmd.editor === "search") {
-        setFindBar((bar) => (bar ? null : { replace: false, seq: 0 }));
+        // Opens the bar, or refocuses it when it is already open, so the
+        // palette's "Find in note" never closes it. The find chord pressed
+        // inside the bar still closes it (find-bar.tsx), as Esc does.
+        setFindBar((bar) => ({
+          replace: bar?.replace ?? false,
+          seq: bar?.seq ?? 0,
+          findSeq: (bar?.findSeq ?? 0) + 1,
+        }));
       } else if (cmd.editor === "replace") {
-        setFindBar((bar) => ({ replace: true, seq: (bar?.seq ?? 0) + 1 }));
+        setFindBar((bar) => ({
+          replace: true,
+          seq: (bar?.seq ?? 0) + 1,
+          findSeq: bar?.findSeq ?? 0,
+        }));
       } else if (cmd.editor === "searchNext") {
         findNext(editor);
       } else if (cmd.editor === "searchPrev") {
@@ -374,7 +389,7 @@ function RichEditor(props: EditorProps) {
             hooks: {
               palette: () => propsRef.current.onCommand("palette"),
               exBar: () => setExOpen(true),
-              findBar: () => setFindBar((bar) => bar ?? { replace: false, seq: 0 }),
+              findBar: () => setFindBar((bar) => bar ?? { replace: false, seq: 0, findSeq: 0 }),
               follow: () => {
                 const ed = editorRef.current;
                 if (!ed) return;
@@ -577,9 +592,16 @@ function RichEditor(props: EditorProps) {
             skipCurrent={props.vimMode}
             replace={findBar.replace}
             replaceSeq={findBar.seq}
+            findSeq={findBar.findSeq}
             chordOverrides={props.chordOverrides}
             onToggleReplace={() => setFindBar((bar) => bar && { ...bar, replace: !bar.replace })}
-            onReplace={() => setFindBar((bar) => ({ replace: true, seq: (bar?.seq ?? 0) + 1 }))}
+            onReplace={() =>
+              setFindBar((bar) => ({
+                replace: true,
+                seq: (bar?.seq ?? 0) + 1,
+                findSeq: bar?.findSeq ?? 0,
+              }))
+            }
             onClose={() => setFindBar(null)}
           />
         )}
