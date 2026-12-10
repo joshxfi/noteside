@@ -39,6 +39,20 @@ test.describe("settings apply live", () => {
     await expect(escRow).toHaveCount(1);
   });
 
+  test("j scrolls the focused row into view", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await boot(page, { vimMode: true, theme: "system" }); // the longest panel
+    await page.locator(".av-cm .tiptap").click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Settings" });
+    await expect(panel).toBeFocused();
+    const last = page.locator(".set-row").last();
+    const count = await page.locator(".set-row").count();
+    for (let i = 1; i < count; i++) await page.keyboard.press("j");
+    await expect(last).toHaveClass(/is-focus/);
+    await expect(last).toBeInViewport({ ratio: 1 });
+  });
+
   test("Tab stays inside the panel, so Esc still closes it", async ({ page }) => {
     await boot(page, { vimMode: false }); // no custom-keys input: Esc there only blurs it
     // Let the editor mount first: its mount focus would take focus from the panel.

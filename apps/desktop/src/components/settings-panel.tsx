@@ -330,6 +330,14 @@ export function SettingsPanel({
   // Clamped at render: the list can shrink under a stale focus index (vim turned
   // off from the config buffer while the panel is open).
   const cur = Math.min(focus, visible.length - 1);
+  // j/k scroll the focused row into view; a hover never does, because scrolling
+  // under a still pointer would hover (and focus) the next row in turn.
+  const keyMoved = useRef(false);
+  useEffect(() => {
+    if (!keyMoved.current) return;
+    keyMoved.current = false;
+    document.getElementById(rowId(cur))?.scrollIntoView({ block: "nearest" });
+  }, [cur]);
 
   const lightSlot = themeById(cfg.lightTheme);
   const darkSlot = themeById(cfg.darkTheme);
@@ -360,9 +368,11 @@ export function SettingsPanel({
     if (e.target !== e.currentTarget) return;
     if (k === "j" || k === "ArrowDown") {
       e.preventDefault();
+      keyMoved.current = true;
       setFocus((cur + 1) % visible.length);
     } else if (k === "k" || k === "ArrowUp") {
       e.preventDefault();
+      keyMoved.current = true;
       setFocus((cur - 1 + visible.length) % visible.length);
     } else if (k === "l" || k === "ArrowRight" || k === "Enter" || k === " ") {
       e.preventDefault();
