@@ -19,6 +19,10 @@
   --paper-3: oklch(0.918 0.017 77);
   --ink: oklch(0.315 0.022 53);
   --ink-soft: oklch(0.47 0.02 56);
+  /* --ink-mute is the quietest TEXT (metadata, hints, placeholders, the status
+     bar): at least 4.5:1 on --paper and --paper-2 (styles-contrast.test.ts).
+     --ink-faint is for glyphs and decoration only: scrollbars, chevrons, the grip. */
+  --ink-mute: oklch(0.52 0.016 60);
   --ink-faint: oklch(0.635 0.016 60);
   --rule: oklch(0.886 0.016 75);
   --rule-soft: oklch(0.918 0.013 76);
@@ -39,6 +43,7 @@
   --paper-3: oklch(0.312 0.015 58);
   --ink: oklch(0.892 0.016 78);
   --ink-soft: oklch(0.72 0.017 72);
+  --ink-mute: oklch(0.645 0.016 66);
   --ink-faint: oklch(0.56 0.016 66);
   --rule: oklch(0.345 0.013 60);
   --rule-soft: oklch(0.3 0.012 60);
@@ -200,7 +205,7 @@ body {
   font-weight: 500;
 }
 .av-title .av-ext {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-iconbtn {
   position: relative; /* anchors the update dot when Settings lives up here */
@@ -315,7 +320,7 @@ body {
   margin-top: 6px;
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.04em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 /* the subline as the open notebook's name — a quiet button that opens the
    switcher (hover lifts it to ink so it reads as clickable) */
@@ -424,7 +429,7 @@ body {
 .av-item-pin {
   flex: none;
   display: block;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   transform: rotate(45deg); /* tabler's IconPinned points up; angled reads as "pinned down" */
 }
 .av-item.is-active .av-item-pin {
@@ -433,7 +438,7 @@ body {
 .av-item-meta {
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.02em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -473,7 +478,7 @@ body {
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-item-act:hover {
   background: color-mix(in oklab, var(--paper-2), var(--ink) 8%);
@@ -619,7 +624,7 @@ body {
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.04em;
   text-align: center;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-list.is-drag-nested.is-drop-root::after {
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -803,7 +808,7 @@ body {
   height: 0;
   pointer-events: none;
   user-select: none;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-weight: 400;
 }
 /* A node-selected block (a click on the drag grip) gets the selection tint.
@@ -861,7 +866,7 @@ body {
   padding-left: 1.4em;
 }
 .av-cm .tiptap li::marker {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-cm .tiptap li > p {
   margin: 0;
@@ -892,7 +897,7 @@ body {
   cursor: pointer;
 }
 .av-cm .tiptap ul[data-type="taskList"] li[data-checked="true"] > div {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, var(--ink-faint), transparent 40%);
 }
@@ -954,7 +959,7 @@ body {
   position: absolute;
   left: 8px;
   top: 5px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font: inherit;
   font-size: 0.85em;
   letter-spacing: 0.06em;
@@ -1007,7 +1012,7 @@ body {
    accent keywords, soft strings, faint comments (base16 syntax slots stay v2). */
 .av-cm .tiptap .hljs-comment,
 .av-cm .tiptap .hljs-quote {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-style: italic;
 }
 .av-cm .tiptap .hljs-string,
@@ -1122,7 +1127,7 @@ body {
   white-space: pre-wrap;
 }
 .av-mathpop-preview.is-empty {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-mathpop-preview.is-error {
   color: var(--danger);
@@ -1134,7 +1139,7 @@ body {
   gap: 8px;
 }
 .av-mathpop-hint {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(11.5px * var(--ui-scale));
 }
 .av-mathpop-apply {
@@ -1194,7 +1199,7 @@ body {
 }
 .av-langpick-empty {
   padding: 6px 9px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* Images — attrs keep the written src; display resolves via asset protocol.
@@ -1203,7 +1208,7 @@ body {
   max-width: 100%;
   border-radius: 8px;
   font-style: italic;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-cm .tiptap img.av-image.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
@@ -1290,11 +1295,11 @@ body {
 .av-slash-hint {
   font-family: var(--mono);
   font-size: 0.8em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-slash-empty {
   padding: 8px 10px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* Table toolbar (editor/table-toolbar.ts) — floats above the table the caret
@@ -1359,7 +1364,7 @@ body {
   margin-top: 5px;
   font-family: var(--mono);
   font-size: calc(10.5px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* The hover drag grip (editor/hover-handle.ts) — one shared element, revealed
@@ -1420,7 +1425,7 @@ body {
   border-color: var(--accent);
 }
 .av-find-count {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   min-width: 3.5em;
 }
 .av-find-btn {
@@ -1454,7 +1459,7 @@ body {
   font-family: var(--mono);
   font-size: calc(var(--editor-size) * 0.72);
   line-height: 1.6;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   background: color-mix(in oklab, var(--ink) 4%, transparent);
   border: 1px dashed var(--rule);
   border-radius: 8px;
@@ -1515,7 +1520,7 @@ body {
   padding: 0 13px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-mode.mode-insert,
 .av-mode.mode-visual,
@@ -1548,7 +1553,7 @@ body {
   text-overflow: ellipsis;
 }
 .av-file .av-ext {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-dirty {
   flex: none;
@@ -1572,7 +1577,7 @@ body {
   align-items: center;
   padding: 0 13px;
   border-left: 1px solid var(--rule-soft);
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-pct {
   min-width: 56px;
@@ -1625,7 +1630,7 @@ body {
 }
 .av-empty-sub {
   font-size: calc(13px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   max-width: 360px;
   line-height: 1.6;
 }
@@ -1710,7 +1715,7 @@ body {
 }
 .ob-card-desc {
   font-size: calc(12.5px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   line-height: 1.55;
 }
 .ob-card-keys {
@@ -1912,7 +1917,7 @@ body {
   font-family: var(--mono);
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.01em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .set-x {
   flex: none;
@@ -1921,7 +1926,7 @@ body {
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(19px * var(--ui-scale));
   line-height: 1;
   cursor: pointer;
@@ -1940,7 +1945,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 16px 0 8px;
 }
 .set-row {
@@ -1968,7 +1973,7 @@ body {
 }
 .set-rowhint {
   font-size: calc(10px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .set-rowctl {
   display: flex;
@@ -2123,7 +2128,7 @@ body {
   font-family: var(--mono);
   font-size: calc(10.5px * var(--ui-scale));
   line-height: 1.6;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   margin: 12px 0 4px;
 }
 .set-note code {
@@ -2169,7 +2174,7 @@ body {
 .set-updnote {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .set-update {
   color: var(--accent);
@@ -2245,7 +2250,7 @@ body {
   padding: 2px 0;
 }
 .fnd-input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .fnd-grepmode {
   flex: none;
@@ -2274,7 +2279,7 @@ body {
   border: none;
   background: transparent;
   border-radius: 6px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(16px * var(--ui-scale));
   line-height: 1;
   cursor: pointer;
@@ -2353,7 +2358,7 @@ body {
   margin-left: 8px;
   font-size: 0.82em;
   font-weight: 400;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 /* theme-picker: two full-width columns (dark · light) filling the panel body */
 .thm-cols {
@@ -2377,7 +2382,7 @@ body {
   font-size: calc(9.5px * var(--ui-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 9px 12px 5px;
 }
 .thm-collist {
@@ -2407,7 +2412,7 @@ body {
   text-overflow: ellipsis;
 }
 .fnd-path {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(11.5px * var(--ui-scale));
   flex: 1;
   min-width: 0;
@@ -2420,7 +2425,7 @@ body {
   font-size: calc(9px * var(--ui-scale));
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 1px 5px;
@@ -2429,7 +2434,7 @@ body {
 .fnd-ex {
   flex: none;
   margin-left: auto;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(12px * var(--ui-scale));
 }
 .fnd-ex + .fnd-frec {
@@ -2449,7 +2454,7 @@ body {
   max-width: 45%;
   min-width: 0;
   display: flex;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(11px * var(--ui-scale));
 }
 .fnd-locdir,
@@ -2460,7 +2465,7 @@ body {
 }
 .fnd-locdir {
   flex: 0 4 auto;
-  color: color-mix(in oklab, var(--ink-faint), transparent 35%);
+  color: var(--ink-mute);
 }
 .fnd-loctitle {
   flex: 0 1 auto;
@@ -2476,7 +2481,7 @@ mark.fnd-hl {
 .fnd-empty {
   padding: 26px 14px;
   text-align: center;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-family: var(--mono);
   font-size: calc(12.5px * var(--ui-scale));
 }
@@ -2493,7 +2498,7 @@ mark.fnd-hl {
   border-bottom: 1px solid var(--rule-soft);
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2519,13 +2524,13 @@ mark.fnd-hl {
   box-shadow: 0 0 0 4px var(--active-line);
 }
 .fnd-prevmore {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   text-align: center;
   font-style: italic;
 }
 .fnd-prevempty {
   padding: 26px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-family: var(--mono);
   font-size: calc(12.5px * var(--ui-scale));
 }
@@ -2549,7 +2554,7 @@ mark.fnd-hl {
   border-top: 1px solid var(--rule-soft);
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .fnd-hint b {
   color: var(--ink-soft);
@@ -2594,7 +2599,7 @@ mark.fnd-hl {
 }
 .nb-createlabel {
   flex: none;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: calc(10px * var(--ui-scale));
@@ -2623,12 +2628,12 @@ mark.fnd-hl {
 .nb-change b {
   margin-left: 4px;
   font-weight: 600;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .nb-createhint {
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 /* the create form's clickable submit (Enter's pointer twin) */
 .nb-createactions {
@@ -2712,7 +2717,7 @@ html.tauri.macos .av-titlebar {
   color: var(--ink);
 }
 .av-exbar-prompt {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-exbar-input {
   font-family: var(--mono);
@@ -2829,7 +2834,7 @@ html.tauri.macos .av-titlebar {
   font-size: calc(11px * var(--ui-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-leader {
   display: inline-grid;
@@ -2901,7 +2906,7 @@ html.tauri.macos .av-titlebar {
 .pal-hint {
   margin-left: auto;
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-confirm {
   display: flex;
@@ -2916,7 +2921,7 @@ html.tauri.macos .av-titlebar {
 .pal-confirm .pal-keys {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-confirm kbd {
   font-family: var(--mono);
@@ -2947,7 +2952,7 @@ html.tauri.macos .av-titlebar {
   border-top: 1px solid var(--rule-soft);
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-foot b {
   color: var(--ink-soft);
@@ -3070,7 +3075,7 @@ html.tauri.macos .av-titlebar {
 .cheat-subhead {
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 8px 18px 10px;
 }
 .cheat-search {
@@ -3101,12 +3106,12 @@ html.tauri.macos .av-titlebar {
   outline: none;
 }
 .cheat-search-input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .cheat-empty {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 16px 6px;
   text-align: center;
 }
@@ -3128,7 +3133,7 @@ html.tauri.macos .av-titlebar {
   font-size: calc(11px * var(--ui-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 6px 4px 4px;
 }
 .cheat-row {
@@ -3146,7 +3151,7 @@ html.tauri.macos .av-titlebar {
 .cheat-ex {
   margin-left: 8px;
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .cheat-title {
   flex: 1;
@@ -3178,7 +3183,7 @@ html.tauri.macos .av-titlebar {
 }
 .cheat-key.is-unbound,
 .cheat-key.is-none {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   background: transparent;
   border-style: dashed;
   box-shadow: none;
@@ -3187,7 +3192,7 @@ html.tauri.macos .av-titlebar {
   flex: none;
   background: none;
   border: 0;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   cursor: pointer;
   font-size: calc(13px * var(--ui-scale));
   line-height: 1;
@@ -3208,7 +3213,7 @@ html.tauri.macos .av-titlebar {
 }
 .cheat-cbtn {
   font: inherit;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   background: transparent;
   border: 0;
   padding: 0;
@@ -3234,7 +3239,7 @@ html.tauri.macos .av-titlebar {
   gap: 6px;
 }
 .cheat-note {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* empty-state keyboard hint */
@@ -3242,7 +3247,7 @@ html.tauri.macos .av-titlebar {
   margin-top: 14px;
   font-family: var(--mono);
   font-size: calc(11.5px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-empty-keys kbd,
 .ob kbd {

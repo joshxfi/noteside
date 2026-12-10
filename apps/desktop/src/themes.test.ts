@@ -4,6 +4,7 @@ import {
   type Base16Palette,
   contrast,
   DEFAULT_THEME,
+  MUTE_MIN,
   resolveThemeId,
   schemeToPalette,
   THEME_VARS,
@@ -227,5 +228,55 @@ describe("readableFaint across the shipped catalog", () => {
       const faint = schemeToPalette(p)["--ink-faint"];
       expect(contrast(faint, p.base00)).toBeLessThanOrEqual(contrast(p.base05, p.base00));
     }
+  });
+});
+
+describe("readableMute (text-grade muted ink)", () => {
+  // Schemes whose BODY ink (base05) misses 4.5:1 on base00 or base01. Muted text
+  // can't beat the body text without inverting the hierarchy, so these land on
+  // base05 itself. Pinned so the list can't grow silently when schemes change.
+  const BODY_BELOW_AA: Record<string, number> = {
+    "solarized-light": 4.39,
+    "material-palenight": 3.59,
+    "papercolor-light": 3.72,
+  };
+  const worst = (fg: string, p: Base16Palette) =>
+    Math.min(contrast(fg, p.base00), contrast(fg, p.base01));
+
+  it("reaches 4.5:1 on paper and paper-2 for every bundled scheme it can", () => {
+    for (const t of THEMES) {
+      if (t.kind !== "base16") continue;
+      const p = t.scheme!.palette;
+      const mute = schemeToPalette(p)["--ink-mute"];
+      expect(mute, t.id).toMatch(/^#[0-9a-f]{6}$/i);
+      if (t.id in BODY_BELOW_AA) {
+        expect(mute, t.id).toBe(p.base05);
+        expect(worst(p.base05, p).toFixed(2), t.id).toBe(BODY_BELOW_AA[t.id].toFixed(2));
+      } else {
+        expect(worst(mute, p), `${t.id} muted text`).toBeGreaterThanOrEqual(MUTE_MIN);
+      }
+    }
+  });
+
+  it("never passes the body ink", () => {
+    for (const t of THEMES) {
+      if (t.kind !== "base16") continue;
+      const p = t.scheme!.palette;
+      const mute = schemeToPalette(p)["--ink-mute"];
+      expect(worst(mute, p)).toBeLessThanOrEqual(worst(p.base05, p) + 1e-9);
+    }
+  });
+
+  it("keeps an already-readable base03 untouched", () => {
+    const p = ramp();
+    p.base03 = "#a0a0a0"; // about 7:1 on #202020
+    expect(schemeToPalette(p)["--ink-mute"]).toBe(p.base03);
+  });
+
+  it("measures against paper-2 too, not just paper", () => {
+    const p = ramp();
+    p.base01 = "#3a3a3a"; // a lighter sidebar surface lowers the contrast there
+    const mute = schemeToPalette(p)["--ink-mute"];
+    expect(contrast(mute, p.base01)).toBeGreaterThanOrEqual(MUTE_MIN);
   });
 });
