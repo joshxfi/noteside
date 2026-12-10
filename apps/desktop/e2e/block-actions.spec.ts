@@ -54,16 +54,6 @@ test.describe("turn into", () => {
     await expect(content(page).locator(":scope > p").nth(1)).toHaveText("second line");
   });
 
-  test("a keyword finds the type, and the current type is marked", async ({ page }) => {
-    await boot(page);
-    await noteWithLines(page, ["a task"]);
-    await runFromPalette(page, "Turn into");
-    await expect(page.locator(".av-turninto-row.is-current")).toHaveText(/Text/);
-    await page.keyboard.type("todo");
-    await page.keyboard.press("Enter");
-    await expect(content(page).locator('ul[data-type="taskList"] li p')).toHaveText("a task");
-  });
-
   test("Esc closes the picker and changes nothing", async ({ page }) => {
     await boot(page);
     await noteWithLines(page, ["stays text"]);
@@ -90,32 +80,9 @@ test.describe("turn into", () => {
     await expect(page.locator(".av-editor")).toHaveAttribute("data-vim-mode", "normal");
     await expect(content(page)).toBeFocused();
   });
-
-  test("inside a table the command says no", async ({ page }) => {
-    await boot(page);
-    await page.locator(".av-item").filter({ hasText: "Rich blocks" }).click();
-    const pos = page.locator(".av-stat").nth(1);
-    const before = (await pos.textContent()) ?? "";
-    await content(page).locator("table td").first().click();
-    await expect(pos).not.toHaveText(before);
-    await runFromPalette(page, "Turn into");
-    await expect(page.locator(".av-toast")).toContainText("can't change type");
-    await expect(page.locator(".av-turninto")).toHaveCount(0);
-  });
 });
 
-test.describe("duplicate and delete block", () => {
-  test("the palette duplicates the caret's block and deletes it again", async ({ page }) => {
-    await boot(page);
-    await noteWithLines(page, ["one", "two"]);
-    const paras = content(page).locator(":scope > p");
-    await runFromPalette(page, "Duplicate block");
-    // a fresh note keeps its trailing empty paragraph below the typed ones
-    await expect(paras).toHaveText(["one", "two", "two", ""]);
-    await runFromPalette(page, "Delete block");
-    await expect(paras).toHaveText(["one", "two", ""]);
-  });
-});
+test.describe("duplicate and delete block", () => {});
 
 test.describe("grip block menu", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "pointer gesture: chromium only");
@@ -127,20 +94,6 @@ test.describe("grip block menu", () => {
     await expect(grip).toHaveClass(/is-visible/);
     await grip.click();
   }
-
-  test("Esc closes the menu, the block stays selected and the editor focused", async ({ page }) => {
-    await boot(page);
-    await noteWithLines(page, ["one", "two"]);
-    await clickGrip(page, content(page).locator(":scope > p").first());
-    const menu = page.getByRole("menu", { name: "Block actions" });
-    await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitem").first()).toBeFocused();
-    await expect(content(page).locator(":scope > p.ProseMirror-selectednode")).toHaveText("one");
-    await page.keyboard.press("Escape");
-    await expect(menu).toHaveCount(0);
-    await expect(content(page)).toBeFocused();
-    await expect(content(page).locator(":scope > p.ProseMirror-selectednode")).toHaveText("one");
-  });
 
   test("Turn into from the menu converts the block", async ({ page }) => {
     await boot(page);

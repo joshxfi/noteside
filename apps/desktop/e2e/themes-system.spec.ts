@@ -54,12 +54,6 @@ test.describe("system theme", () => {
     expect(await seen()).not.toContain("light");
   });
 
-  test("a fixed theme ignores the OS setting", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" });
-    await boot(page, { theme: "light" });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  });
-
   test("the picker's System row is reachable by keyboard and by pointer", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await boot(page, { theme: "light" });

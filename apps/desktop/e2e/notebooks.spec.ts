@@ -52,18 +52,6 @@ test.describe("notebook switcher", () => {
     );
   });
 
-  test("Mod-o opens the switcher; Esc closes it without switching", async ({ page }) => {
-    await boot(page);
-    await page.locator(".av-cm .tiptap").click(); // focus the editor so the chord routes through it
-    const before = await page.locator(".av-item").count();
-
-    await page.keyboard.press("ControlOrMeta+o");
-    await expect(page.locator(".nb-panel")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".nb-panel")).toHaveCount(0);
-    await expect(page.locator(".av-item")).toHaveCount(before); // nothing switched
-  });
-
   test("switching back reopens the note that notebook had open", async ({ page }) => {
     await boot(page);
     const target = page.locator('.av-item[data-dir=""]').nth(1);

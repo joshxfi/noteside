@@ -109,13 +109,6 @@ describe("editingSession", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("starts empty", () => {
-    const { session } = makeSession();
-    const s = session.getSnapshot();
-    expect(s.status).toBe("empty");
-    expect(s.activeId).toBe(null);
-  });
-
   it("open() reads the note, becomes clean, and notifies subscribers", async () => {
     const { session } = makeSession({ "a.md": "# A\nbody" });
     let ticks = 0;

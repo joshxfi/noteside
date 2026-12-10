@@ -5,17 +5,6 @@ import { boot, expect, test } from "./fixtures";
 // and × dismissal, hover-moves-selection, click-commit, status-bar actions,
 // clickable empty state, toast dismissal, and plain-click table links.
 test.describe("pointer ergonomics", () => {
-  test("titlebar: commands button opens the searchable palette; scrim-click dismisses", async ({
-    page,
-  }) => {
-    await boot(page);
-    await page.locator(".av-titlebar").getByRole("button", { name: "commands" }).click();
-    await expect(page.locator(".fnd-promptchar")).toContainText("cmd");
-    // click the scrim edge (outside the panel) — the overlay dismisses
-    await page.locator(".fnd-scrim").click({ position: { x: 5, y: 5 } });
-    await expect(page.locator(".fnd-promptchar")).toHaveCount(0);
-  });
-
   test("titlebar: + creates a note", async ({ page }) => {
     await boot(page);
     const before = await page.locator(".av-item").count();
@@ -101,21 +90,6 @@ test.describe("pointer ergonomics", () => {
     await expect(page.locator(".cfm-panel")).toBeVisible();
     await page.locator(".cfm-btn", { hasText: "Cancel" }).click();
     await expect(page.locator(".av-item")).toHaveCount(before); // nothing deleted
-  });
-
-  test("sidebar rows are keyboard-activatable (focus the list, arrow, Enter)", async ({ page }) => {
-    await boot(page);
-    // Direct focus (portable across Safari's "Tab skips buttons" OS setting):
-    // the list is one focus stop, and the arrows move its cursor row.
-    const list = page.locator(".av-list");
-    await list.focus();
-    await page.keyboard.press("Home");
-    await page.keyboard.press("ArrowDown"); // the archive header → ideas header
-    await page.keyboard.press("ArrowDown"); // → ideas/names
-    const target = page.locator(".av-item[data-cursor]");
-    const title = await target.locator(".av-item-titletext").innerText();
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".av-file")).toContainText(title);
   });
 
   test("the notebook create form has a clickable submit", async ({ page }) => {

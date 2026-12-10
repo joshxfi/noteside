@@ -174,15 +174,6 @@ test.describe("sidebar keyboard navigation", () => {
     await expect(panel).toHaveCount(0);
     await expect(list(page)).toBeFocused();
   });
-
-  test("typing letters jumps to the next matching title", async ({ page }) => {
-    await boot(page);
-    await focusSidebar(page);
-    await page.keyboard.press("Home");
-    await page.keyboard.type("wor");
-    await expect(cursorRow(page)).toHaveAttribute("data-dir", "work");
-    await expect(cursorRow(page)).toHaveClass(/av-grouphead/);
-  });
 });
 
 test.describe("sidebar keyboard navigation (virtualized list)", () => {

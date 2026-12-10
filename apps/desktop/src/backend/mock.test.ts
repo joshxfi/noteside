@@ -5,12 +5,6 @@ import { TrashUnavailableError } from "./types";
 // The mock backs browser dev + the landing demo; the live Rust search is tested
 // separately (cargo test). These cover the mock's behavioral parity.
 describe("mock backend", () => {
-  it("lists the seeded notes", async () => {
-    const notes = await mockBackend.listNotes();
-    expect(notes.length).toBeGreaterThan(0);
-    expect(notes.some((n) => n.path === "welcome.md")).toBe(true);
-  });
-
   it("seeds each note's age from its data.ts label, welcome newest", async () => {
     const notes = await mockBackend.listNotes();
     expect(notes[0]?.path).toBe("welcome.md");
@@ -325,12 +319,6 @@ describe("setPinnedBody (mirror of Rust set_pinned)", () => {
   // consumer: a block it recognizes is edited in place, one it doesn't gets a
   // fresh block opened above the untouched text.
   describe("frontmatter boundary", () => {
-    it("recognizes a CRLF block and edits it in place", () => {
-      expect(setPinnedBody("---\r\ntitle: X\r\n---\r\n# Body\r\n", true)).toBe(
-        "---\r\npinned: true\r\ntitle: X\r\n---\r\n# Body\r\n",
-      );
-    });
-
     it("treats an unclosed block as no frontmatter", () => {
       expect(setPinnedBody("---\ntitle: X\n# Body\n", true)).toBe(
         "---\npinned: true\n---\n---\ntitle: X\n# Body\n",

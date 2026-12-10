@@ -13,10 +13,10 @@ The specs in `apps/desktop/e2e` drive the desktop web build on port 1420 with th
 cd apps/desktop
 lsof -i :1420                       # nothing should hold the port
 CI=1 ./node_modules/.bin/playwright test e2e/find-note.spec.ts --reporter=line --retries=0
-CI=1 ./node_modules/.bin/playwright test --reporter=line --retries=0    # full suite, about 4 to 8 minutes
+CI=1 ./node_modules/.bin/playwright test --reporter=line --retries=0    # full suite, about 1 to 2 minutes
 ```
 
-- **Always set `CI=1`.** Without it Playwright reuses any server already on port 1420. That can be another worktree's dev server, so the specs test the wrong code. With `CI=1` it starts its own server and fails if the port is taken.
+- **Always set `CI=1`.** Without it Playwright reuses any server already on port 1420. That can be another worktree's dev server, so the specs test the wrong code. With `CI=1` it builds the app, serves the build with `vite preview` as CI does, and fails if the port is taken.
 - **Run one suite at a time.** Two runs fight over port 1420 and the machine's CPU, and timing-sensitive specs fail under the load.
 - **Stop your own dev server on port 1420 first**, including a Vite you started for browser checks.
 - `--retries=0` shows flakes instead of hiding them. Use `--project=chromium` or `--project=webkit` to run one engine.
@@ -50,4 +50,4 @@ gh run view <run-id> --log-failed | grep -E "\) \[|Error:|Expected|Received|> [0
 
 ## When a spec changes
 
-UI changes such as settings rows, picker markup or chords have to update the specs in the same commit. CI runs the whole suite on every PR.
+UI changes such as settings rows, picker markup or chords have to update the specs in the same commit. CI runs the whole suite on every PR that touches the desktop web app, as seven jobs: Chromium in two shards and WebKit in five. A failed job uploads its HTML report as `playwright-report-<engine>-<shard>`. To run one CI shard locally: `CI=1 ./node_modules/.bin/playwright test --project=webkit --shard=2/5`.

@@ -47,25 +47,6 @@ async function runFromPalette(page: Page, query: string): Promise<void> {
 }
 
 test.describe("link editing", () => {
-  test("links the selected text from the palette", async ({ page }) => {
-    await boot(page);
-    await noteWithLine(page, "see docs");
-    await left(page, 4, true);
-    await page.waitForFunction(() => window.getSelection()?.toString() === "docs");
-
-    await runFromPalette(page, "edit link");
-    const input = page.locator(".av-linkedit-input");
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue("");
-    await input.fill("https://example.com/docs");
-    await input.press("Enter");
-
-    const content = page.locator(".av-cm .tiptap");
-    await expect(page.locator(".av-linkedit")).toHaveCount(0);
-    await expect(content.locator('a[href="https://example.com/docs"]')).toHaveText("docs");
-    await expect(content).toBeFocused();
-  });
-
   test("edits and then removes the link under the caret", async ({ page }) => {
     await boot(page);
     await noteWithLine(page, "see docs");

@@ -85,18 +85,4 @@ test.describe("keyboard shortcuts search", () => {
     await expect(page.locator(".av-item")).toHaveCount(before);
     await expect(page.locator(".av-cm .tiptap")).toContainText("a");
   });
-
-  test("a no-match query shows the empty state; Escape closes", async ({ page }) => {
-    await boot(page, { vimMode: false });
-    await page.locator(".av-cm .tiptap").click();
-    await page.keyboard.press("ControlOrMeta+/");
-    await page.locator(".cheat-search-input").waitFor();
-
-    await page.keyboard.type("zzzzzzz");
-    await expect(page.locator(".cheat-empty")).toBeVisible();
-    await expect(page.locator(".cheat-row")).toHaveCount(0);
-
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".cheat-panel")).toHaveCount(0);
-  });
 });

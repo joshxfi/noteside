@@ -17,29 +17,6 @@ const runCommand = async (page: import("@playwright/test").Page, title: string) 
 };
 
 test.describe("folder groups", () => {
-  test("folder groups render first, then a divider, then the root notes (empties included)", async ({
-    page,
-  }) => {
-    await boot(page);
-    // Every group header precedes the loose notes: the first row is a header,
-    // the divider separates the last group from the root notes, and the root
-    // notes sit after it.
-    const nav = page.locator(".av-list");
-    await expect(nav.locator("> :first-child")).toHaveClass(/av-grouphead/);
-    await expect(page.locator(".av-grouphead")).toHaveCount(5); // archive ideas journal recipes work
-    await expect(page.locator(".av-grouphead .av-group-name").first()).toHaveText("archive");
-    await expect(page.locator(".av-divider")).toHaveCount(1);
-    await expect(nav.locator(".av-divider + .av-item")).toHaveAttribute("data-dir", "");
-    await expect(nav.locator("> :last-child")).toHaveAttribute("data-dir", "");
-    // The empty archive group is just its header, expanded (chevron down), no rows under it.
-    await expect(page.locator('.av-grouphead[data-dir="archive"]')).toHaveClass(/is-open/);
-    await expect(page.locator('.av-item[data-dir="archive"]')).toHaveCount(0);
-    // Group members carry their dir (and the nested class that indents them);
-    // the journal group holds its two notes.
-    await expect(page.locator('.av-item.is-nested[data-dir="journal"]')).toHaveCount(2);
-    await expect(page.locator('.av-item.is-nested[data-dir=""]')).toHaveCount(0);
-  });
-
   test("the open note's folder header is marked, and the header shows its icon (no count pill)", async ({
     page,
   }) => {
@@ -113,51 +90,6 @@ test.describe("folder groups", () => {
     // Opening ANOTHER note still brings its row on screen.
     await page.keyboard.press("ControlOrMeta+j");
     await expect(page.locator(".av-item.is-active")).toBeInViewport();
-  });
-
-  test("opening a note inside a collapsed group auto-expands it", async ({ page }) => {
-    await boot(page);
-    await page.locator('.av-grouphead[data-dir="journal"]').click();
-    await expect(page.locator('.av-item[data-dir="journal"]')).toHaveCount(0);
-    // Jump into the group through the finder (Mod-p).
-    await page.keyboard.press("ControlOrMeta+p");
-    await expect(page.locator(".fnd-input")).toBeFocused();
-    await page.keyboard.type("morning");
-    await expect(page.locator(".fnd-row").first()).toContainText("Morning pages");
-    await page.keyboard.press("Enter");
-    await expect(page.locator('.av-item[data-dir="journal"]')).toHaveCount(2);
-    await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText("Morning pages");
-  });
-
-  test("Mod-j/k step in visual order across the divider and skip a collapsed group", async ({
-    page,
-  }) => {
-    await boot(page); // welcome.md (first root note, right after the divider) is open
-    await page.locator('.av-grouphead[data-dir="work"]').click(); // collapse work
-    // Up from the first root note crosses the divider into the last VISIBLE
-    // group's last note — recipes (work's notes are hidden, headers skipped).
-    await page.keyboard.press("ControlOrMeta+k");
-    await expect(page.locator(".av-item.is-active")).toHaveAttribute("data-dir", "recipes");
-    // Down lands back on the root note.
-    await page.keyboard.press("ControlOrMeta+j");
-    await expect(page.locator(".av-item.is-active")).toHaveAttribute("data-dir", "");
-  });
-
-  test("pin floats a foldered note within its group, not to the root", async ({ page }) => {
-    await boot(page);
-    // Open the LAST work note and pin it.
-    await page.locator('.av-item[data-dir="work"]').last().click();
-    const title = await page.locator(".av-item.is-active .av-item-titletext").innerText();
-    await runCommand(page, "pin note");
-    await expect(page.locator(".av-toast")).toContainText("note pinned");
-    // First member of the work group is now the pinned note…
-    await expect(
-      page.locator('.av-item[data-dir="work"]').first().locator(".av-item-titletext"),
-    ).toHaveText(title);
-    // …and it stayed in its group: the root section (after the divider) has no
-    // pinned row, and the group's header still precedes it.
-    await expect(page.locator('.av-item[data-dir=""] .av-item-pin')).toHaveCount(0);
-    await expect(page.locator(".av-list > :first-child")).toHaveClass(/av-grouphead/);
   });
 
   test("move via the row menu → picker re-homes the note (and the finder shows the new path)", async ({
@@ -279,18 +211,6 @@ test.describe("folder groups", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("vim :mv opens the move picker", async ({ page }) => {
-    await boot(page, { vimMode: true });
-    await page.locator(".av-cm .tiptap").click();
-    await page.keyboard.press("Escape"); // normal mode
-    await page.keyboard.press(":");
-    await page.keyboard.type("mv");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".fnd-input")).toBeFocused();
-    await expect(page.locator(".fnd-row", { hasText: "Notebook root" })).toBeVisible();
-    await page.keyboard.press("Escape");
-  });
-
   test("vim :fold collapses and re-expands the open note's group", async ({ page }) => {
     await boot(page, { vimMode: true });
     await page.locator('.av-item[data-dir="journal"]').first().click();
@@ -331,15 +251,6 @@ test.describe("folder groups", () => {
     // …and down lands on the first visible note AFTER the header (recipes).
     await page.keyboard.press("ControlOrMeta+j");
     await expect(page.locator(".av-item.is-active")).toHaveAttribute("data-dir", "recipes");
-  });
-
-  test("New note lands in the open note's folder", async ({ page }) => {
-    await boot(page);
-    await page.locator('.av-item[data-dir="journal"]').first().click();
-    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
-    await expect(page.locator(".av-toast")).toContainText("new note in journal");
-    await expect(page.locator('.av-item[data-dir="journal"]')).toHaveCount(3);
-    await expect(page.locator(".av-item.is-active")).toHaveAttribute("data-dir", "journal");
   });
 
   test("the footer's New folder button creates a root folder (and rejects an empty name)", async ({

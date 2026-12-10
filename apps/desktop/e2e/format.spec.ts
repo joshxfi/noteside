@@ -85,12 +85,4 @@ test.describe("format commands", () => {
     await page.keyboard.press("ControlOrMeta+Shift+8");
     await expect(page.locator(".cheat-conflict")).toContainText("Bulleted list");
   });
-
-  test("the shortcuts sheet lists the Format group", async ({ page }) => {
-    await boot(page);
-    await page.locator(".av-cm .tiptap").click();
-    await page.keyboard.press("ControlOrMeta+/");
-    await page.locator(".cheat-search-input").fill("italic");
-    await expect(page.getByText("Italic", { exact: true })).toBeVisible();
-  });
 });

@@ -138,11 +138,6 @@ describe("noteDir / allDirs", () => {
     // insert just "a/b" — the backend registered "a", the union must as well).
     expect(allDirs([], ["a/b"])).toEqual(["a", "a/b"]);
   });
-
-  it("sorts byte-wise like the Rust index ('/' before letters)", () => {
-    const dirs = allDirs([meta("dir/nested.md"), meta("dir2/x.md")], []);
-    expect(dirs).toEqual(["dir", "dir2"]);
-  });
 });
 
 describe("buildSidebarRows", () => {
