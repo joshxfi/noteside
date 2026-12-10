@@ -30,7 +30,14 @@ import { clearFind, findNext, findPrev } from "./find";
 import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
 import { syncDomSelection } from "./dom-selection";
-import { inHeaderRow, moveBlockTr, toggleTaskTr } from "./block-ops";
+import {
+  deleteBlockTr,
+  duplicateBlockTr,
+  inHeaderRow,
+  moveBlockTr,
+  toggleTaskTr,
+} from "./block-ops";
+import { openTurnIntoPicker } from "./turn-into-picker";
 import { pickCodeLanguageAtCaret } from "./code-block";
 import { editMathAtCaret } from "./math-editor";
 import { LINK_EDITOR_SELECTOR, openLinkEditor } from "./link-editor";
@@ -307,6 +314,12 @@ function RichEditor(props: EditorProps) {
         if (!pickCodeLanguageAtCaret(editor)) p.onNotify?.("not in a code block");
       } else if (cmd.editor === "editLink") {
         openLinkEditor(editor, (msg) => propsRef.current.onNotify?.(msg));
+      } else if (cmd.editor === "turnInto") {
+        openTurnIntoPicker(editor, { notify: (msg) => propsRef.current.onNotify?.(msg) });
+      } else if (cmd.editor === "duplicateBlock") {
+        runBlockOp(duplicateBlockTr(editor.state), "nothing to duplicate here");
+      } else if (cmd.editor === "deleteBlock") {
+        runBlockOp(deleteBlockTr(editor.state), "can't delete the header row");
       } else if (cmd.editor && isFormatAction(cmd.editor)) {
         if (!runFormat(editor, cmd.editor)) {
           p.onNotify?.(`can't apply ${cmd.title.toLowerCase()} here`);
@@ -340,6 +353,8 @@ function RichEditor(props: EditorProps) {
       resolveImageSrc: (src) => resolveImageSrc(src, propsRef.current.notebookRoot),
       onOpenUrl: (url) => propsRef.current.onOpenUrl(url),
       allowSlashMenu: () => modeRef.current !== "normal" && modeRef.current !== "visual",
+      allowSelectionToolbar: () => modeRef.current !== "normal" && modeRef.current !== "visual",
+      notify: (msg) => propsRef.current.onNotify?.(msg),
       vim: props.vimMode
         ? {
             getEscMap: () => propsRef.current.escMap,
@@ -575,7 +590,8 @@ function RichEditor(props: EditorProps) {
               setExOpen(false);
               // `:link` opens its popover after this close; the ex input's
               // blur-driven second close must not pull focus back out of it.
-              if (document.activeElement?.closest(LINK_EDITOR_SELECTOR)) return;
+              // The same goes for `:turn`, `:lang` and `:math` (.av-pop).
+              if (document.activeElement?.closest(`${LINK_EDITOR_SELECTOR}, .av-pop`)) return;
               editorRef.current?.view.focus();
             }}
           />

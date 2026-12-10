@@ -2,12 +2,17 @@
 // mousemove repositions a single absolutely-positioned element (no per-block
 // React state or DOM — the AGENTS.md pointer-affordance rule); mousedown
 // node-selects the block so ProseMirror's native drag machinery moves it, and
-// a plain click leaves that block selected (Backspace deletes it).
+// a plain click leaves that block selected and opens the block menu
+// (block-menu.ts: turn into, move, duplicate, delete).
 import { Extension } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { type BlockMenuOptions, openBlockMenu } from "./block-menu";
+import { closePopoverFor } from "./popover";
 
 const GRIP_TEXT = "⋮⋮";
+
+export type HoverHandleOptions = BlockMenuOptions;
 
 function topLevelPosAt(view: EditorView, coords: { left: number; top: number }): number | null {
   const hit = view.posAtCoords(coords);
@@ -25,10 +30,20 @@ function topLevelPosAt(view: EditorView, coords: { left: number; top: number }):
   return $pos.before(1);
 }
 
-export const HoverHandle = Extension.create({
+export const HoverHandle = Extension.create<HoverHandleOptions>({
   name: "nsHoverHandle",
 
+  addOptions() {
+    return { dispatch: () => {}, getOverrides: () => undefined, notify: () => {} };
+  },
+
+  onDestroy() {
+    closePopoverFor(this.editor);
+  },
+
   addProseMirrorPlugins() {
+    const editor = this.editor;
+    const options = this.options;
     return [
       new Plugin({
         key: new PluginKey("nsHoverHandle"),
@@ -36,7 +51,7 @@ export const HoverHandle = Extension.create({
           const grip = document.createElement("div");
           grip.className = "av-grip";
           grip.textContent = GRIP_TEXT;
-          grip.title = "drag to move block";
+          grip.title = "Drag to move. Click for block actions.";
           grip.setAttribute("draggable", "true");
           let gripPos: number | null = null;
 
@@ -118,12 +133,13 @@ export const HoverHandle = Extension.create({
             }
           };
 
-          // The grip is not focusable, so its mousedown blurs the editor and
-          // the node selection above showed nothing. Hand focus back once the
-          // gesture ends: `click` fires only when no drag happened, `dragend`
-          // after a drag (PM refocuses on a drop, not on a cancelled drag).
-          // No preventDefault on mousedown: it may keep WebKit from starting the
-          // drag.
+          // The grip is not focusable, so its mousedown blurs the editor.
+          // `click` fires only when no drag happened: it opens the block menu,
+          // which takes focus and hands it back to the editor on Esc or a
+          // row, the block still selected. After a drag, `dragend` refocuses
+          // (PM refocuses on a drop, not on a cancelled drag). No
+          // preventDefault on mousedown: it may keep WebKit from starting
+          // the drag.
           // The grip sits beside the text but outside view.dom, so reaching
           // for it fires view.dom's mouseleave. Hiding then (pointer-events
           // off) dropped the click onto the editor under it. Hide only when
@@ -136,6 +152,14 @@ export const HoverHandle = Extension.create({
           const refocus = () => {
             if (!view.hasFocus()) view.focus();
           };
+          const onGripClick = () => {
+            const sel = view.state.selection;
+            if (!(sel instanceof NodeSelection) || sel.from !== gripPos) {
+              refocus();
+              return;
+            }
+            openBlockMenu(editor, sel.from, options);
+          };
 
           // Listen on view.dom (always available); the grip itself hangs off
           // .av-cm so its absolute positioning has the right containing block.
@@ -144,13 +168,14 @@ export const HoverHandle = Extension.create({
           grip.addEventListener("mouseleave", onLeave);
           grip.addEventListener("mousedown", onGripDown);
           grip.addEventListener("dragstart", onGripDragStart);
-          grip.addEventListener("click", refocus);
+          grip.addEventListener("click", onGripClick);
           grip.addEventListener("dragend", refocus);
 
           return {
             destroy() {
               view.dom.removeEventListener("mousemove", onMove);
               view.dom.removeEventListener("mouseleave", onLeave);
+              grip.removeEventListener("click", onGripClick);
               scroller?.removeEventListener("scroll", hide);
               grip.remove();
             },

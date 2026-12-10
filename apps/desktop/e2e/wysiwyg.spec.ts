@@ -216,7 +216,9 @@ test.describe("wysiwyg blocks", () => {
     await expect(page.locator('ul[data-type="taskList"] li[data-checked="true"]')).toHaveCount(2);
   });
 
-  test("a grip click selects the block and keeps the editor focused", async ({ page }) => {
+  test("a grip click selects the block and opens its menu; Esc hands focus back", async ({
+    page,
+  }) => {
     await boot(page);
     await openRich(page);
     const content = page.locator(".av-cm .tiptap");
@@ -224,6 +226,10 @@ test.describe("wysiwyg blocks", () => {
     const grip = page.locator(".av-grip");
     await expect(grip).toHaveClass(/is-visible/);
     await grip.click();
+    await expect(content.locator(":scope > h1.ProseMirror-selectednode")).toHaveCount(1);
+    await expect(page.getByRole("menu", { name: "Block actions" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Block actions" })).toHaveCount(0);
     await expect(content.locator(":scope > h1.ProseMirror-selectednode")).toHaveCount(1);
     await expect(content).toBeFocused();
   });

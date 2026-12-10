@@ -53,6 +53,10 @@ export interface ExtensionOpts {
   onOpenUrl?: (url: string) => void;
   /** May the `/` menu open right now? (vim: insert mode only.) */
   allowSlashMenu?: () => boolean;
+  /** May the selection toolbar show right now? (vim: insert mode only.) */
+  allowSelectionToolbar?: () => boolean;
+  /** Editor messages from the block menu and the turn-into picker. */
+  notify?: (msg: string) => void;
   /** The vim layer's options — present only when cfg.vimMode is on (the
    *  parent remounts on a vim-mode change via the editorKey suffix). */
   vim?: VimOptions | null;
@@ -249,7 +253,11 @@ export function buildExtensions(opts: ExtensionOpts) {
     Placeholder,
     Find,
     SlashMenu.configure({ allow: opts.allowSlashMenu ?? (() => true) }),
-    HoverHandle,
+    HoverHandle.configure({
+      dispatch: opts.chords.dispatch,
+      getOverrides: opts.chords.getOverrides,
+      notify: opts.notify ?? (() => {}),
+    }),
     TableToolbar.configure({ dispatch: opts.chords.dispatch }),
     LinkClick.configure({ onOpenUrl: opts.onOpenUrl ?? (() => {}) }),
     MarkdownClipboard,

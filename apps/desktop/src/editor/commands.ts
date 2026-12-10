@@ -91,7 +91,10 @@ export type EditorAction =
   | "tableDelete"
   | "editMath"
   | "setCodeLanguage"
-  | "editLink";
+  | "editLink"
+  | "turnInto"
+  | "duplicateBlock"
+  | "deleteBlock";
 
 export interface Command {
   id: string;
@@ -432,6 +435,25 @@ export const COMMANDS: Command[] = [
     editor: "moveBlockDown",
     needsNote: true,
   },
+  // The grip's block menu runs these and the two moves above. No default
+  // chords. They act on the same unit as the moves: a list item, a table
+  // row, else the top-level block.
+  {
+    id: "duplicateBlock",
+    title: "Duplicate block",
+    group: "Note",
+    ex: ["dupblock"],
+    editor: "duplicateBlock",
+    needsNote: true,
+  },
+  {
+    id: "deleteBlock",
+    title: "Delete block",
+    group: "Note",
+    ex: ["delblock"],
+    editor: "deleteBlock",
+    needsNote: true,
+  },
   // Table structure ops. Palette-listed (the palette can run editor actions
   // through editor/handlers.ts) and ex-named; the pointer path is the floating
   // toolbar on the active table (editor/table-toolbar.ts) — a thin dispatcher
@@ -651,6 +673,17 @@ export const COMMANDS: Command[] = [
     editor: "editLink",
     needsNote: true,
     paletteHint: ":link",
+  },
+  // Pointer paths: the selection toolbar's block-type button and the grip's
+  // block menu. No default chord.
+  {
+    id: "turnInto",
+    title: "Turn into…",
+    group: "Format",
+    ex: ["turn"],
+    editor: "turnInto",
+    needsNote: true,
+    paletteHint: ":turn",
   },
   // ── View ──────────────────────────────────────────────────────────
   {

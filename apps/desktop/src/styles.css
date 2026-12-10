@@ -1206,6 +1206,56 @@ body {
   color: var(--ink-mute);
 }
 
+/* "Turn into" picker (editor/turn-into-picker.ts): the language picker's
+   chrome with the slash menu's markdown hint on each row. */
+.av-turninto {
+  width: 250px;
+}
+.av-turninto-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.av-turninto-hint {
+  font-size: 0.85em;
+  color: var(--ink-faint);
+}
+
+/* The grip's block menu (editor/block-menu.ts). Focus marks the row, so
+   keyboard and hover light the same one. */
+.av-blockmenu {
+  width: 200px;
+  padding: 4px;
+}
+.av-blockmenu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 9px;
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+.av-blockmenu-row:focus {
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
+}
+.av-blockmenu-row.is-danger {
+  color: var(--danger);
+}
+.av-blockmenu-keys {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--ink-faint);
+}
+
 /* Images — attrs keep the written src; display resolves via asset protocol.
    Broken/missing files fall back to alt text, kept legible. */
 .av-cm .tiptap img.av-image {

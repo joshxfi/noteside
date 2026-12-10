@@ -179,10 +179,12 @@ export function blockTypeAt(state: EditorState): TurnTarget | null {
   return unitType(units.parent.child(units.first), units.parent);
 }
 
-/** Whether "Turn into" can act on the selection at all. */
-export function canTurnInto(state: EditorState): boolean {
+/** Why "Turn into" can't act on the selection at all, or null when it may
+ *  (a block with no text inside a range is found only when converting). */
+export function turnIntoRefusal(state: EditorState): "table" | "unsupported" | null {
   const units = unitsOf(state);
-  return !!units && units !== "table";
+  if (units === "table") return "table";
+  return units ? null : "unsupported";
 }
 
 // ── converting ──────────────────────────────────────────────────────────
