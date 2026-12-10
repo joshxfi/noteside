@@ -43,6 +43,7 @@ test.describe("find in note", () => {
     await page.keyboard.type("Seeds");
     await page.keyboard.press("Enter");
     await page.keyboard.type("alpha beta alpha");
+    await expect(page.locator(".av-stat").nth(1)).toHaveText("2:17");
     // select the last word; the line:col readout moves once the editor has the
     // selection, so Mod-f can't race a not-yet-processed selectionchange
     const pos = page.locator(".av-stat").nth(1);
