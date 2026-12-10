@@ -12,6 +12,7 @@ mod error;
 pub mod frecency;
 pub mod models;
 pub mod notebook;
+mod removal;
 pub mod search;
 mod state;
 mod watcher;

@@ -4,7 +4,7 @@ version = "1.8.3"
 description = "Noteside — notes for keyboard people"
 authors = ["Noteside"]
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.87"
 
 # The library that main.rs (and, later, mobile) call into.
 [lib]
@@ -39,6 +39,9 @@ regex = "1"
 thiserror = "2"
 notify = "9"
 notify-debouncer-full = "0.8"
+# Note and folder delete move to the OS Trash / Recycle Bin (macOS uses the
+# NSFileManager method: no Finder automation prompt, see removal.rs).
+trash = "5.4"
 
 [profile.release]
 panic = "abort"
