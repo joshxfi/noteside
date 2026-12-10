@@ -88,8 +88,99 @@ fn move_to_trash(abs: &Path) -> Result<()> {
         use trash::macos::{DeleteMethod, TrashContextExtMacos};
         ctx.set_delete_method(DeleteMethod::NsFileManager);
     }
-    ctx.delete(abs)
-        .map_err(|e| crate::error::AppError::TrashUnavailable(e.to_string()))
+    ctx.delete(abs).map_err(|e| trash_error(abs, &e))
+}
+
+/// Turn a failed trash move into the error the app shows. Only a failure that
+/// may mean "this location has no usable trash" becomes `TrashUnavailable`,
+/// which offers a permanent delete. A missing item, a permission problem or a
+/// file another program holds open is an ordinary error: the permanent delete
+/// would fail the same way, or the user would agree to it for the wrong reason.
+#[cfg(not(test))]
+fn trash_error(abs: &Path, e: &trash::Error) -> crate::error::AppError {
+    use crate::error::AppError;
+    if abs.symlink_metadata().is_err() {
+        return AppError::Msg("delete failed: it no longer exists on disk".into());
+    }
+    match classify_trash_error(abs, e) {
+        TrashFailure::Unavailable => AppError::TrashUnavailable(e.to_string()),
+        TrashFailure::Ordinary => AppError::Msg(format!("delete failed: {e}")),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum TrashFailure {
+    /// The trash itself may be missing or refuse the location.
+    Unavailable,
+    /// The item can't be touched at all; a permanent delete would not help.
+    Ordinary,
+}
+
+/// Windows error codes for a missing item, a denied access and a file another
+/// program holds open (ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND,
+/// ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION). The
+/// shell reports them as HRESULTs (0x8007xxxx) or as raw codes.
+#[cfg_attr(not(windows), allow(dead_code))]
+const WIN_ORDINARY: [u32; 5] = [2, 3, 5, 32, 33];
+
+/// NSCocoaErrorDomain codes in an NSFileManager failure: no such file (4),
+/// no read permission (257), no write permission (513). The crate passes the
+/// NSError only as text, so the code is read from its "Code=N" part.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const MAC_ORDINARY: [&str; 3] = ["Code=4 ", "Code=257 ", "Code=513 "];
+
+// Only the freedesktop arm compares paths.
+#[cfg_attr(any(target_os = "macos", windows), allow(unused_variables))]
+fn classify_trash_error(abs: &Path, e: &trash::Error) -> TrashFailure {
+    use trash::Error as E;
+    match e {
+        E::CouldNotAccess { .. }
+        | E::CanonicalizePath { .. }
+        | E::ConvertOsString { .. }
+        | E::TargetedRoot => TrashFailure::Ordinary,
+        E::Os { code, .. } if cfg!(windows) => {
+            let c = *code as u32;
+            let win32 = if c & 0xFFFF_0000 == 0x8007_0000 {
+                c & 0xFFFF
+            } else {
+                c
+            };
+            if WIN_ORDINARY.contains(&win32) {
+                TrashFailure::Ordinary
+            } else {
+                TrashFailure::Unavailable
+            }
+        }
+        E::Unknown { description } if cfg!(target_os = "macos") => {
+            if MAC_ORDINARY.iter().any(|m| description.contains(m)) {
+                TrashFailure::Ordinary
+            } else {
+                TrashFailure::Unavailable
+            }
+        }
+        // freedesktop: an IO error on the item itself (or its folder) is about
+        // the item; one on another path is the trash directory failing.
+        #[cfg(all(
+            unix,
+            not(target_os = "macos"),
+            not(target_os = "ios"),
+            not(target_os = "android")
+        ))]
+        E::FileSystem { path, source } => {
+            use std::io::ErrorKind;
+            let about_item = path == abs || Some(path.as_path()) == abs.parent();
+            let ordinary_kind = matches!(
+                source.kind(),
+                ErrorKind::NotFound | ErrorKind::PermissionDenied
+            );
+            if about_item && ordinary_kind {
+                TrashFailure::Ordinary
+            } else {
+                TrashFailure::Unavailable
+            }
+        }
+        _ => TrashFailure::Unavailable,
+    }
 }
 
 #[cfg(test)]
@@ -139,5 +230,86 @@ pub mod fake_trash {
         }
         TRASHED.lock().unwrap().push(abs.to_path_buf());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod classify_tests {
+    use std::path::Path;
+
+    use super::{classify_trash_error, TrashFailure};
+
+    #[test]
+    fn an_unreachable_item_is_an_ordinary_failure() {
+        let p = Path::new("/nb/a.md");
+        let e = trash::Error::CouldNotAccess {
+            target: "a.md".into(),
+        };
+        assert_eq!(classify_trash_error(p, &e), TrashFailure::Ordinary);
+        assert_eq!(
+            classify_trash_error(p, &trash::Error::TargetedRoot),
+            TrashFailure::Ordinary
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_permission_errors_are_ordinary_and_unsupported_is_unavailable() {
+        let p = Path::new("/nb/a.md");
+        let denied = trash::Error::Unknown {
+            description: "`trashItemAtURL` failed: Error Domain=NSCocoaErrorDomain Code=513 \"no permission\"".into(),
+        };
+        let unsupported = trash::Error::Unknown {
+            description:
+                "`trashItemAtURL` failed: Error Domain=NSCocoaErrorDomain Code=3328 \"unsupported\""
+                    .into(),
+        };
+        assert_eq!(classify_trash_error(p, &denied), TrashFailure::Ordinary);
+        assert_eq!(
+            classify_trash_error(p, &unsupported),
+            TrashFailure::Unavailable
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_locked_and_denied_files_are_ordinary() {
+        let p = Path::new("C:\\nb\\a.md");
+        let os = |code: u32| trash::Error::Os {
+            code: code as i32,
+            description: String::new(),
+        };
+        assert_eq!(
+            classify_trash_error(p, &os(0x8007_0020)),
+            TrashFailure::Ordinary
+        );
+        assert_eq!(classify_trash_error(p, &os(5)), TrashFailure::Ordinary);
+        assert_eq!(
+            classify_trash_error(p, &os(0x8007_00CE)),
+            TrashFailure::Unavailable
+        );
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn freedesktop_errors_split_by_which_path_failed() {
+        use std::io::{Error, ErrorKind};
+        let p = Path::new("/nb/a.md");
+        let on = |path: &str, kind: ErrorKind| trash::Error::FileSystem {
+            path: path.into(),
+            source: Error::from(kind),
+        };
+        assert_eq!(
+            classify_trash_error(p, &on("/nb/a.md", ErrorKind::PermissionDenied)),
+            TrashFailure::Ordinary
+        );
+        assert_eq!(
+            classify_trash_error(p, &on("/nb", ErrorKind::PermissionDenied)),
+            TrashFailure::Ordinary
+        );
+        assert_eq!(
+            classify_trash_error(p, &on("/mnt/.Trash-1000", ErrorKind::PermissionDenied)),
+            TrashFailure::Unavailable
+        );
     }
 }

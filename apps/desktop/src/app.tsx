@@ -3318,7 +3318,7 @@ export function App() {
                 ? `Couldn't move “${pendingPermanent.title}” to ${TRASH}`
                 : `Couldn't move folder “${pendingPermanent.dir}” to ${TRASH}`
             }
-            message={`The ${TRASH} isn't available for this location. Delete ${
+            message={`The system couldn't move it to the ${TRASH}, so nothing was removed. Delete ${
               pendingPermanent.kind === "note" ? "the note" : "the folder and everything in it"
             } permanently instead? You can't undo this.`}
             confirmLabel="Delete permanently"
