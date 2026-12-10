@@ -260,7 +260,7 @@ export function ThemePicker({
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
       <div
-        className={"fnd-panel" + (slot ? " is-slot" : "")}
+        className="fnd-panel"
         role="dialog"
         aria-modal="true"
         aria-label={slot ? `Choose the ${slot} theme` : "Change theme"}
