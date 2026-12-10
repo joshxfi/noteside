@@ -3,6 +3,11 @@ name: CI
 # Quality gate in front of the release pipeline. Runs on every PR and on pushes
 # to main. The same checks AGENTS.md names as the gates: typecheck + lint +
 # format + the JS and Rust test suites, plus clippy and the web-bundle build.
+#
+# Wall time is the slowest job, so the e2e suite is sharded per engine and the
+# Rust and e2e jobs skip PRs that can't affect them. Pushes to main always run
+# everything (and are what warm the caches). The dependency audit lives in
+# audit.yml.
 
 on:
   pull_request:
@@ -18,6 +23,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which parts of the repo this PR touches. A job skipped by its `if` reports
+  # success, so a skipped job never blocks a merge.
+  changes:
+    name: Detect changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      desktop-web: ${{ steps.filter.outputs.desktop-web }}
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/ci.yml
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - tsconfig.base.json
+              - .nvmrc
+            desktop-web:
+              - *shared
+              - apps/desktop/e2e/**
+              - apps/desktop/src/**
+              - apps/desktop/index.html
+              - apps/desktop/package.json
+              - apps/desktop/playwright.config.ts
+              - apps/desktop/vite.config.ts
+              - apps/desktop/tsconfig*.json
+            rust:
+              - .github/workflows/ci.yml
+              - apps/desktop/src-tauri/**
+
   web:
     name: Typecheck, lint, format, test & build
     runs-on: ubuntu-latest
@@ -48,17 +90,28 @@ jobs:
 
   rust:
     name: Rust fmt, clippy & test
+    needs: changes
+    # `!cancelled()` so a push, where `changes` is skipped, still runs.
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-22.04 # matches the release pipeline's Linux target (webkit2gtk-4.1)
     timeout-minutes: 20
+    env:
+      # Debug info is most of target/, and target/ is most of the cache: without
+      # it the cache restores and saves in a fraction of the time.
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      - run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
-      - run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
+          # PR caches are scoped to the PR and rarely reused; main's cache is
+          # the one every branch restores from.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
@@ -68,9 +121,18 @@ jobs:
       - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 
   e2e:
-    name: Playwright e2e (web build)
+    name: e2e ${{ matrix.browser }} ${{ matrix.shard }}/3
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.desktop-web == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Chromium ≈ WebView2 (Windows), WebKit ≈ WKWebView/WebKitGTK. Each
+        # engine is its own job, so a job installs one browser and its libs.
+        browser: [chromium, webkit]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -84,41 +146,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # WebKit ≈ the macOS/Linux production webview; --with-deps pulls its system libs.
-      - run: pnpm --filter @noteside/desktop exec playwright install --with-deps chromium webkit
-      - run: pnpm e2e # turbo → desktop `playwright test`; the config starts vite on :1420
+          key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @noteside/desktop exec playwright install --with-deps ${{ matrix.browser }}
+      # The config builds the app and serves it with `vite preview` on :1420.
+      - run: pnpm --filter @noteside/desktop exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ failure() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: apps/desktop/playwright-report
           retention-days: 7
-
-  # Advisory scan for both dependency trees. Deliberately `continue-on-error`:
-  # an advisory published against a transitive dependency is not something the
-  # PR's author did, and a red wall on every unrelated PR trains people to
-  # ignore the check. It reports; make it blocking once the team wants that.
-  audit:
-    name: Dependency advisories (non-blocking)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
-    # audit-check posts its findings through the Checks API.
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --prod --audit-level=high
-      - uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          # The crate is not at the repo root (no root cargo workspace).
-          working-directory: apps/desktop/src-tauri

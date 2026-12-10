@@ -10,6 +10,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
+  // The default is half the cores, which left a 4-vCPU CI runner on 2 workers.
+  // Against the static preview build the browsers are the only real load.
+  workers: process.env.GITHUB_ACTIONS ? 4 : undefined,
   reporter: CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL: "http://localhost:1420",
@@ -22,8 +25,14 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
+  // CI serves a production build: the dev server transforms hundreds of
+  // unbundled modules on every page load, which cost ~40% of the suite's test
+  // time and half its CPU. Locally the dev server stays, so a running
+  // `pnpm dev:web` is reused and edits need no rebuild.
   webServer: {
-    command: "pnpm exec vite",
+    command: CI
+      ? "pnpm exec vite build --logLevel warn && pnpm exec vite preview --port 1420 --strictPort"
+      : "pnpm exec vite",
     url: "http://localhost:1420",
     reuseExistingServer: !CI,
     timeout: 120_000,

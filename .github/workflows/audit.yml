@@ -1,0 +1,51 @@
+name: Audit
+
+# Advisory scan for both dependency trees. It runs when a lockfile changes and
+# once a week (an advisory can land against an unchanged lockfile), not on
+# every PR: rustsec/audit-check alone took over two minutes there.
+#
+# Deliberately `continue-on-error`: an advisory published against a transitive
+# dependency is not something the PR's author did, and a red wall on every
+# unrelated PR trains people to ignore the check. It reports; make it blocking
+# once the team wants that.
+
+on:
+  pull_request:
+    paths: [pnpm-lock.yaml, apps/desktop/src-tauri/Cargo.lock, .github/workflows/audit.yml]
+  push:
+    branches: [main]
+    paths: [pnpm-lock.yaml, apps/desktop/src-tauri/Cargo.lock, .github/workflows/audit.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Dependency advisories (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    # audit-check posts its findings through the Checks API.
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # `pnpm audit` reads the lockfile and the registry; it needs no install.
+      - run: pnpm audit --prod --audit-level=high
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # The crate is not at the repo root (no root cargo workspace).
+          working-directory: apps/desktop/src-tauri
