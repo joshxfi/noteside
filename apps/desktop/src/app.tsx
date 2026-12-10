@@ -1443,6 +1443,12 @@ export function App() {
   const [refocus, setRefocus] = useState(0);
   // Bumped to move focus into the sidebar's note list (see useSidebarTree).
   const [sidebarFocus, setSidebarFocus] = useState(0);
+  // Set when the next `refocus` should land on the sidebar instead of the editor.
+  const sidebarReturn = useRef(false);
+  // Whether the pending delete was asked for from the sidebar list. If the
+  // trash then refuses it, the "delete permanently?" dialog returns there too.
+  // (Checking focus at failure time races the list's own refocus.)
+  const deleteFromList = useRef(false);
   // The open editor's command dispatch (registered via onRegisterDispatch) —
   // lets the searchable palette run editor-action commands (table ops).
   const editorDispatchRef = useRef<((cmd: Command) => void) | null>(null);
@@ -1986,10 +1992,14 @@ export function App() {
     setRefocus((r) => r + 1);
   };
   // :sidebar / Mod-Shift-e: open the sidebar if it is collapsed and move focus
-  // into the note list (the list's own effect focuses it on the token bump).
+  // into the note list. It goes through `refocus` + `sidebarReturn` (see
+  // sidebarTree below) rather than bumping the list's token directly: run from
+  // the palette, the palette's close bumps `refocus` in the same commit, and
+  // the editor's refocus effect would take focus back from the list.
   const focusSidebar = () => {
     setNavOpen(true);
-    setSidebarFocus((n) => n + 1);
+    sidebarReturn.current = true;
+    setRefocus((r) => r + 1);
   };
   // Create/delete patch the sidebar list locally — the meta (or the removal) is
   // already known, so refetching all N metas over IPC is wasted; the watcher's
@@ -2039,6 +2049,7 @@ export function App() {
       const stale = notebookChangedSince(gen);
       if (held && !stale) session.resumeAutosave();
       if (!permanent && !stale && isTrashUnavailable(e)) {
+        sidebarReturn.current = deleteFromList.current;
         setPendingPermanent({ kind: "note", id, title });
       } else flash(`delete failed: ${cleanError(e)}`, "error");
     }
@@ -2046,7 +2057,10 @@ export function App() {
 
   // Open the confirm modal for a note; the modal's confirm runs the delete.
   const requestDelete = useCallback(
-    (id: string, title: string) => setPendingDelete({ id, title }),
+    (id: string, title: string) => {
+      deleteFromList.current = false;
+      setPendingDelete({ id, title });
+    },
     [setPendingDelete],
   );
 
@@ -2363,6 +2377,7 @@ export function App() {
   // Recursive folder delete, behind a ConfirmDialog stating the note count.
   const requestFolderDelete = useCallback(
     (dir: string) => {
+      deleteFromList.current = false;
       // Open the dialog immediately with the indexed-note count, then refine it
       // with a real walk: remove_dir_all takes attachments and dotfiles too.
       const noteCount = notesRef.current.filter((n) => n.path.startsWith(dir + "/")).length;
@@ -2419,9 +2434,10 @@ export function App() {
     } catch (e) {
       const stale = notebookChangedSince(gen);
       if (heldInside && !stale) session.resumeAutosave();
-      if (!permanent && !stale && isTrashUnavailable(e))
+      if (!permanent && !stale && isTrashUnavailable(e)) {
+        sidebarReturn.current = deleteFromList.current;
         setPendingPermanent({ kind: "folder", dir });
-      else flash(`delete failed: ${cleanError(e)}`, "error");
+      } else flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -2644,9 +2660,10 @@ export function App() {
   // The sidebar tree's keyboard actions. A rename or delete started from the
   // list returns focus to the list when its dialog closes (every dialog close
   // bumps `refocus`, which would otherwise send focus to the editor), so a
-  // keyboard user can keep working down the list. `sidebarReturn` is set only
-  // by those in-app dialogs, which always close through setRefocus.
-  const sidebarReturn = useRef(false);
+  // keyboard user can keep working down the list. `sidebarReturn` is set by
+  // those in-app dialogs, which always close through setRefocus, and by
+  // focusSidebar. This parent effect runs after the editor's refocus effect,
+  // so the list's focus lands last.
   useEffect(() => {
     if (!sidebarReturn.current) return;
     sidebarReturn.current = false;
@@ -2662,6 +2679,7 @@ export function App() {
       onDelete: (id, title) => {
         sidebarReturn.current = true;
         requestDelete(id, title);
+        deleteFromList.current = true;
       },
       onFolderRename: (dir) => {
         sidebarReturn.current = true;
@@ -2670,6 +2688,7 @@ export function App() {
       onFolderDelete: (dir) => {
         sidebarReturn.current = true;
         requestFolderDelete(dir);
+        deleteFromList.current = true;
       },
       onLeave: () => setRefocus((r) => r + 1),
     }),

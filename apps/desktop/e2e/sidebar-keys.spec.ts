@@ -122,6 +122,59 @@ test.describe("sidebar keyboard navigation", () => {
     await expect(cursorRow(page)).toHaveCount(1);
   });
 
+  test("the palette's Focus the sidebar lands in the list, not back in the editor", async ({
+    page,
+  }) => {
+    await boot(page);
+    await editor(page).click();
+    await page.keyboard.press("ControlOrMeta+Shift+p");
+    await expect(page.locator(".fnd-input")).toBeFocused();
+    await page.keyboard.type("focus the sidebar");
+    await page.keyboard.press("Enter");
+    await expect(list(page)).toBeFocused();
+    await expect(cursorRow(page)).toHaveCount(1);
+  });
+
+  test(":sidebar in vim mode focuses the list", async ({ page }) => {
+    await boot(page, { vimMode: true });
+    await editor(page).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press(":");
+    const ex = page.locator(".av-exbar-input");
+    await expect(ex).toBeFocused();
+    await ex.fill("sidebar");
+    await page.keyboard.press("Enter");
+    await expect(list(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(editor(page)).toBeFocused();
+  });
+
+  test("the chord opens a collapsed sidebar and focuses it", async ({ page }) => {
+    await boot(page);
+    await editor(page).click();
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect(page.locator(".av-sidebar")).toHaveClass(/is-collapsed/);
+    await focusSidebar(page);
+    await expect(page.locator(".av-sidebar")).not.toHaveClass(/is-collapsed/);
+    await expect(cursorRow(page)).toHaveCount(1);
+  });
+
+  test("a delete the trash refuses still returns to the list after the second dialog", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("noteside:mock-trash-fails", "1"));
+    await boot(page);
+    await focusSidebar(page);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Enter"); // Move to Trash → refused
+    const panel = page.locator(".cfm-panel");
+    await expect(panel).toContainText("Couldn't move");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(list(page)).toBeFocused();
+  });
+
   test("typing letters jumps to the next matching title", async ({ page }) => {
     await boot(page);
     await focusSidebar(page);
