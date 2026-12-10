@@ -94,18 +94,21 @@ test.describe("find and replace", () => {
     const find = page.locator(".av-find-input");
     await find.fill("zebra");
     const count = page.locator(".av-find-count");
-    await expect(count).toHaveText(/\/3$/);
+    // "3 matches" with no current match, "k/3" once one is current
+    await expect(count).toHaveText(/(\/3|^3 matches)$/);
 
     const matchCase = page.getByRole("button", { name: "Match case" });
     await page.keyboard.press("Alt+c");
     await expect(matchCase).toHaveAttribute("aria-pressed", "true");
-    await expect(count).toHaveText(/\/2$/);
+    // "2 matches" with no current match, "k/2" once one is current
+    await expect(count).toHaveText(/(\/2|^2 matches)$/);
     await page.keyboard.press("Alt+w");
     await expect(page.getByRole("button", { name: "Whole word" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await expect(count).toHaveText(/\/1$/);
+    // "1 match" with no current match, "k/1" once one is current
+    await expect(count).toHaveText(/(\/1|^1 match)$/);
     // the find input still holds only what was typed
     await expect(find).toHaveValue("zebra");
 
