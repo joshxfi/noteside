@@ -64,8 +64,17 @@ import {
   serializeConfig,
   unrecognizedDirectives,
 } from "./settings";
-import { applyThemeVars, resolveThemeId, resolveThemeVars, themeById } from "./themes";
-import { ThemePicker } from "./components/theme-picker";
+import {
+  applyThemeVars,
+  bootMirror,
+  choiceFromBootMirror,
+  effectiveTheme,
+  resolveConcreteThemeId,
+  resolveThemeId,
+  SYSTEM_THEME,
+} from "./themes";
+import { usePrefersDark } from "./use-prefers-dark";
+import { ThemePicker, type ThemeSlot } from "./components/theme-picker";
 import { openExternal } from "./open-external";
 import { cleanError } from "./errors";
 import type { NotifyKind } from "./editing-session";
@@ -142,9 +151,10 @@ const BOOT_THEME_KEY = "noteside:boot-theme";
 function bootConfig(): Config {
   try {
     const raw = localStorage.getItem(BOOT_THEME_KEY);
-    const t = raw ? (JSON.parse(raw) as { id?: unknown }) : null;
-    const id = typeof t?.id === "string" ? resolveThemeId(t.id) : null;
-    if (id) return { ...CONFIG_DEFAULTS, theme: id };
+    // The slots come along too: a system user's first render must not apply
+    // (and re-mirror) the default slots over what the head script painted.
+    const choice = choiceFromBootMirror(raw ? JSON.parse(raw) : null);
+    if (choice) return { ...CONFIG_DEFAULTS, ...choice };
   } catch {
     /* corrupt mirror — defaults */
   }
@@ -1362,7 +1372,8 @@ export function App() {
   }, []);
   const [navOpen, setNavOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  // "theme" picks the theme; a slot picks the theme `system` uses for that OS mode.
+  const [themePickerOpen, setThemePickerOpen] = useState<"theme" | ThemeSlot | false>(false);
   const [notebookSwitcherOpen, setNotebookSwitcherOpen] = useState(false);
   // The open notebook's path — drives the switcher's "current" marker + no-op guard.
   const [notebookPath, setNotebookPath] = useState<string | null>(null);
@@ -1595,22 +1606,26 @@ export function App() {
   }, [s.status, s.activeId, expandFolder]);
 
   // Apply the theme: data-theme + inline palette vars + the boot-theme mirror.
-  // Keyed on cfg.theme ONLY, so font/scale key-repeat doesn't recompute the
-  // palette or re-write localStorage (see the debounced persist below).
+  // Keyed on the theme fields ONLY, so font/scale key-repeat doesn't recompute
+  // the palette or re-write localStorage (see the debounced persist below). The
+  // OS setting counts only under `theme = system`, so a fixed theme ignores it.
+  const osDark = usePrefersDark();
+  const followDark = cfg.theme === SYSTEM_THEME && osDark;
+  const themeChoice = useMemo(
+    () => ({ theme: cfg.theme, lightTheme: cfg.lightTheme, darkTheme: cfg.darkTheme }),
+    [cfg.theme, cfg.lightTheme, cfg.darkTheme],
+  );
   useEffect(() => {
     const r = document.documentElement;
-    const theme = themeById(cfg.theme);
+    const theme = effectiveTheme(themeChoice, followDark);
     if (r.getAttribute("data-theme") !== theme.mode) r.setAttribute("data-theme", theme.mode);
     applyThemeVars(r, theme);
     try {
-      localStorage.setItem(
-        BOOT_THEME_KEY,
-        JSON.stringify({ id: theme.id, mode: theme.mode, vars: resolveThemeVars(theme) }),
-      );
+      localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(bootMirror(themeChoice, followDark)));
     } catch {
       /* private mode / quota — cosmetic only */
     }
-  }, [cfg.theme]);
+  }, [themeChoice, followDark]);
 
   // Apply font/size/scale CSS vars. These change on every zoom key-repeat, so
   // they must NOT drag the palette recompute or the localStorage write along.
@@ -1817,10 +1832,15 @@ export function App() {
         // (or any unknown id) to a canonical theme id so raw comparisons (e.g.
         // the picker's is-current marker) work and the store converges.
         const theme = typeof stored.theme === "string" ? resolveThemeId(stored.theme) : null;
+        // The system slots must name a real theme; anything else keeps the default.
+        const slot = (v: unknown, fallback: string) =>
+          (typeof v === "string" && resolveConcreteThemeId(v)) || fallback;
         setCfg((c) => ({
           ...c,
           ...stored,
           theme: theme ?? c.theme,
+          lightTheme: slot(stored.lightTheme, c.lightTheme),
+          darkTheme: slot(stored.darkTheme, c.darkTheme),
           chords: sanitizeChordOverrides(stored.chords),
         }));
       } else if (last) {
@@ -2564,7 +2584,7 @@ export function App() {
     else if (c === "nav") toggleNav();
     else if (c === "focusSidebar") focusSidebar();
     else if (c === "settings") openSettings();
-    else if (c === "theme") setThemePickerOpen(true);
+    else if (c === "theme") setThemePickerOpen("theme");
     else if (c === "config") openConfig();
     else if (c === "palette") setPaletteOpen(true);
     else if (c === "commands") setCmdSearchOpen(true);
@@ -2995,13 +3015,23 @@ export function App() {
             onClose={closeSettings}
             onEditFile={openConfig}
             onShortcuts={() => openFromSettings(() => setCheatsheetOpen(true))}
-            onPickTheme={() => openFromSettings(() => setThemePickerOpen(true))}
+            onPickTheme={(slot) => openFromSettings(() => setThemePickerOpen(slot ?? "theme"))}
           />
         )}
         {themePickerOpen && (
           <ThemePicker
-            current={cfg.theme}
-            onCommit={(id) => setCfgPatch({ theme: id })}
+            choice={themeChoice}
+            prefersDark={osDark}
+            slot={themePickerOpen === "theme" ? undefined : themePickerOpen}
+            onCommit={(id) =>
+              setCfgPatch(
+                themePickerOpen === "light"
+                  ? { lightTheme: id }
+                  : themePickerOpen === "dark"
+                    ? { darkTheme: id }
+                    : { theme: id },
+              )
+            }
             onClose={closeThemePicker}
           />
         )}

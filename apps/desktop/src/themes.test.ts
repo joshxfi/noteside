@@ -2,10 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   applyThemeVars,
   type Base16Palette,
+  bootMirror,
+  choiceFromBootMirror,
   contrast,
+  DEFAULT_DARK_THEME,
+  DEFAULT_LIGHT_THEME,
   DEFAULT_THEME,
+  effectiveTheme,
   MUTE_MIN,
+  resolveConcreteThemeId,
   resolveThemeId,
+  SYSTEM_THEME,
   schemeToPalette,
   THEME_VARS,
   type Theme,
@@ -94,6 +101,52 @@ describe("themeById + resolveThemeId", () => {
 
   it("falls back to the default theme on an unknown id", () => {
     expect(themeById("no-such-theme").id).toBe(DEFAULT_THEME);
+  });
+});
+
+describe("system theme", () => {
+  const choice = { theme: SYSTEM_THEME, lightTheme: "github-light", darkTheme: "dracula" };
+
+  it("resolves system (and auto) as a theme value but never as a slot", () => {
+    expect(resolveThemeId("system")).toBe(SYSTEM_THEME);
+    expect(resolveThemeId(" System ")).toBe(SYSTEM_THEME);
+    expect(resolveThemeId("auto")).toBe(SYSTEM_THEME);
+    expect(resolveConcreteThemeId("system")).toBeNull();
+    expect(resolveConcreteThemeId("dark")).toBe("noteside-dark");
+  });
+
+  it("picks the slot by the OS setting", () => {
+    expect(effectiveTheme(choice, false).id).toBe("github-light");
+    expect(effectiveTheme(choice, true).id).toBe("dracula");
+  });
+
+  it("ignores the OS setting and the slots for a fixed theme", () => {
+    const fixed = { ...choice, theme: "nord" };
+    expect(effectiveTheme(fixed, false).id).toBe("nord");
+    expect(effectiveTheme(fixed, true).id).toBe("nord");
+  });
+
+  it("round-trips the choice through the boot mirror", () => {
+    expect(choiceFromBootMirror(bootMirror(choice, true))).toEqual(choice);
+    // A fixed theme records no slots; the defaults fill them.
+    expect(choiceFromBootMirror(bootMirror({ ...choice, theme: "nord" }, true))).toEqual({
+      theme: "nord",
+      lightTheme: DEFAULT_LIGHT_THEME,
+      darkTheme: DEFAULT_DARK_THEME,
+    });
+  });
+
+  it("reads an old mirror, and rejects junk", () => {
+    expect(choiceFromBootMirror({ id: "dark", mode: "dark", vars: {} })?.theme).toBe(
+      "noteside-dark",
+    );
+    expect(choiceFromBootMirror(null)).toBeNull();
+    expect(choiceFromBootMirror({ id: 3 })).toBeNull();
+    expect(choiceFromBootMirror({ id: "no-such-theme" })).toBeNull();
+    // A slot that names system falls back to that slot's default.
+    expect(
+      choiceFromBootMirror({ id: "system", light: { id: "system" }, dark: { id: "nord" } }),
+    ).toEqual({ theme: SYSTEM_THEME, lightTheme: DEFAULT_LIGHT_THEME, darkTheme: "nord" });
   });
 });
 

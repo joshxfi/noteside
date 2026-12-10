@@ -306,8 +306,9 @@ const ALIASES: Record<string, string> = {
   dark: "noteside-dark",
 };
 
-/** The canonical theme id for a config value (id / alias / label), or null if unknown. */
-export function resolveThemeId(val: string): string | null {
+/** The canonical CONCRETE theme id for a value (id / alias / label), or null if
+ *  unknown. Never "system": a light-theme or dark-theme slot needs a real theme. */
+export function resolveConcreteThemeId(val: string): string | null {
   const n = val.trim().toLowerCase().replace(/\s+/g, "-");
   if (ALIASES[n]) return ALIASES[n];
   if (THEMES.some((t) => t.id === n)) return n;
@@ -315,7 +316,16 @@ export function resolveThemeId(val: string): string | null {
   return byLabel ? byLabel.id : null;
 }
 
-/** Look up a theme by id (resolving aliases); falls back to the default light theme. */
+/** The canonical value for `set theme = …`: a concrete theme id, or
+ *  SYSTEM_THEME for "system" (and its "auto" spelling). Null if unknown. */
+export function resolveThemeId(val: string): string | null {
+  const n = val.trim().toLowerCase();
+  if (n === SYSTEM_THEME || n === "auto") return SYSTEM_THEME;
+  return resolveConcreteThemeId(val);
+}
+
+/** Look up a concrete theme by id (resolving aliases); falls back to the default
+ *  light theme. It does not resolve "system": use effectiveTheme for a config. */
 export function themeById(id: string): Theme {
   const resolved = ALIASES[id] ?? id;
   return THEMES.find((t) => t.id === resolved) ?? THEMES[0];
@@ -323,3 +333,66 @@ export function themeById(id: string): Theme {
 
 /** The default theme id (today's Noteside light look). */
 export const DEFAULT_THEME = "noteside-light";
+
+/** `set theme = system` follows the OS light or dark setting
+ *  (prefers-color-scheme), painting `lightTheme` or `darkTheme`. */
+export const SYSTEM_THEME = "system";
+export const DEFAULT_LIGHT_THEME = "noteside-light";
+export const DEFAULT_DARK_THEME = "noteside-dark";
+
+/** The theme fields of a Config. */
+export interface ThemeChoice {
+  theme: string;
+  lightTheme: string;
+  darkTheme: string;
+}
+
+/** The concrete theme a config paints with. `prefersDark` is the OS setting,
+ *  which matters only when the config follows the system. */
+export function effectiveTheme(c: ThemeChoice, prefersDark: boolean): Theme {
+  if (c.theme !== SYSTEM_THEME) return themeById(c.theme);
+  return themeById(prefersDark ? c.darkTheme : c.lightTheme);
+}
+
+// ── the boot mirror ──────────────────────────────────────────────────────
+// localStorage["noteside:boot-theme"]: what index.html's head script paints
+// before the config store loads. A system config carries both slots' paint, and
+// the head script picks one by prefers-color-scheme; the top-level mode/vars are
+// the paint at write time, for a webview without matchMedia.
+export interface BootPaint {
+  id: string;
+  mode: "light" | "dark";
+  vars: Record<string, string>;
+}
+export interface BootMirror extends BootPaint {
+  light?: BootPaint;
+  dark?: BootPaint;
+}
+
+const bootPaint = (t: Theme): BootPaint => ({ id: t.id, mode: t.mode, vars: resolveThemeVars(t) });
+
+export function bootMirror(c: ThemeChoice, prefersDark: boolean): BootMirror {
+  const now = bootPaint(effectiveTheme(c, prefersDark));
+  if (c.theme !== SYSTEM_THEME) return now;
+  return {
+    ...now,
+    id: SYSTEM_THEME,
+    light: bootPaint(themeById(c.lightTheme)),
+    dark: bootPaint(themeById(c.darkTheme)),
+  };
+}
+
+/** The theme choice a stored mirror records, or null if it holds none. */
+export function choiceFromBootMirror(raw: unknown): ThemeChoice | null {
+  if (!raw || typeof raw !== "object") return null;
+  const m = raw as { id?: unknown; light?: { id?: unknown }; dark?: { id?: unknown } };
+  const theme = typeof m.id === "string" ? resolveThemeId(m.id) : null;
+  if (!theme) return null;
+  const slot = (p: { id?: unknown } | undefined, fallback: string) =>
+    (typeof p?.id === "string" && resolveConcreteThemeId(p.id)) || fallback;
+  return {
+    theme,
+    lightTheme: slot(m.light, DEFAULT_LIGHT_THEME),
+    darkTheme: slot(m.dark, DEFAULT_DARK_THEME),
+  };
+}

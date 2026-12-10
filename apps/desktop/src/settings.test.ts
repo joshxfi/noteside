@@ -17,6 +17,8 @@ describe("config serialize/parse round-trip", () => {
   it("round-trips a fully customized config", () => {
     const cfg: Config = {
       theme: "catppuccin-mocha",
+      lightTheme: "github-light",
+      darkTheme: "nord",
       editorFont: "spectral",
       fontSize: 22,
       lineHeight: 1.9,
@@ -43,6 +45,54 @@ describe("config serialize/parse round-trip", () => {
       relativeNumbers: CONFIG_DEFAULTS.relativeNumbers,
       cursor: CONFIG_DEFAULTS.cursor,
       cursorBlink: CONFIG_DEFAULTS.cursorBlink,
+    });
+  });
+
+  describe("system theme", () => {
+    it("round-trips theme = system with both slots", () => {
+      const cfg: Config = {
+        ...CONFIG_DEFAULTS,
+        theme: "system",
+        lightTheme: "rose-pine-dawn",
+        darkTheme: "kanagawa",
+      };
+      const text = serializeConfig(cfg);
+      expect(text).toMatch(/^set theme\s*=\s*system$/m);
+      expect(text).toMatch(/^set light-theme\s*=\s*rose-pine-dawn$/m);
+      expect(text).toMatch(/^set dark-theme\s*=\s*kanagawa$/m);
+      expect(parseConfig(text, CONFIG_DEFAULTS)).toEqual(cfg);
+      expect(serializeConfig(parseConfig(text, CONFIG_DEFAULTS))).toBe(text);
+    });
+
+    it("accepts labels and aliases in the slots, and auto for system", () => {
+      const c = parseConfig(
+        "set theme = auto\nset light-theme = GitHub Light\nset dark-theme = dark",
+        CONFIG_DEFAULTS,
+      );
+      expect(c.theme).toBe("system");
+      expect(c.lightTheme).toBe("github-light");
+      expect(c.darkTheme).toBe("noteside-dark");
+      expect(c.extraLines).toEqual([]);
+    });
+
+    it("keeps a slot it can't resolve as written, and never stores system in one", () => {
+      const c = parseConfig(
+        "set light-theme = system\nset dark-theme = no-such-theme",
+        CONFIG_DEFAULTS,
+      );
+      expect(c.lightTheme).toBe(CONFIG_DEFAULTS.lightTheme);
+      expect(c.darkTheme).toBe(CONFIG_DEFAULTS.darkTheme);
+      expect(unrecognizedDirectives(c)).toEqual([
+        "set light-theme = system",
+        "set dark-theme = no-such-theme",
+      ]);
+    });
+
+    it("reads a config written before the slots existed with the default slots", () => {
+      const c = parseConfig("set theme = dracula", CONFIG_DEFAULTS);
+      expect(c.theme).toBe("dracula");
+      expect(c.lightTheme).toBe("noteside-light");
+      expect(c.darkTheme).toBe("noteside-dark");
     });
   });
 

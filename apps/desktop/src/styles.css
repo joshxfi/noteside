@@ -2391,6 +2391,20 @@ body {
   overflow-y: auto;
   padding: 2px 6px 6px;
 }
+/* theme-picker: the System row above both columns (follows the OS setting) */
+.thm-system {
+  flex: none;
+  padding: 6px 6px 4px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.thm-pair {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--ink-mute);
+}
 .git-modified {
   color: oklch(0.64 0.12 64);
 }

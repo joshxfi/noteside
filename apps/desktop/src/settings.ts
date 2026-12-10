@@ -2,7 +2,13 @@
 // The SettingsPanel component lives in components/settings-panel.tsx and consumes
 // the metadata + helpers exported here. The full color palette is owned by the
 // theme (themes.ts) — there is no separate accent knob.
-import { DEFAULT_THEME, resolveThemeId } from "./themes";
+import {
+  DEFAULT_DARK_THEME,
+  DEFAULT_LIGHT_THEME,
+  DEFAULT_THEME,
+  resolveConcreteThemeId,
+  resolveThemeId,
+} from "./themes";
 import { isSafeChord } from "./shortcut";
 
 export interface FontOption {
@@ -13,8 +19,13 @@ export interface FontOption {
 }
 
 export interface Config {
-  /** A theme id from themes.ts (e.g. "noteside-dark", "catppuccin-mocha"). */
+  /** A theme id from themes.ts (e.g. "noteside-dark", "catppuccin-mocha"), or
+   *  "system" to follow the OS light or dark setting. */
   theme: string;
+  /** The theme "system" paints while the OS is light. Always a concrete id. */
+  lightTheme: string;
+  /** The theme "system" paints while the OS is dark. Always a concrete id. */
+  darkTheme: string;
   editorFont: string;
   fontSize: number;
   lineHeight: number;
@@ -77,6 +88,8 @@ export const ESC_PRESETS = [{ label: "Esc", value: "" }];
 
 export const CONFIG_DEFAULTS: Config = {
   theme: DEFAULT_THEME,
+  lightTheme: DEFAULT_LIGHT_THEME,
+  darkTheme: DEFAULT_DARK_THEME,
   editorFont: "newsreader",
   fontSize: 19,
   lineHeight: 1.75,
@@ -154,6 +167,8 @@ export function serializeConfig(c: Config): string {
   L.push("");
   L.push(C.appearance);
   L.push(`set theme        = ${c.theme}`);
+  L.push(`set light-theme  = ${c.lightTheme}`);
+  L.push(`set dark-theme   = ${c.darkTheme}`);
   L.push(`set sidebar-width = ${c.sidebarWidth}`);
   L.push("");
   L.push(C.typography);
@@ -246,6 +261,11 @@ export function parseConfig(text: string, base: Config): Config {
         if (id) c.theme = id;
         else if (/dark/i.test(val)) c.theme = "noteside-dark";
         else if (/light/i.test(val)) c.theme = "noteside-light";
+        else known = false;
+      } else if (key === "light-theme" || key === "dark-theme") {
+        // A slot needs a real theme: "system" here would follow itself.
+        const id = resolveConcreteThemeId(val);
+        if (id) c[key === "light-theme" ? "lightTheme" : "darkTheme"] = id;
         else known = false;
       } else if (key === "editor-font") {
         const id = matchFont(EDITOR_FONTS, val);

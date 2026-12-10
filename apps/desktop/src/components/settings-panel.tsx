@@ -10,7 +10,8 @@ import {
   TAB_WIDTH_MAX,
   TAB_WIDTH_MIN,
 } from "../settings";
-import { previewGradient, themeById } from "../themes";
+import { previewGradient, SYSTEM_THEME, type Theme, themeById } from "../themes";
+import { systemGradient, type ThemeSlot } from "./theme-picker";
 import { DOWNLOAD_PAGE, type UpdateCheck } from "../check-update";
 import { openExternal } from "../open-external";
 import { useAppVersion } from "../use-app-version";
@@ -113,6 +114,34 @@ function Stepper({
   );
 }
 
+/** The theme rows' control: a preview chip and the theme's name. */
+function ThemeButton({
+  chip,
+  label,
+  onClick,
+}: {
+  chip: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="set-editfile"
+      style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
+      onClick={onClick}
+    >
+      <span className="thm-chip" aria-hidden="true" style={{ background: chip }} />
+      {label}&nbsp;→
+    </button>
+  );
+}
+
+const SlotButton = ({ theme, onClick }: { theme: Theme; onClick: () => void }) => (
+  <ThemeButton chip={previewGradient(theme)} label={theme.label} onClick={onClick} />
+);
+
 export interface SettingsPanelProps {
   cfg: Config;
   setCfg: (patch: Partial<Config>) => void;
@@ -123,7 +152,8 @@ export interface SettingsPanelProps {
   onClose: () => void;
   onEditFile: () => void;
   onShortcuts: () => void;
-  onPickTheme: () => void;
+  /** Open the theme picker; with a slot, for the theme System uses in that mode. */
+  onPickTheme: (slot?: ThemeSlot) => void;
 }
 
 export function SettingsPanel({
@@ -249,6 +279,8 @@ export function SettingsPanel({
   // so hiding a row (the vim-only ones when vim is off) keeps j/k in step.
   const cycles = {
     theme: () => onPickTheme(), // opens the live-preview picker
+    lightTheme: () => onPickTheme("light"),
+    darkTheme: () => onPickTheme("dark"),
     editorFont: (d: number) => cycleList(EDITOR_FONTS, cfg.editorFont, "editorFont", d),
     fontSize: (d: number) => setCfg({ fontSize: Math.max(16, Math.min(28, cfg.fontSize + d)) }),
     uiScale: (d: number) =>
@@ -273,8 +305,10 @@ export function SettingsPanel({
     about: onAboutAction, // check for updates / open downloads
   } satisfies Record<string, (d: number) => void>;
   type RowKey = keyof typeof cycles;
+  const following = cfg.theme === SYSTEM_THEME;
   const visible: RowKey[] = [
     "theme",
+    ...(following ? (["lightTheme", "darkTheme"] as const) : []),
     "editorFont",
     "fontSize",
     "uiScale",
@@ -291,8 +325,12 @@ export function SettingsPanel({
   // off from the config buffer while the panel is open).
   const cur = Math.min(focus, visible.length - 1);
 
-  const currentTheme = themeById(cfg.theme);
-  const themeChip = previewGradient(currentTheme);
+  const lightSlot = themeById(cfg.lightTheme);
+  const darkSlot = themeById(cfg.darkTheme);
+  const themeChip = following
+    ? systemGradient(lightSlot, darkSlot)
+    : previewGradient(themeById(cfg.theme));
+  const themeLabel = following ? "System" : themeById(cfg.theme).label;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Tab cycles inside the panel (from the custom-keys input too); escaping to
@@ -359,19 +397,34 @@ export function SettingsPanel({
             focus={cur}
             setFocus={setFocus}
             label="Theme"
-            hint="preview & pick a palette"
+            hint={
+              following ? "follows your system's light or dark setting" : "preview & pick a palette"
+            }
           >
-            <button
-              type="button"
-              tabIndex={-1}
-              className="set-editfile"
-              style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
-              onClick={onPickTheme}
-            >
-              <span className="thm-chip" aria-hidden="true" style={{ background: themeChip }} />
-              {currentTheme.label}&nbsp;→
-            </button>
+            <ThemeButton chip={themeChip} label={themeLabel} onClick={() => onPickTheme()} />
           </Row>
+          {following && (
+            <>
+              <Row
+                idx={idx("lightTheme")}
+                focus={cur}
+                setFocus={setFocus}
+                label="Light theme"
+                hint="when your system is light"
+              >
+                <SlotButton theme={lightSlot} onClick={() => onPickTheme("light")} />
+              </Row>
+              <Row
+                idx={idx("darkTheme")}
+                focus={cur}
+                setFocus={setFocus}
+                label="Dark theme"
+                hint="when your system is dark"
+              >
+                <SlotButton theme={darkSlot} onClick={() => onPickTheme("dark")} />
+              </Row>
+            </>
+          )}
 
           <div className="set-sec">Typography</div>
           {/* Drawn from the same CSS vars as the editor, so it updates live while
