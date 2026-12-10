@@ -207,7 +207,14 @@ export function FindBar(props: {
 
   const countText = invalid
     ? "invalid regex"
-    : (message ?? (counts[1] === 0 ? (query ? "0" : "") : `${counts[0] || "–"}/${counts[1]}`));
+    : (message ??
+      (counts[1] === 0
+        ? query
+          ? "No matches"
+          : ""
+        : counts[0]
+          ? `${counts[0]}/${counts[1]}`
+          : `${counts[1]} ${counts[1] === 1 ? "match" : "matches"}`));
 
   return (
     <div className="av-find" onKeyDown={onBarKeyDown}>
