@@ -153,12 +153,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Cache the browser binaries; the lockfile hash busts it on a Playwright bump.
+      # Playwright downloads a browser build per Ubuntu release, so the key names
+      # the runner image ($ImageOS, e.g. ubuntu24): a WebKit cached on 26.04
+      # fails to launch on 24.04. The lockfile hash busts it on a Playwright bump.
+      - name: Runner image
+        id: image
+        run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ matrix.browser }}-${{ steps.image.outputs.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm --filter @noteside/desktop exec playwright install --with-deps ${{ matrix.browser }}
       # The config builds the app and serves it with `vite preview` on :1420.
       - run: pnpm --filter @noteside/desktop exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
