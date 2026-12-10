@@ -10,7 +10,8 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Markdown } from "@tiptap/markdown";
 import { Marked, type marked } from "marked";
-import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
+import { Heading } from "@tiptap/extension-heading";
+import { ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { mathExtensions } from "./math";
 import { MathEditing } from "./math-editor";
 import { Chords, type ChordsOptions } from "./chords";
@@ -95,6 +96,30 @@ const BoundOrderedList = OrderedList.extend({
     return out && !("mark" in out) ? fillEmptyItems(out) : out;
   },
 });
+/** An empty item saves as a bare marker (`-`, `1.`). The stock renderer wrote
+ *  `- `, and marked reads a list whose first line is `- ` as the text "- ",
+ *  so a list holding one empty bullet reopened as a paragraph (and saved next
+ *  time as `\- `). A bare marker parses as an empty item everywhere. */
+const EMPTY_ITEM_LINE = /^((?:[-*+]|[0-9]+[.)]))[ \t]+(?=\n|$)/;
+const stockListItemRender = ListItem.config.renderMarkdown!;
+const NsListItem = ListItem.extend({
+  renderMarkdown(node, h, ctx) {
+    const out = stockListItemRender.call(this, node, h, ctx);
+    return typeof out === "string" ? out.replace(EMPTY_ITEM_LINE, "$1") : out;
+  },
+});
+
+/** A heading is one line in markdown, so a hard break inside one saves as a
+ *  space. The stock renderer wrote the break (`# a  \nb`), which reopened as a
+ *  heading and a separate paragraph. */
+const stockHeadingRender = Heading.config.renderMarkdown!;
+const NsHeading = Heading.extend({
+  renderMarkdown(node, h, ctx) {
+    const out = stockHeadingRender.call(this, node, h, ctx);
+    return typeof out === "string" ? out.replace(/[ \t]*\\?\n[ \t]*/g, " ") : out;
+  },
+});
+
 const BoundTaskList = TaskList.extend({
   markdownTokenizer: boundTaskList(TaskList.config.markdownTokenizer!),
 });
@@ -129,8 +154,14 @@ export function markdownExtensions(opts?: {
       orderedList: false,
       // Re-added below with block-marker escapes on save (paragraph.ts).
       paragraph: false,
+      // Re-added below: an empty item saves as a bare marker (NsListItem).
+      listItem: false,
+      // Re-added below: a hard break saves as a space (NsHeading).
+      heading: false,
     }),
     NsParagraph,
+    NsListItem,
+    NsHeading,
     NsCode,
     NsLink.configure({
       openOnClick: false,

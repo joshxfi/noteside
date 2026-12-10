@@ -348,11 +348,9 @@ describe("block fidelity", () => {
       expect(listItems(ser(parse("- [ ]\n- [ ] b")))).toBe(2);
     });
 
-    // Known, separate bug (not the ordered-list parse gap): the bullet parse
-    // already keeps the empty item, but it is WRITTEN as `- ` with a trailing
-    // space, and `- \n- b` reopens as paragraph text `- ` plus a one-item
-    // list. Flip to `it` when the bullet serializer is fixed.
-    it.fails("an empty bullet item keeps 2 items", () => {
+    // An empty item is written as a bare `-` (NsListItem): `- \n- b` reopened
+    // as paragraph text `- ` plus a one-item list.
+    it("an empty bullet item keeps 2 items", () => {
       expect(listItems(ser(parse("-\n- b")))).toBe(2);
     });
   });
@@ -396,5 +394,44 @@ describe("unsupported syntax survives", () => {
     const out = ser(parse("See [x][r].\n\n[r]: https://e.com"));
     expect(out).toContain("[r]: https://e.com");
     expect(ser(parse(out))).toBe(out);
+  });
+});
+
+describe("empty list items and heading breaks", () => {
+  const item = (...blocks: JSONContent[]): JSONContent => ({
+    type: "listItem",
+    content: blocks.length ? blocks : [{ type: "paragraph" }],
+  });
+  const ul = (...items: JSONContent[]): JSONContent => ({ type: "bulletList", content: items });
+  const ol = (...items: JSONContent[]): JSONContent => ({
+    type: "orderedList",
+    attrs: { start: 1 },
+    content: items,
+  });
+
+  it("keeps a list whose only item is empty", () => {
+    expect(ser(doc(ul(item())))).toBe("-");
+    survives(doc(ul(item())));
+    survives(doc(ul(item(), item()), p("after")));
+    survives(doc(ol(item())));
+    survives(doc({ type: "blockquote", content: [ul(item())] }));
+  });
+
+  it("keeps an empty last item and is a fixed point", () => {
+    const d = doc(ul(item(p("x")), item()));
+    survives(d);
+    const once = ser(d);
+    expect(ser(parse(once))).toBe(once);
+  });
+
+  it("saves a hard break in a heading as a space instead of splitting it", () => {
+    const h = (...inl: JSONContent[]): JSONContent => ({
+      type: "heading",
+      attrs: { level: 2 },
+      content: inl,
+    });
+    const t = (text: string): JSONContent => ({ type: "text", text });
+    expect(ser(doc(h(t("a"), BR, t("b"))))).toBe("## a b");
+    expect(parse("## a b")).toEqual(doc(h(t("a b"))));
   });
 });
