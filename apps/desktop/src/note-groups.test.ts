@@ -320,7 +320,10 @@ describe("sidebar tree keys", () => {
   // 0 [journal] · 1 night · 2 morning · 3 [work] · 4 [work/projects] · 5 roadmap
   // · 6 divider · 7 keymap · 8 welcome
   const rows = buildSidebarRows(notes, [], new Set());
-  const key = (k: string, mods: { shiftKey?: boolean; ctrlKey?: boolean } = {}) => ({
+  const key = (
+    k: string,
+    mods: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {},
+  ) => ({
     key: k,
     ...mods,
   });
@@ -377,11 +380,20 @@ describe("sidebar tree keys", () => {
     expect(treeKey(rows, 0, key(" "), 10)).toEqual({ kind: "toggle", dir: "journal" });
   });
 
-  it("F2 renames, Delete and Backspace delete, Esc leaves, chords pass through", () => {
+  it("F2 renames, Delete and Mod-Backspace delete, Esc leaves, chords pass through", () => {
     expect(treeKey(rows, 7, key("F2"), 10)).toEqual({ kind: "rename", row: rows[7] });
     expect(treeKey(rows, 0, key("F2"), 10)).toEqual({ kind: "rename", row: rows[0] });
     expect(treeKey(rows, 7, key("Delete"), 10)).toEqual({ kind: "delete", row: rows[7] });
-    expect(treeKey(rows, 0, key("Backspace"), 10)).toEqual({ kind: "delete", row: rows[0] });
+    // a plain Backspace also corrects a type-ahead, so it never deletes
+    expect(treeKey(rows, 0, key("Backspace"), 10)).toBeNull();
+    expect(treeKey(rows, 0, key("Backspace", { metaKey: true }), 10)).toEqual({
+      kind: "delete",
+      row: rows[0],
+    });
+    expect(treeKey(rows, 0, key("Backspace", { ctrlKey: true }), 10)).toEqual({
+      kind: "delete",
+      row: rows[0],
+    });
     expect(treeKey(rows, 7, key("Escape"), 10)).toEqual({ kind: "leave" });
     expect(treeKey(rows, 7, key("ArrowDown", { ctrlKey: true }), 10)).toBeNull();
     expect(treeKey(rows, 7, key("F10", { shiftKey: true }), 10)).toBeNull(); // the menu key

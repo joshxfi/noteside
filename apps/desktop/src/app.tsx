@@ -911,6 +911,17 @@ function useSidebarTree(
           if (hit >= 0) move(hit);
           return;
         }
+        // Backspace corrects the type-ahead instead of deleting a note (only
+        // Delete and Mod-Backspace delete; see treeKey).
+        if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          const buf = typed.current;
+          if (performance.now() - buf.at < TYPEAHEAD_MS) {
+            buf.text = buf.text.slice(0, -1);
+            buf.at = performance.now();
+          }
+          return;
+        }
         const page = Math.max(1, Math.floor(list.clientHeight / 52) - 1);
         const intent = treeKey(all, at, e, page);
         if (!intent) return;

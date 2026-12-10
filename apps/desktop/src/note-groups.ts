@@ -258,8 +258,9 @@ export type TreeIntent =
  *  move; → expands a collapsed header or steps onto an open header's first
  *  note; ← collapses an open header or steps from a nested note to its header;
  *  Enter opens a note (focus moves to the editor) or toggles a header; Space
- *  opens a note but stays in the list; F2 renames; Delete/Backspace asks to
- *  delete; Esc leaves. Null for keys the tree doesn't handle (chords pass
+ *  opens a note but stays in the list; F2 renames; Delete or Mod-Backspace
+ *  (Finder's Move to Trash) asks to delete, never a plain Backspace, which
+ *  also corrects type-ahead; Esc leaves. Null for keys the tree doesn't handle (chords pass
  *  through to the app). `page` is the PageUp/PageDown distance in rows. */
 export function treeKey(
   rows: SidebarRow[],
@@ -267,7 +268,11 @@ export function treeKey(
   e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean },
   page: number,
 ): TreeIntent | null {
-  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && !e.shiftKey && e.key === "Backspace" && rows[at]) {
+    return { kind: "delete", row: rows[at] };
+  }
+  if (mod || e.altKey) return null;
   if (e.key === "Escape") return { kind: "leave" };
   if (rows.length === 0) return null;
   const row = at >= 0 && at < rows.length ? rows[at] : undefined;
@@ -313,7 +318,6 @@ export function treeKey(
     case "F2":
       return e.shiftKey ? null : { kind: "rename", row };
     case "Delete":
-    case "Backspace":
       return { kind: "delete", row };
   }
   return null;
