@@ -24,6 +24,36 @@ test.describe("system theme", () => {
     await expect(page.locator('.av-cm .tiptap[data-probe="1"]')).toHaveCount(1);
   });
 
+  test("a reload paints the slot the OS asks for from the first frame", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await boot(page, { theme: "system", darkTheme: "dracula" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect.poll(() => paperVar(page)).not.toBe(""); // the mirror now holds both slots
+
+    // Record every data-theme write from before the head script runs.
+    await page.addInitScript(() => {
+      const seen: (string | null)[] = [];
+      (window as unknown as { seen: typeof seen }).seen = seen;
+      new MutationObserver((records) => {
+        for (const r of records) seen.push((r.target as Element).getAttribute("data-theme"));
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });
+    });
+    const seen = () => page.evaluate(() => (window as unknown as { seen: (string | null)[] }).seen);
+
+    // The OS turned light between launches: no dark frame on the way up.
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.reload();
+    await page.locator(".av-editor").waitFor();
+    expect((await seen())[0]).toBe("light");
+    expect(await seen()).not.toContain("dark");
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.reload();
+    await page.locator(".av-editor").waitFor();
+    expect((await seen())[0]).toBe("dark");
+    expect(await seen()).not.toContain("light");
+  });
+
   test("a fixed theme ignores the OS setting", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await boot(page, { theme: "light" });
