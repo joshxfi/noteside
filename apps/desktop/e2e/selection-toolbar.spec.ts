@@ -137,6 +137,23 @@ test.describe("selection toolbar", () => {
     await expect(shown(page)).toHaveCount(0);
   });
 
+  test("a find match selected by F3 doesn't show it", async ({ page }) => {
+    await boot(page);
+    await noteWithLine(page, "needle in a haystack");
+    await page.keyboard.press("ControlOrMeta+f");
+    await page.locator(".av-find-input").fill("needle");
+    await page.keyboard.press("Escape");
+    await content(page)
+      .locator("p")
+      .first()
+      .click({ position: { x: 4, y: 4 } });
+    await page.waitForTimeout(700); // past the arm window
+    await page.keyboard.press("F3");
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("needle");
+    await page.waitForTimeout(400);
+    await expect(shown(page)).toHaveCount(0);
+  });
+
   test("vim: never in normal or visual mode", async ({ page }) => {
     await boot(page, { vimMode: true });
     await noteWithLine(page, "vim words here");

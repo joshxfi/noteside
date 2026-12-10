@@ -246,6 +246,13 @@ describe("turn into: the shapes", () => {
     expect(turnIntoTr(all, "paragraph")).toEqual({ error: "unsupported" });
   });
 
+  it("a callout holding a divider swaps wrappers but won't unwrap", () => {
+    const state = stateOf("> [!NOTE]\n> alpha\n>\n> ---");
+    expect(turnIntoTr(state, "paragraph")).toEqual({ error: "unsupported" });
+    expect(turnIntoTr(state, "bulletList")).toEqual({ error: "unsupported" });
+    expect(run(state, "blockquote")).toBe("> alpha\n>\n> ---");
+  });
+
   it("a node selection (the grip) converts the whole block", () => {
     const doc = docOf("- alpha\n- two\n\nafter");
     const state = EditorState.create({ doc, selection: NodeSelection.create(doc, 0) });

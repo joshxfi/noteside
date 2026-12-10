@@ -76,6 +76,8 @@ const SHIFT_NAV = new Set([
  *  (pointer). */
 const KEY_SETTLE_MS = 250;
 const POINTER_SETTLE_MS = 60;
+/** How long a gesture keeps the bar armed for the selection change it causes. */
+const ARM_MS = 500;
 
 /** Alt-F10's way in, per view. */
 const focusers = new WeakMap<EditorView, () => boolean>();
@@ -110,7 +112,13 @@ export const SelectionToolbar = Extension.create<SelectionToolbarOptions>({
     const options = this.options;
     // Shared between the plugin view (which owns the DOM) and the keydown
     // prop below.
-    const ui: { armed: false | "pointer" | "key"; visible: boolean; hide: () => void } = {
+    const ui: {
+      armed: false | "pointer" | "key";
+      armedAt: number;
+      visible: boolean;
+      hide: () => void;
+    } = {
+      armedAt: 0,
       armed: false,
       visible: false,
       hide: () => {},
@@ -131,8 +139,10 @@ export const SelectionToolbar = Extension.create<SelectionToolbarOptions>({
             // copies the selection the bar is over.
             const mod = e.metaKey || e.ctrlKey;
             const vertical = e.key === "ArrowUp" || e.key === "ArrowDown";
-            if (e.shiftKey && SHIFT_NAV.has(e.key) && !(mod && vertical)) ui.armed = "key";
-            else if (!mod && !e.altKey && e.key !== "Shift") ui.armed = false;
+            if (e.shiftKey && SHIFT_NAV.has(e.key) && !(mod && vertical)) {
+              ui.armed = "key";
+              ui.armedAt = Date.now();
+            } else if (!mod && !e.altKey && e.key !== "Shift") ui.armed = false;
             return false;
           },
         },
@@ -336,6 +346,7 @@ export const SelectionToolbar = Extension.create<SelectionToolbarOptions>({
             if (!pressing) return;
             pressing = false;
             ui.armed = "pointer";
+            ui.armedAt = Date.now();
             schedule();
           };
           // Focus leaving the text for anywhere but the bar hides it.
@@ -406,7 +417,9 @@ export const SelectionToolbar = Extension.create<SelectionToolbarOptions>({
               }
               if (selChanged) {
                 hide();
-                if (ui.armed && !pressing) schedule();
+                // Only a change that follows the gesture closely: a chord the
+                // keydown prop never sees (F3, Mod-z) must not show it.
+                if (ui.armed && !pressing && Date.now() - ui.armedAt < ARM_MS) schedule();
                 return;
               }
               // The doc changed under a selection that stayed put (Bold).

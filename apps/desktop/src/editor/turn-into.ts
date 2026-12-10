@@ -11,9 +11,9 @@
 // A range widens to sibling units, the way block-ops.ts moves blocks.
 //
 // Rules a user would notice, each pinned by a test:
-// - A list turned into another list kind retypes the WHOLE list (a markdown
-//   `-` list next to another `-` list reopens as one list, so converting a
-//   single item would not survive a save).
+// - A list turned into another list kind retypes the WHOLE list. A list's
+//   kind belongs to the list in markdown, and one numbered item cut out of a
+//   bullet list would leave three lists where the user saw one.
 // - A list item turned into text, a heading, a quote or code splits its list
 //   around the result; numbering continues in the part after it.
 // - Quote and callout swap their wrapper and keep their content.

@@ -172,4 +172,18 @@ test.describe("grip block menu", () => {
     await page.getByRole("menuitem", { name: /Delete/ }).click();
     await expect(paras).toHaveText(["two", "one", ""]);
   });
+
+  test("vim: the grip opens the menu and Delete hits the gripped block", async ({ page }) => {
+    await boot(page, { vimMode: true });
+    await noteWithLines(page, ["one", "two", "three"]);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".av-editor")).toHaveAttribute("data-vim-mode", "normal");
+    const paras = content(page).locator(":scope > p");
+    await clickGrip(page, paras.nth(1));
+    const menu = page.getByRole("menu", { name: "Block actions" });
+    await expect(menu).toBeVisible();
+    await expect(content(page).locator(":scope > p.ProseMirror-selectednode")).toHaveText("two");
+    await menu.getByRole("menuitem", { name: /Delete/ }).click();
+    await expect(paras).toHaveText(["one", "three", ""]);
+  });
 });
