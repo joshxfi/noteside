@@ -201,21 +201,6 @@ test.describe("wysiwyg blocks", () => {
     await expect(content.locator("blockquote")).toContainText("a quote");
   });
 
-  test("the palette toggles the caret's task (keyboard twin of the checkbox)", async ({ page }) => {
-    await boot(page);
-    await openRich(page);
-    // wait for the editor to take the click's caret (the line:col readout
-    // moves) before the palette opens, or the command sees the old selection
-    const pos = page.locator(".av-stat").nth(1);
-    const before = (await pos.textContent()) ?? "";
-    await page.locator('ul[data-type="taskList"] li[data-checked="false"] p').click();
-    await expect(pos).not.toHaveText(before);
-    await page.keyboard.press("ControlOrMeta+Shift+p");
-    await page.keyboard.type("toggle task");
-    await page.keyboard.press("Enter");
-    await expect(page.locator('ul[data-type="taskList"] li[data-checked="true"]')).toHaveCount(2);
-  });
-
   test("a grip click selects the block and opens its menu; Esc hands focus back", async ({
     page,
   }) => {

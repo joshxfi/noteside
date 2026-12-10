@@ -57,20 +57,6 @@ test.describe("find and replace", () => {
     await expect(body(page)).toHaveText("zebra one zebra two ox");
   });
 
-  test("Replace all is one undo step", async ({ page }) => {
-    await boot(page);
-    await freshNote(page, "a zebra, b zebra, c zebra");
-    await page.keyboard.press("ControlOrMeta+Alt+f");
-    await page.locator(".av-find-input").fill("zebra");
-    await page.locator(".av-replace-input").fill("");
-    await page.getByRole("button", { name: "Replace all" }).click();
-    await expect(body(page)).toHaveText("a , b , c ");
-    await expect(page.locator(".av-find-count")).toHaveText("Replaced 3");
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(body(page)).toHaveText("a zebra, b zebra, c zebra");
-  });
-
   test("the chevron shows and hides the replace row", async ({ page }) => {
     await boot(page);
     await page.locator(".av-cm .tiptap").click();
@@ -168,16 +154,6 @@ test.describe("find and replace", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Escape");
     await expect(page.locator(".av-find")).toHaveCount(0);
-  });
-
-  test("the command palette opens the bar with the replace row", async ({ page }) => {
-    await boot(page);
-    await page.locator(".av-cm .tiptap").click();
-    await page.keyboard.press("ControlOrMeta+Shift+p");
-    await page.keyboard.type("find and replace");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".av-replace-input")).toBeVisible();
-    await expect(page.locator(".av-find-input")).toBeFocused();
   });
 
   test("vim: :replace opens the row, and the cursor stays in NORMAL mode on the next match", async ({

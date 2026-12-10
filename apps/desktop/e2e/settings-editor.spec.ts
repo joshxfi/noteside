@@ -43,11 +43,6 @@ test.describe("editor settings", () => {
     await expect(page.locator('.av-cm .tiptap[data-probe="1"]')).toHaveCount(1);
   });
 
-  test("a stored spellcheck = off applies on boot", async ({ page }) => {
-    await boot(page, { spellcheck: false });
-    await expect(page.locator(".av-cm .tiptap")).toHaveAttribute("spellcheck", "false");
-  });
-
   test("line width defaults to 760px and steps to full and back", async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await boot(page);

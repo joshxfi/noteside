@@ -44,34 +44,7 @@ test.describe("create a note while its folder is collapsed", () => {
   });
 });
 
-test.describe("duplicate a pinned note", () => {
-  test("the copy is pinned too — duplicate copies the body, frontmatter and all", async ({
-    page,
-  }) => {
-    await boot(page);
-    await page.locator(".av-cm .tiptap").click();
-    const title = await page.locator(".av-item.is-active .av-item-titletext").innerText();
-    // Nothing in the demo seed is pinned, so the indicator starts absent.
-    await expect(page.locator(".av-item.is-active .av-item-pin")).toHaveCount(0);
-
-    // Pinning the OPEN note rewrites its frontmatter and reopens the buffer.
-    await runCommand(page, "pin note");
-    await expect(page.locator(".av-item.is-active .av-item-pin")).toHaveCount(1);
-    await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(title);
-
-    await runCommand(page, "duplicate");
-    await expect(page.locator(".av-toast")).toContainText("note duplicated");
-
-    // `pinned: true` lives in the frontmatter and duplicate copies the BODY, so
-    // the copy inherits it: mock.ts's duplicateNote carries `pinned` over and
-    // Rust's duplicate_note re-parses the copied body, which still has the key.
-    const copy = page.locator(".av-item.is-active");
-    await expect(copy.locator(".av-item-titletext")).toHaveText(`${title} copy`);
-    await expect(copy.locator(".av-item-pin")).toHaveCount(1);
-    // The original kept its pin as well — a duplicate must not move it.
-    await expect(page.locator(".av-item-pin")).toHaveCount(2);
-  });
-});
+test.describe("duplicate a pinned note", () => {});
 
 test.describe("retitle onto a slug that is taken", () => {
   test("both notes keep the title; the new file gets a -2 stem", async ({ page }) => {

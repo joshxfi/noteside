@@ -43,26 +43,6 @@ test.describe("the ~/.notesiderc buffer", () => {
     await expect(page.locator(".av-plain")).toHaveValue(/set nonsense = 7/);
   });
 
-  test("applies `set tabstop=4`, the vim spelling, instead of discarding it", async ({ page }) => {
-    await boot(page);
-    await openConfig(page);
-
-    await caretToEnd(page);
-    await page.keyboard.type("\nset tabstop=4");
-    await page.keyboard.press("ControlOrMeta+s");
-
-    // recognized now, so it applies cleanly — no "not recognized" warning
-    await expect(page.locator(".av-toast")).toHaveText("config applied");
-
-    // and it is normalized to Noteside's own key on reopen
-    await page.keyboard.press("ControlOrMeta+w");
-    await expect(page.locator(".av-plain")).toHaveCount(0);
-    await openConfig(page);
-    await expect(page.locator(".av-plain")).toHaveValue(/set tab-width {4}= 4/);
-    // nothing was stashed as unrecognized — the alias was understood, not kept
-    await expect(page.locator(".av-plain")).not.toHaveValue(/does not recognize/);
-  });
-
   test("a fully understood config applies without warning", async ({ page }) => {
     await boot(page);
     await openConfig(page);

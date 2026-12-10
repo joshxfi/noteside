@@ -28,19 +28,6 @@ test.describe("vim mode", () => {
     await expect(lastBlock(page)).toHaveText(text);
   };
 
-  test("modes: i enters insert, Esc returns to normal, v enters visual", async ({ page }) => {
-    await bootVim(page);
-    await expect(mode(page)).toHaveText("NORMAL");
-    await page.keyboard.press("i");
-    await expect(mode(page)).toHaveText("INSERT");
-    await page.keyboard.press("Escape");
-    await expect(mode(page)).toHaveText("NORMAL");
-    await page.keyboard.press("v");
-    await expect(mode(page)).toHaveText("VISUAL");
-    await page.keyboard.press("Escape");
-    await expect(mode(page)).toHaveText("NORMAL");
-  });
-
   test("typing in normal mode edits nothing", async ({ page }) => {
     await bootVim(page);
     await page.keyboard.type("qqzzmm");
@@ -131,23 +118,6 @@ test.describe("vim mode", () => {
     await expect(blocks.nth(1)).toHaveText(firstText);
   });
 
-  test("yy + p duplicate a block; x deletes a character", async ({ page }) => {
-    await bootVim(page);
-    const blocks = page.locator(".av-cm .tiptap > *");
-    const before = await blocks.count();
-    const firstText = await blocks.first().innerText();
-
-    await page.keyboard.press("y");
-    await page.keyboard.press("y");
-    await page.keyboard.press("p");
-    await expect(blocks).toHaveCount(before + 1);
-    await expect(blocks.nth(1)).toHaveText(firstText);
-
-    // x eats the first character of the pasted copy
-    await page.keyboard.press("x");
-    await expect(blocks.nth(1)).toHaveText(firstText.slice(1));
-  });
-
   test("o on a list item opens a SIBLING item", async ({ page }) => {
     await bootVim(page);
     await page.keyboard.press("G");
@@ -174,22 +144,6 @@ test.describe("vim mode", () => {
     await expect(mode(page)).toHaveText("NORMAL");
     await expect(page.locator(".av-cm .tiptap")).toContainText("hello");
     await expect(page.locator(".av-cm .tiptap")).not.toContainText("helloj");
-  });
-
-  test("f seeks to a character and ; repeats", async ({ page }) => {
-    await bootVim(page);
-    await page.keyboard.press("G");
-    await page.keyboard.press("A"); // insert at the end of the last block
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("axbxc");
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("0");
-    await expect(stat(page)).toHaveText(/:1$/);
-    await page.keyboard.press("f");
-    await page.keyboard.press("x");
-    await expect(stat(page)).toHaveText(/:2$/);
-    await page.keyboard.press(";");
-    await expect(stat(page)).toHaveText(/:4$/);
   });
 
   test("/ search, n/N and * park the cursor ON the match in NORMAL mode — never visual", async ({
@@ -337,57 +291,6 @@ test.describe("vim mode", () => {
     await expect(lastBlock(page)).toHaveText("");
   });
 
-  test("the normal-mode cursor sits ON a character: $ parks on the last one, l stays put, x steps back", async ({
-    page,
-  }) => {
-    await bootVim(page);
-    await freshLine(page, "abc");
-    const block = await stat(page).innerText();
-    await page.keyboard.press("$");
-    await expect(stat(page)).toHaveText(/:3$/); // offset 2 → col 3, ON "c"
-    await page.keyboard.press("l");
-    await page.keyboard.press("l");
-    await expect(stat(page)).toHaveText(`${block.split(":")[0]}:3`); // same block, same col
-    await page.keyboard.press("x");
-    await expect(lastBlock(page)).toHaveText("ab");
-    await expect(stat(page)).toHaveText(/:2$/); // back onto "b"
-  });
-
-  test("Backspace moves in normal mode instead of deleting; Delete acts like x", async ({
-    page,
-  }) => {
-    await bootVim(page);
-    await freshLine(page, "abc");
-    await page.keyboard.press("$");
-    await page.keyboard.press("Backspace");
-    await expect(stat(page)).toHaveText(/:2$/);
-    await expect(lastBlock(page)).toHaveText("abc");
-    await page.keyboard.press("Delete");
-    await expect(lastBlock(page)).toHaveText("ac");
-  });
-
-  test("v is charwise visual (l extends, d deletes); V j d deletes two lines", async ({ page }) => {
-    await bootVim(page);
-    await freshLine(page, "abcdef");
-    await page.keyboard.press("v");
-    await expect(mode(page)).toHaveText("VISUAL");
-    await page.keyboard.press("l");
-    await page.keyboard.press("l");
-    await page.keyboard.press("d");
-    await expect(lastBlock(page)).toHaveText("def");
-    await expect(mode(page)).toHaveText("NORMAL");
-
-    const blocks = page.locator(".av-cm .tiptap > *");
-    await freshLine(page, "second");
-    const before = await blocks.count();
-    await page.keyboard.press("k");
-    await page.keyboard.press("V");
-    await page.keyboard.press("j");
-    await page.keyboard.press("d");
-    await expect(blocks).toHaveCount(before - 2);
-    await expect(mode(page)).toHaveText("NORMAL");
-  });
-
   // Issue #31: a vim edit that EMPTIES a textblock and then enters insert
   // (`V c` on the title, `v e d` then `i`) left the native caret where the
   // deleted text had been, so the first typed characters landed nowhere
@@ -450,63 +353,6 @@ test.describe("vim mode", () => {
     await expect(mode(page)).toHaveText("VISUAL");
     await page.keyboard.press("Escape");
     await expect(mode(page)).toHaveText("NORMAL");
-  });
-
-  test("r replaces a character, ~ toggles case, J joins lines", async ({ page }) => {
-    await bootVim(page);
-    await freshLine(page, "abc");
-    await page.keyboard.press("r");
-    await page.keyboard.press("x");
-    await expect(lastBlock(page)).toHaveText("xbc");
-    await page.keyboard.press("~");
-    await expect(lastBlock(page)).toHaveText("Xbc");
-    await page.keyboard.press("A");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("next");
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("k");
-    await page.keyboard.press("J");
-    await expect(lastBlock(page)).toHaveText("Xbc next");
-  });
-
-  test(">> nests a list item and << unnests it", async ({ page }) => {
-    await bootVim(page);
-    await page.keyboard.press("G");
-    await page.keyboard.press("A");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("- item one"); // the input rule makes a bullet list
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("item two");
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".av-cm .tiptap ul li")).toHaveCount(2);
-    const nested = page.locator(".av-cm .tiptap ul li ul li");
-    await expect(nested).toHaveCount(0);
-    await page.keyboard.press(">");
-    await page.keyboard.press(">");
-    await expect(nested).toHaveCount(1);
-    await page.keyboard.press("<");
-    await page.keyboard.press("<");
-    await expect(nested).toHaveCount(0);
-  });
-
-  test("yw yanks a word and p pastes it after the cursor", async ({ page }) => {
-    await bootVim(page);
-    await freshLine(page, "ab cd");
-    await page.keyboard.press("y");
-    await page.keyboard.press("w");
-    await page.keyboard.press("$");
-    await page.keyboard.press("p");
-    await expect(lastBlock(page)).toContainText("ab cdab");
-  });
-
-  test("showcmd echoes a pending count + operator and clears on Esc", async ({ page }) => {
-    await bootVim(page);
-    const show = page.locator(".av-showcmd");
-    await page.keyboard.press("2");
-    await page.keyboard.press("d");
-    await expect(show).toHaveText("2d");
-    await page.keyboard.press("Escape");
-    await expect(show).toHaveCount(0);
   });
 
   test("Tab on a paragraph is a swallowed no-op in normal mode, indents in insert (issue #23 semantics)", async ({

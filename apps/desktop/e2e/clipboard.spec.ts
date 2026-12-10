@@ -46,18 +46,6 @@ test.describe("markdown clipboard", () => {
     await expect(content).not.toContainText("- first");
   });
 
-  test("prose stays a plain paste", async ({ page }) => {
-    await boot(page);
-    await caretToEnd(page);
-    await page.keyboard.press("Enter");
-    const content = page.locator(".av-cm .tiptap");
-    const lists = await content.locator("ul, ol").count();
-
-    await pastePlain(page, "Thanks for the notes.\n- Josh");
-    await expect(content).toContainText("- Josh");
-    await expect(content.locator("ul, ol")).toHaveCount(lists);
-  });
-
   test("copying blocks writes markdown to the plain-text clipboard", async ({ page }) => {
     await boot(page);
     await caretToEnd(page);

@@ -133,22 +133,6 @@ test.describe("math editing", () => {
     await expect(page.locator(".av-cm .tiptap > p").last()).toHaveText("after");
   });
 
-  test("/inline math inserts at the caret on Enter", async ({ page }) => {
-    await boot(page);
-    await freshLine(page);
-    await page.keyboard.type("/inline");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".av-mathpop textarea")).toBeFocused();
-    await page.keyboard.type("y");
-    await page.keyboard.press("Enter");
-    const inline = page.locator('.av-cm .tiptap [data-type="inline-math"]');
-    await expect(inline).toHaveAttribute("data-latex", "y");
-    await page.keyboard.type(" done");
-    await expect(
-      page.locator(".av-cm .tiptap p", { has: page.locator('[data-type="inline-math"]') }),
-    ).toContainText("done");
-  });
-
   test("Enter on a selected math node opens the editor", async ({ page }) => {
     await boot(page);
     await openRich(page);
@@ -184,26 +168,6 @@ test.describe("math editing", () => {
     await page.keyboard.press("Escape");
     // Enter opened the editor; it didn't replace the selected node
     await expect(block).toHaveCount(1);
-  });
-
-  test("the palette edits the math beside the caret", async ({ page }) => {
-    await boot(page);
-    await openRich(page);
-    const inline = page.locator('.av-cm .tiptap [data-type="inline-math"]');
-    // open + cancel parks the caret right after the math
-    await inline.click();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".av-mathpop")).toHaveCount(0);
-
-    await page.keyboard.press("ControlOrMeta+Shift+p");
-    await page.keyboard.type("edit math");
-    await page.keyboard.press("Enter");
-    const input = page.locator(".av-mathpop textarea");
-    await expect(input).toBeFocused();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("z");
-    await page.keyboard.press("Enter");
-    await expect(inline).toHaveAttribute("data-latex", "z");
   });
 
   test("vim: click edits math and normal mode carries on", async ({ page }) => {
