@@ -3,14 +3,15 @@ title: Configuration
 description: Theme, typography, and the ~/.notesiderc config file.
 ---
 
-Everything is configurable from a live **`~/.notesiderc`** buffer (vimrc-flavored, in
-your home directory) or the in-app **Settings** panel. They're two editors over the
-same config. Open the file with `:config`, edit any line, and `:w` to apply.
+Everything is configurable from the in-app **Settings** panel or from **`~/.notesiderc`**,
+a vimrc-flavored text view of the same settings. The text is kept by the app; it isn't
+a file in your home directory. Open it with `:config` (or **Edit ~/.notesiderc** in
+Settings), change a value, and press ⌘S (Ctrl+S on Windows and Linux) to apply it.
 
 ## Example
 
 ```vim
-" ~/.notesiderc — Noteside configuration
+" Noteside settings as text, kept by the app. ~/.notesiderc is not a file on disk.
 
 " appearance
 set theme        = noteside-light
@@ -36,11 +37,15 @@ bind Ctrl-j find
 
 | Setting         | Values                                                                        |
 | --------------- | ----------------------------------------------------------------------------- |
-| `theme`         | a theme id (53 bundled, see below); `light` · `dark` still work               |
+| `theme`         | a theme id (53 bundled, see below), or `system`; `light` · `dark` still work  |
+| `light-theme`   | the theme `system` uses in light mode (default `noteside-light`)              |
+| `dark-theme`    | the theme `system` uses in dark mode (default `noteside-dark`)                |
 | `editor-font`   | `Newsreader` · `Spectral` · `IBM Plex Mono` · `JetBrains Mono` · `Geist Mono` |
 | `font-size`     | `16`–`28`                                                                     |
 | `line-height`   | `1.4`–`2.1`                                                                   |
+| `line-width`    | `560`–`1200` (px) or `full`                                                   |
 | `tab-width`     | `1`–`8` (spaces `Tab` inserts, and the code-block indent step)                |
+| `spellcheck`    | `on` · `off` (code is never checked)                                          |
 | `ui-scale`      | `90%`–`130%`                                                                  |
 | `sidebar-width` | `200`–`420` (px, or just drag the sidebar's edge; double-click resets)        |
 | `auto-update`   | `on` · `off`                                                                  |
@@ -64,6 +69,9 @@ does anything; they simply stop being written back out.
   `Esc`. In the file, `theme` takes a theme id (`catppuccin-mocha`, `gruvbox-dark`, …)
   or a label; the old `light` / `dark` values still work as aliases for the Noteside
   themes.
+- **System.** Pick **System** at the top of the picker (or `set theme = system`) to
+  follow your OS light/dark setting as it changes. **Settings → Light theme / Dark
+  theme** choose the theme for each mode (`light-theme` / `dark-theme` in the file).
 - **Typography.** `editor-font` sets the writing surface: serif `Newsreader` or
   `Spectral`, or mono `IBM Plex Mono` / `JetBrains Mono` / `Geist Mono`. `font-size`
   (16–28) and `line-height` (1.4–2.1) tune the reading rhythm, and `tab-width`

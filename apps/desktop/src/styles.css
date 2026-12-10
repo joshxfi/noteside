@@ -4,6 +4,9 @@
   --editor-font: var(--serif);
   --editor-size: 19px;
   --editor-lh: 1.75;
+  /* The editor column's max-width, padding included (the line-width setting;
+     "none" when full). */
+  --editor-width: 760px;
   /* Interface-size knob: multiplies the chrome font-sizes (calc below). The
      editor is immune — it sizes from --editor-size, never from --ui-scale. */
   --ui-scale: 1;
@@ -19,6 +22,11 @@
   --paper-3: oklch(0.918 0.017 77);
   --ink: oklch(0.315 0.022 53);
   --ink-soft: oklch(0.47 0.02 56);
+  /* --ink-mute is the quietest TEXT (metadata, hints, placeholders, the status
+     bar): at least 4.5:1 on --paper, --paper-2 and --paper-3
+     (styles-contrast.test.ts).
+     --ink-faint is for glyphs and decoration only: scrollbars, chevrons, the grip. */
+  --ink-mute: oklch(0.505 0.016 60);
   --ink-faint: oklch(0.635 0.016 60);
   --rule: oklch(0.886 0.016 75);
   --rule-soft: oklch(0.918 0.013 76);
@@ -39,6 +47,7 @@
   --paper-3: oklch(0.312 0.015 58);
   --ink: oklch(0.892 0.016 78);
   --ink-soft: oklch(0.72 0.017 72);
+  --ink-mute: oklch(0.68 0.016 66);
   --ink-faint: oklch(0.56 0.016 66);
   --rule: oklch(0.345 0.013 60);
   --rule-soft: oklch(0.3 0.012 60);
@@ -200,7 +209,7 @@ body {
   font-weight: 500;
 }
 .av-title .av-ext {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-iconbtn {
   position: relative; /* anchors the update dot when Settings lives up here */
@@ -315,7 +324,7 @@ body {
   margin-top: 6px;
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.04em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 /* the subline as the open notebook's name — a quiet button that opens the
    switcher (hover lifts it to ink so it reads as clickable) */
@@ -354,6 +363,17 @@ body {
   flex-direction: column;
   gap: 2px;
 }
+/* The list is one focus stop (role=tree). It draws no outline of its own: the
+   row under the keyboard cursor ([data-cursor], set imperatively) carries the
+   ring instead. :focus-visible covers Tab and the focus command; .is-kbd covers
+   a key pressed after a mouse click focused the list. */
+.av-list:focus {
+  outline: none;
+}
+.av-list:focus-visible [data-cursor],
+.av-list.is-kbd:focus [data-cursor] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
 .av-item {
   position: relative;
   display: flex;
@@ -369,14 +389,21 @@ body {
   color: inherit;
   font-family: var(--mono);
 }
+.av-item {
+  /* the row's own fill, read by the hover actions' fade so they mask the title */
+  --row-bg: var(--paper-2);
+}
 .av-item:hover {
-  background: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
+  --row-bg: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
+  background: var(--row-bg);
 }
 .av-item.is-active {
+  --row-bg: var(--paper);
   background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--rule-soft);
 }
 .av-item-main {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -406,8 +433,8 @@ body {
 .av-item-pin {
   flex: none;
   display: block;
-  color: var(--ink-faint);
-  transform: rotate(45deg); /* lucide's Pin points up; angled reads as "pinned down" */
+  color: var(--ink-mute);
+  transform: rotate(45deg); /* tabler's IconPinned points up; angled reads as "pinned down" */
 }
 .av-item.is-active .av-item-pin {
   color: var(--accent);
@@ -415,7 +442,7 @@ body {
 .av-item-meta {
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.02em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -423,29 +450,39 @@ body {
 /* hover-revealed row actions (pin toggle, note menu). CSS-only reveal: the row
    is memoized and pointer motion must never re-render it. pointer-events off at
    rest so a click on the invisible cluster still opens the note. */
+/* Absolutely placed over the row's right edge, so the title gets the full row
+   width at rest; on reveal a fade in the row's own fill masks the title's end. */
 .av-item-actions {
-  margin-left: auto;
-  align-self: center;
-  flex: none;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-left: 22px;
+  background: linear-gradient(to right, transparent, var(--row-bg) 18px);
   display: flex;
   align-items: center;
   gap: 2px;
   opacity: 0;
   pointer-events: none;
 }
+/* The keyboard cursor reveals them, a click does not: :focus-within kept a
+   clicked row's (or a clicked kebab's) actions stuck on screen. */
 .av-item:hover .av-item-actions,
-.av-item:focus-within .av-item-actions {
+.av-list:focus-visible .av-item[data-cursor] .av-item-actions,
+.av-list.is-kbd:focus .av-item[data-cursor] .av-item-actions,
+.av-item-actions:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }
 .av-item-act {
+  position: relative;
   display: flex;
   border: none;
   background: transparent;
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-item-act:hover {
   background: color-mix(in oklab, var(--paper-2), var(--ink) 8%);
@@ -453,6 +490,13 @@ body {
 }
 .av-item-act svg {
   display: block;
+}
+/* The button draws at 21px (13px icon + padding); this widens the click
+   target to 24px without moving anything. */
+.av-item-act::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
 }
 /* ── sidebar: folder groups ── */
 /* A collapsible group header per folder (flat, full relative dir as the label,
@@ -503,7 +547,9 @@ body {
   color: var(--accent);
 }
 .av-grouphead:hover .av-item-actions,
-.av-grouphead:focus-within .av-item-actions {
+.av-list:focus-visible .av-grouphead[data-cursor] .av-item-actions,
+.av-list.is-kbd:focus .av-grouphead[data-cursor] .av-item-actions,
+.av-grouphead .av-item-actions:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }
@@ -582,7 +628,7 @@ body {
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.04em;
   text-align: center;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-list.is-drag-nested.is-drop-root::after {
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -683,7 +729,7 @@ body {
 }
 .av-cm .tiptap {
   min-height: 100%;
-  max-width: 760px;
+  max-width: var(--editor-width);
   margin: 0 auto;
   padding: 40px 24px 36vh;
   outline: none;
@@ -758,6 +804,30 @@ body {
 .av-editor.is-mod .tiptap a {
   cursor: pointer;
 }
+/* Empty-line hints (editor/placeholder.ts). The text comes from
+   data-placeholder, so it never enters the document. */
+.av-cm .tiptap > .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink-mute);
+  font-weight: 400;
+}
+/* A node-selected block (a click on the drag grip) gets the selection tint.
+   Math, images, and raw-HTML chips keep their own accent outline below. */
+.av-cm .tiptap > .ProseMirror-selectednode:not(img, .av-htmlblock, [data-type="blockMath"]) {
+  background: var(--sel);
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--sel);
+}
+/* `/` searches in vim normal and visual mode, so the slash hint is for
+   insert mode only. */
+.av-editor[data-vim-mode="normal"] .tiptap > p.is-empty::before,
+.av-editor[data-vim-mode="visual"] .tiptap > p.is-empty::before {
+  content: none;
+}
 .av-cm .tiptap code,
 .av-cm .tiptap .av-fnref {
   font-family: var(--mono);
@@ -800,7 +870,7 @@ body {
   padding-left: 1.4em;
 }
 .av-cm .tiptap li::marker {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-cm .tiptap li > p {
   margin: 0;
@@ -831,7 +901,7 @@ body {
   cursor: pointer;
 }
 .av-cm .tiptap ul[data-type="taskList"] li[data-checked="true"] > div {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, var(--ink-faint), transparent 40%);
 }
@@ -888,31 +958,53 @@ body {
 .av-cm .tiptap pre.av-codeblock {
   padding: 30px 14px 12px;
 }
+/* The label is a button: it opens the language picker (code-lang-picker.ts). */
 .av-cm .tiptap .av-code-lang {
   position: absolute;
-  left: 12px;
-  top: 8px;
-  color: var(--ink-faint);
+  left: 8px;
+  top: 5px;
+  color: var(--ink-mute);
+  font: inherit;
   font-size: 0.85em;
   letter-spacing: 0.06em;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 1px 4px;
+  cursor: pointer;
   user-select: none;
+}
+.av-cm .tiptap .av-code-lang::after {
+  content: " ▾";
+  opacity: 0;
+}
+.av-cm .tiptap .av-code-lang:hover {
+  color: var(--ink-soft);
+  border-color: var(--rule);
+  background: var(--paper);
+}
+.av-cm .tiptap pre.av-codeblock:hover .av-code-lang::after {
+  opacity: 0.8;
 }
 .av-cm .tiptap .av-code-copy {
   position: absolute;
   right: 8px;
   top: 6px;
   font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-faint);
-  background: transparent;
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--ink-soft);
+  background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 5px;
   padding: 1px 7px;
   cursor: pointer;
-  opacity: 0.65;
+  opacity: 0.75;
+}
+.av-cm .tiptap pre.av-codeblock:hover .av-code-copy,
+.av-cm .tiptap .av-code-copy:focus-visible {
+  opacity: 1;
 }
 .av-cm .tiptap .av-code-copy:hover {
-  opacity: 1;
   color: var(--ink);
 }
 .av-cm .tiptap .av-code-copy.is-copied {
@@ -924,7 +1016,7 @@ body {
    accent keywords, soft strings, faint comments (base16 syntax slots stay v2). */
 .av-cm .tiptap .hljs-comment,
 .av-cm .tiptap .hljs-quote {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-style: italic;
 }
 .av-cm .tiptap .hljs-string,
@@ -950,23 +1042,218 @@ body {
   font-weight: 600;
 }
 
-/* Math (KaTeX) — selected node gets the accent ring; block math centers. */
+/* Math (KaTeX) — selected node gets the accent ring; block math centers. A
+   click opens the LaTeX editor (math-editor.ts), and the node being edited
+   keeps a quieter ring while the popover is open. */
 .av-cm .tiptap .tiptap-mathematics-render {
   border-radius: 4px;
   padding: 0 2px;
+  cursor: pointer;
+}
+.av-cm .tiptap .tiptap-mathematics-render:hover {
+  background: color-mix(in oklab, var(--paper), var(--accent) 7%);
 }
 .av-cm .tiptap .tiptap-mathematics-render.inline-math-node {
   display: inline-block;
 }
-.av-cm .tiptap div[data-type="blockMath"] {
+.av-cm .tiptap div[data-type="block-math"] {
   text-align: center;
   padding: 8px 0;
 }
-.av-cm .tiptap .ProseMirror-selectednode.tiptap-mathematics-render,
-.av-cm .tiptap div[data-type="blockMath"].ProseMirror-selectednode {
+.av-cm .tiptap .ProseMirror-selectednode.tiptap-mathematics-render {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+.av-cm .tiptap .tiptap-mathematics-render.is-editing {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+}
+/* KaTeX's own error rendering (throwOnError: false) and the stock fallback. */
+.av-cm .tiptap .block-math-error,
+.av-cm .tiptap .inline-math-error {
+  color: var(--danger);
+  font-family: var(--mono);
+}
+
+/* The floating panel shared by the math editor and the code-language picker
+   (editor/popover.ts). Fixed-position portal on <body>, like .av-slash. */
+.av-pop {
+  position: fixed;
+  z-index: 60;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  font-size: calc(13px * var(--ui-scale));
+  color: var(--ink);
+}
+.av-mathpop {
+  width: min(440px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.av-mathpop-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  font-family: var(--mono);
+  font-size: calc(13px * var(--ui-scale));
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 8px;
+  outline: none;
+}
+.av-mathpop-input:focus {
+  border-color: color-mix(in oklab, var(--accent), transparent 40%);
+}
+.av-mathpop-preview {
+  min-height: 1.6em;
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px 6px;
+  font-size: var(--editor-size);
+  text-align: center;
+}
+.av-mathpop-preview .katex-display {
+  margin: 0.3em 0;
+}
+.av-mathpop-preview.is-empty,
+.av-mathpop-preview.is-error {
+  font-family: var(--mono);
+  font-size: calc(12px * var(--ui-scale));
+  text-align: left;
+  white-space: pre-wrap;
+}
+.av-mathpop-preview.is-empty {
+  color: var(--ink-mute);
+}
+.av-mathpop-preview.is-error {
+  color: var(--danger);
+}
+.av-mathpop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.av-mathpop-hint {
+  color: var(--ink-mute);
+  font-size: calc(11.5px * var(--ui-scale));
+}
+.av-mathpop-apply {
+  font: inherit;
+  font-size: calc(12px * var(--ui-scale));
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.av-mathpop-apply:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Code-language picker (editor/code-lang-picker.ts), styled like .av-slash. */
+.av-langpick {
+  width: 220px;
+}
+.av-langpick-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin-bottom: 4px;
+  outline: none;
+}
+.av-langpick-list {
+  max-height: 240px;
+  overflow-y: auto;
+}
+.av-langpick-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 9px;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: calc(12.5px * var(--ui-scale));
+}
+.av-langpick-row.is-selected {
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
+}
+.av-langpick-row.is-current {
+  color: var(--accent);
+}
+.av-langpick-empty {
+  padding: 6px 9px;
+  color: var(--ink-mute);
+}
+
+/* "Turn into" picker (editor/turn-into-picker.ts): the language picker's
+   chrome with the slash menu's markdown hint on each row. */
+.av-turninto {
+  width: 250px;
+}
+.av-turninto-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.av-turninto-hint {
+  font-size: 0.85em;
+  color: var(--ink-mute);
+}
+
+/* The grip's block menu (editor/block-menu.ts). Focus marks the row, so
+   keyboard and hover light the same one. */
+.av-blockmenu {
+  width: 200px;
+  padding: 4px;
+}
+.av-blockmenu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 9px;
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+.av-blockmenu-row:focus {
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
+}
+.av-blockmenu-row.is-danger {
+  color: var(--danger);
+}
+.av-blockmenu-keys {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--ink-mute);
 }
 
 /* Images — attrs keep the written src; display resolves via asset protocol.
@@ -975,7 +1262,7 @@ body {
   max-width: 100%;
   border-radius: 8px;
   font-style: italic;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-cm .tiptap img.av-image.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
@@ -1053,20 +1340,20 @@ body {
   color: var(--ink);
   font: inherit;
 }
-.av-slash-row:hover {
-  background: var(--paper-2);
-}
+/* Hover moves the selection (slash-menu.ts), so there is no separate hover
+   style: one row is lit at a time, the way .fnd-row.is-sel looks. */
 .av-slash-row.is-selected {
-  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
 }
 .av-slash-hint {
   font-family: var(--mono);
   font-size: 0.8em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-slash-empty {
   padding: 8px 10px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* Table toolbar (editor/table-toolbar.ts) — floats above the table the caret
@@ -1098,6 +1385,98 @@ body {
 .av-tablebar-btn:hover {
   background: var(--paper-3);
   color: var(--ink);
+}
+
+/* Selection toolbar (editor/selection-toolbar.ts): floats over a text
+   selection; each button runs the same command as its chord. */
+.av-selbar {
+  position: absolute;
+  z-index: 7;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  box-shadow: 0 6px 18px color-mix(in oklch, var(--ink) 12%, transparent);
+}
+.av-selbar.is-visible {
+  display: flex;
+}
+.av-selbar-btn {
+  min-width: 26px;
+  font-family: var(--mono);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.5;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.av-selbar-btn:hover {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.av-selbar-btn.is-active {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+}
+.av-selbar-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.av-selbar-btn.is-bold {
+  font-weight: 700;
+}
+.av-selbar-btn.is-italic {
+  font-style: italic;
+}
+.av-selbar-btn.is-strike {
+  text-decoration: line-through;
+}
+.av-selbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 3px;
+  background: var(--rule);
+}
+
+/* The link popover (editor/link-editor.ts) — one element per open, anchored
+   under the selection. */
+.av-linkedit {
+  position: absolute;
+  z-index: 7;
+  width: min(360px, calc(100% - 8px));
+  padding: 6px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  box-shadow: 0 6px 18px color-mix(in oklch, var(--ink) 12%, transparent);
+}
+.av-linkedit-input {
+  box-sizing: border-box;
+  width: 100%;
+  font-family: var(--mono);
+  font-size: calc(12px * var(--ui-scale));
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 4px 7px;
+  outline: none;
+}
+.av-linkedit-input:focus {
+  border-color: var(--accent);
+}
+.av-linkedit-hint {
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: calc(10.5px * var(--ui-scale));
+  color: var(--ink-mute);
 }
 
 /* The hover drag grip (editor/hover-handle.ts) — one shared element, revealed
@@ -1135,7 +1514,7 @@ body {
    prosemirror-search's fixed class names below. */
 .av-find {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   padding: 7px 14px;
   border-bottom: 1px solid var(--rule-soft);
@@ -1143,7 +1522,8 @@ body {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
 }
-.av-find-input {
+.av-find-input,
+.av-replace-input {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
   color: var(--ink);
@@ -1154,11 +1534,12 @@ body {
   outline: none;
   width: min(320px, 60%);
 }
-.av-find-input:focus-visible {
+.av-find-input:focus-visible,
+.av-replace-input:focus-visible {
   border-color: var(--accent);
 }
 .av-find-count {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   min-width: 3.5em;
 }
 .av-find-btn {
@@ -1168,7 +1549,11 @@ body {
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: 6px;
-  padding: 1px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(22px * var(--ui-scale));
+  padding: 0 6px;
   cursor: pointer;
 }
 .av-find-btn:hover {
@@ -1177,6 +1562,43 @@ body {
 }
 .av-find-close {
   margin-left: auto;
+}
+/* Find and replace: the chevron shows the replace row under the find row,
+   and the option toggles sit right of the find input. */
+.av-find-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.av-find-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.av-find-btn svg {
+  width: calc(15px * var(--ui-scale));
+  height: calc(15px * var(--ui-scale));
+}
+.av-find-text {
+  padding: 0 9px;
+}
+.av-find-toggle {
+  border-color: transparent;
+  background: transparent;
+}
+.av-find-opts {
+  display: flex;
+  gap: 2px;
+}
+.av-find-opt[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent), transparent 88%);
+}
+.av-find-input[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 .av-cm .tiptap .ProseMirror-search-match {
   background: color-mix(in oklab, var(--accent), transparent 62%);
@@ -1192,7 +1614,7 @@ body {
   font-family: var(--mono);
   font-size: calc(var(--editor-size) * 0.72);
   line-height: 1.6;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   background: color-mix(in oklab, var(--ink) 4%, transparent);
   border: 1px dashed var(--rule);
   border-radius: 8px;
@@ -1253,7 +1675,7 @@ body {
   padding: 0 13px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-mode.mode-insert,
 .av-mode.mode-visual,
@@ -1277,11 +1699,19 @@ body {
   padding: 0 13px;
   color: var(--ink-soft);
   white-space: nowrap;
+  /* may shrink below its text, so a long name can't push the counters off */
+  min-width: 0;
+}
+.av-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .av-file .av-ext {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-dirty {
+  flex: none;
   color: var(--accent);
   font-weight: 600;
   /* a real button: click saves */
@@ -1296,11 +1726,13 @@ body {
   flex: 1;
 }
 .av-stat {
+  flex: none;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   padding: 0 13px;
   border-left: 1px solid var(--rule-soft);
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-pct {
   min-width: 56px;
@@ -1353,7 +1785,7 @@ body {
 }
 .av-empty-sub {
   font-size: calc(13px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   max-width: 360px;
   line-height: 1.6;
 }
@@ -1438,7 +1870,7 @@ body {
 }
 .ob-card-desc {
   font-size: calc(12.5px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   line-height: 1.55;
 }
 .ob-card-keys {
@@ -1455,9 +1887,17 @@ body {
 /* toast */
 .av-toast {
   position: absolute;
+  /* Above every overlay scrim (settings 40, finder 50, palette/confirm 60):
+     a failure raised behind an open dialog must still be seen. */
+  z-index: 70;
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
+  /* left:50% leaves half of main as the shrink-to-fit width, which wrapped a
+     long error into a tall column. Size to the text, capped. */
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
   letter-spacing: 0.03em;
@@ -1491,6 +1931,21 @@ body {
     inset 0 0 0 1px color-mix(in oklab, var(--rule), var(--danger) 45%);
 }
 
+/* The toast's screen-reader twin: two always-mounted live regions (polite for
+   confirmations, role=alert for errors). A region must exist before its text
+   changes, or screen readers skip the announcement. */
+.av-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── in-app context menu (web/demo — Tauri pops the native OS menu) ── */
 .ctx-scrim {
   position: absolute;
@@ -1508,6 +1963,17 @@ body {
   border-radius: 10px;
   box-shadow: var(--shadow);
   outline: none;
+  animation: ctx-in 0.12s ease-out;
+}
+@keyframes ctx-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .ctx-item {
   display: block;
@@ -1522,9 +1988,11 @@ body {
   font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink);
 }
+/* the selected item wears the finder row's selection (.fnd-row.is-sel) */
 .ctx-item:hover,
 .ctx-item.is-sel {
-  background: color-mix(in oklab, var(--paper-2), var(--ink) 6%);
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
 }
 .ctx-item.danger {
   color: var(--danger);
@@ -1532,6 +2000,7 @@ body {
 .ctx-item.danger:hover,
 .ctx-item.danger.is-sel {
   background: color-mix(in oklab, var(--paper), var(--danger) 10%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger), transparent 60%);
 }
 .ctx-sep {
   height: 1px;
@@ -1603,7 +2072,7 @@ body {
   font-family: var(--mono);
   font-size: calc(10.5px * var(--ui-scale));
   letter-spacing: 0.01em;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .set-x {
   flex: none;
@@ -1612,7 +2081,7 @@ body {
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(19px * var(--ui-scale));
   line-height: 1;
   cursor: pointer;
@@ -1631,7 +2100,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 16px 0 8px;
 }
 .set-row {
@@ -1659,7 +2128,7 @@ body {
 }
 .set-rowhint {
   font-size: calc(10px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .set-rowctl {
   display: flex;
@@ -1814,11 +2283,26 @@ body {
   font-family: var(--mono);
   font-size: calc(10.5px * var(--ui-scale));
   line-height: 1.6;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   margin: 12px 0 4px;
 }
 .set-note code {
   color: var(--ink-soft);
+}
+/* Typography preview: styled only by the editor's own vars, so it tracks the
+   font, size and line-height steppers live. One line; long text ellipsizes. */
+.set-sample {
+  margin: 0 0 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule-soft);
+  border-radius: 9px;
+  font-family: var(--editor-font);
+  font-size: var(--editor-size);
+  line-height: var(--editor-lh);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .set-foot {
   display: flex;
@@ -1845,7 +2329,7 @@ body {
 .set-updnote {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .set-update {
   color: var(--accent);
@@ -1879,7 +2363,7 @@ body {
   padding: 56px 30px 30px;
   background: color-mix(in oklab, var(--paper), transparent 32%);
   backdrop-filter: blur(3px);
-  animation: set-fade 0.13s ease-out;
+  animation: set-fade 0.14s ease-out;
 }
 .fnd-panel {
   width: min(880px, 100%);
@@ -1891,7 +2375,7 @@ body {
   border-radius: 14px;
   box-shadow: var(--shadow);
   overflow: hidden;
-  animation: set-rise 0.15s ease-out;
+  animation: set-rise 0.16s ease-out;
 }
 .fnd-head {
   flex: none;
@@ -1921,7 +2405,7 @@ body {
   padding: 2px 0;
 }
 .fnd-input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .fnd-grepmode {
   flex: none;
@@ -1950,7 +2434,7 @@ body {
   border: none;
   background: transparent;
   border-radius: 6px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(16px * var(--ui-scale));
   line-height: 1;
   cursor: pointer;
@@ -2029,7 +2513,7 @@ body {
   margin-left: 8px;
   font-size: 0.82em;
   font-weight: 400;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 /* theme-picker: two full-width columns (dark · light) filling the panel body */
 .thm-cols {
@@ -2053,7 +2537,7 @@ body {
   font-size: calc(9.5px * var(--ui-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 9px 12px 5px;
 }
 .thm-collist {
@@ -2061,6 +2545,20 @@ body {
   min-height: 0;
   overflow-y: auto;
   padding: 2px 6px 6px;
+}
+/* theme-picker: the System row above both columns (follows the OS setting) */
+.thm-system {
+  flex: none;
+  padding: 6px 6px 4px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.thm-pair {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--ink-mute);
 }
 .git-modified {
   color: oklch(0.64 0.12 64);
@@ -2083,7 +2581,7 @@ body {
   text-overflow: ellipsis;
 }
 .fnd-path {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-size: calc(11.5px * var(--ui-scale));
   flex: 1;
   min-width: 0;
@@ -2096,10 +2594,20 @@ body {
   font-size: calc(9px * var(--ui-scale));
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 1px 5px;
+}
+/* a command's :ex name in the command palette, lowercase as it is typed */
+.fnd-ex {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-mute);
+  font-size: calc(12px * var(--ui-scale));
+}
+.fnd-ex + .fnd-frec {
+  margin-left: 0;
 }
 .fnd-grepline {
   color: var(--ink-soft);
@@ -2108,10 +2616,31 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "folder/ title :line" — shrinks so a long title can't squeeze the matched
+   line to nothing; the folder gives way first, then the title, never ":line". */
 .fnd-loc {
-  flex: none;
-  color: var(--ink-faint);
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-width: 0;
+  display: flex;
+  color: var(--ink-mute);
   font-size: calc(11px * var(--ui-scale));
+}
+.fnd-locdir,
+.fnd-loctitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fnd-locdir {
+  flex: 0 4 auto;
+  color: var(--ink-mute);
+}
+.fnd-loctitle {
+  flex: 0 1 auto;
+}
+.fnd-locline {
+  flex: none;
 }
 mark.fnd-hl {
   background: none;
@@ -2121,7 +2650,7 @@ mark.fnd-hl {
 .fnd-empty {
   padding: 26px 14px;
   text-align: center;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-family: var(--mono);
   font-size: calc(12.5px * var(--ui-scale));
 }
@@ -2138,7 +2667,7 @@ mark.fnd-hl {
   border-bottom: 1px solid var(--rule-soft);
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2164,15 +2693,25 @@ mark.fnd-hl {
   box-shadow: 0 0 0 4px var(--active-line);
 }
 .fnd-prevmore {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   text-align: center;
   font-style: italic;
 }
 .fnd-prevempty {
   padding: 26px;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   font-family: var(--mono);
   font-size: calc(12.5px * var(--ui-scale));
+}
+/* a search or preview that failed reads as a failure, not as "no matches" */
+.fnd-empty.is-error,
+.fnd-prevempty.is-error {
+  color: var(--danger);
+}
+/* the previous note, held dimmed while the selected one loads */
+.fnd-preview.is-stale .fnd-prevhead,
+.fnd-preview.is-stale .fnd-prevbody {
+  opacity: 0.45;
 }
 .fnd-foot {
   flex: none;
@@ -2184,7 +2723,7 @@ mark.fnd-hl {
   border-top: 1px solid var(--rule-soft);
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .fnd-hint b {
   color: var(--ink-soft);
@@ -2229,7 +2768,7 @@ mark.fnd-hl {
 }
 .nb-createlabel {
   flex: none;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: calc(10px * var(--ui-scale));
@@ -2255,10 +2794,15 @@ mark.fnd-hl {
 .nb-change:hover {
   background: var(--paper-3);
 }
+.nb-change b {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--ink-mute);
+}
 .nb-createhint {
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 /* the create form's clickable submit (Enter's pointer twin) */
 .nb-createactions {
@@ -2342,7 +2886,7 @@ html.tauri.macos .av-titlebar {
   color: var(--ink);
 }
 .av-exbar-prompt {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-exbar-input {
   font-family: var(--mono);
@@ -2435,7 +2979,7 @@ html.tauri.macos .av-titlebar {
   padding: 30px;
   background: color-mix(in oklab, var(--paper), transparent 30%);
   backdrop-filter: blur(3px);
-  animation: set-fade 0.13s ease-out;
+  animation: set-fade 0.14s ease-out;
 }
 .pal-panel {
   width: min(420px, 100%);
@@ -2447,7 +2991,7 @@ html.tauri.macos .av-titlebar {
   box-shadow: var(--shadow);
   outline: none;
   overflow: hidden;
-  animation: set-rise 0.15s ease-out;
+  animation: set-rise 0.16s ease-out;
 }
 .pal-head {
   display: flex;
@@ -2459,7 +3003,7 @@ html.tauri.macos .av-titlebar {
   font-size: calc(11px * var(--ui-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-leader {
   display: inline-grid;
@@ -2494,11 +3038,18 @@ html.tauri.macos .av-titlebar {
   font-family: var(--mono);
   color: var(--ink);
 }
-.pal-row:hover {
-  background: var(--active-line);
+/* hover and the Tab-focused row wear the finder row's selection (.fnd-row.is-sel),
+   in place of the generic focus outline */
+.pal-row:hover,
+.pal-row:focus-visible {
+  outline: none;
+  background: color-mix(in oklab, var(--paper), var(--accent) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
 }
-.pal-row.danger:hover {
+.pal-row.danger:hover,
+.pal-row.danger:focus-visible {
   background: color-mix(in oklab, var(--paper), var(--danger) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger), transparent 60%);
 }
 .pal-key {
   display: inline-grid;
@@ -2524,7 +3075,7 @@ html.tauri.macos .av-titlebar {
 .pal-hint {
   margin-left: auto;
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-confirm {
   display: flex;
@@ -2539,7 +3090,7 @@ html.tauri.macos .av-titlebar {
 .pal-confirm .pal-keys {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-confirm kbd {
   font-family: var(--mono);
@@ -2556,9 +3107,12 @@ html.tauri.macos .av-titlebar {
   justify-content: center;
   margin-top: 14px;
 }
-.fnd-empty .cfm-btn b {
+/* the key that runs a dialog or confirm button (↵, Esc, n), after its label */
+.cfm-btn b {
+  margin-left: 4px;
   color: inherit;
   font-weight: 600;
+  opacity: 0.7;
 }
 .pal-foot {
   display: flex;
@@ -2567,7 +3121,7 @@ html.tauri.macos .av-titlebar {
   border-top: 1px solid var(--rule-soft);
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .pal-foot b {
   color: var(--ink-soft);
@@ -2690,7 +3244,7 @@ html.tauri.macos .av-titlebar {
 .cheat-subhead {
   font-family: var(--mono);
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 8px 18px 10px;
 }
 .cheat-search {
@@ -2721,12 +3275,12 @@ html.tauri.macos .av-titlebar {
   outline: none;
 }
 .cheat-search-input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .cheat-empty {
   font-family: var(--mono);
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 16px 6px;
   text-align: center;
 }
@@ -2748,7 +3302,7 @@ html.tauri.macos .av-titlebar {
   font-size: calc(11px * var(--ui-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   padding: 6px 4px 4px;
 }
 .cheat-row {
@@ -2766,7 +3320,7 @@ html.tauri.macos .av-titlebar {
 .cheat-ex {
   margin-left: 8px;
   font-size: calc(11px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .cheat-title {
   flex: 1;
@@ -2798,7 +3352,7 @@ html.tauri.macos .av-titlebar {
 }
 .cheat-key.is-unbound,
 .cheat-key.is-none {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   background: transparent;
   border-style: dashed;
   box-shadow: none;
@@ -2807,7 +3361,7 @@ html.tauri.macos .av-titlebar {
   flex: none;
   background: none;
   border: 0;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   cursor: pointer;
   font-size: calc(13px * var(--ui-scale));
   line-height: 1;
@@ -2828,7 +3382,7 @@ html.tauri.macos .av-titlebar {
 }
 .cheat-cbtn {
   font: inherit;
-  color: var(--ink-faint);
+  color: var(--ink-mute);
   background: transparent;
   border: 0;
   padding: 0;
@@ -2854,7 +3408,7 @@ html.tauri.macos .av-titlebar {
   gap: 6px;
 }
 .cheat-note {
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 
 /* empty-state keyboard hint */
@@ -2862,7 +3416,7 @@ html.tauri.macos .av-titlebar {
   margin-top: 14px;
   font-family: var(--mono);
   font-size: calc(11.5px * var(--ui-scale));
-  color: var(--ink-faint);
+  color: var(--ink-mute);
 }
 .av-empty-keys kbd,
 .ob kbd {

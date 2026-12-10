@@ -7,28 +7,30 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  ChevronDown,
-  ChevronRight,
-  Ellipsis,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  Library,
-  PanelLeft,
-  Pin,
-  PinOff,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  SquareChevronRight,
-} from "lucide-react";
-import { backend, type FolderContents, type NoteMeta } from "./backend";
+  IconAdjustmentsHorizontal,
+  IconBooks,
+  IconChevronDown,
+  IconChevronRight,
+  IconDots,
+  IconFolder,
+  IconFolderOpen,
+  IconFolderPlus,
+  IconLayoutSidebar,
+  IconPinned,
+  IconPinnedOff,
+  IconPlus,
+  IconSearch,
+  IconSquareChevronRight,
+} from "@tabler/icons-react";
+import { backend, type FolderContents, isTrashUnavailable, type NoteMeta } from "./backend";
+import { TRASH } from "./trash-name";
 import type { AppCommand } from "./editor/commands";
 import { Finder } from "./components/finder";
 import { SettingsPanel } from "./components/settings-panel";
@@ -43,25 +45,40 @@ import { Onboarding } from "./components/onboarding";
 import { scrollRowIntoView } from "./components/list-nav";
 import {
   cheatsheetCommands,
+  type ChordOverrides,
   chordLabel,
+  COMMAND_BY_ID,
   type Command,
+  effectiveChord,
   leaderCommands,
   paletteCommands,
   withChordOverrides,
 } from "./editor/commands";
 import {
+  clampLineWidth,
   clampSidebarWidth,
   CONFIG_DEFAULTS,
   type Config,
   fontStack,
   isFirstLaunch,
+  lineWidthCss,
   parseConfig,
   serializeConfig,
   unrecognizedDirectives,
 } from "./settings";
-import { applyThemeVars, resolveThemeId, resolveThemeVars, themeById } from "./themes";
-import { ThemePicker } from "./components/theme-picker";
+import {
+  applyThemeVars,
+  bootMirror,
+  choiceFromBootMirror,
+  effectiveTheme,
+  resolveConcreteThemeId,
+  resolveThemeId,
+  SYSTEM_THEME,
+} from "./themes";
+import { usePrefersDark } from "./use-prefers-dark";
+import { ThemePicker, type ThemeSlot } from "./components/theme-picker";
 import { openExternal } from "./open-external";
+import { cleanError } from "./errors";
 import type { NotifyKind } from "./editing-session";
 import { useEditingSession } from "./use-editing-session";
 import { useGlobalChords } from "./use-global-chords";
@@ -71,17 +88,25 @@ import { checkForUpdate, dueForCheck, isNewer, type UpdateCheck } from "./check-
 import { disposeNativeMenus, showFolderContextMenu, showNoteContextMenu } from "./native-menu";
 import { sanitizeChordOverrides } from "./shortcut";
 import {
+  adjacentSurvivor,
   allDirs,
   buildSidebarRows,
   folderDeleteSummary,
+  initialCursor,
   insertMeta,
   metaOrder,
   noteDir,
+  recoverCursor,
   relTime,
   rewritePrefix,
+  rowIndexOf,
   sameMetaList,
   type SidebarRow,
+  sidebarRowDomId,
+  sidebarRowKey,
   stepVisibleNote,
+  treeKey,
+  typeAheadMatch,
 } from "./note-groups";
 import { MovePicker } from "./components/move-picker";
 
@@ -128,9 +153,10 @@ const BOOT_THEME_KEY = "noteside:boot-theme";
 function bootConfig(): Config {
   try {
     const raw = localStorage.getItem(BOOT_THEME_KEY);
-    const t = raw ? (JSON.parse(raw) as { id?: unknown }) : null;
-    const id = typeof t?.id === "string" ? resolveThemeId(t.id) : null;
-    if (id) return { ...CONFIG_DEFAULTS, theme: id };
+    // The slots come along too: a system user's first render must not apply
+    // (and re-mirror) the default slots over what the head script painted.
+    const choice = choiceFromBootMirror(raw ? JSON.parse(raw) : null);
+    if (choice) return { ...CONFIG_DEFAULTS, ...choice };
   } catch {
     /* corrupt mirror — defaults */
   }
@@ -167,7 +193,38 @@ function writeUpdateCache(c: UpdateCache): void {
   }
 }
 
+// The note each notebook had open last, so reopening the notebook (launch, a
+// switch back) lands where the user left off. Machine state in localStorage,
+// like the folder-collapse set: never the config file.
+const lastNoteKey = (notebook: string) => `noteside:last-note:${notebook}`;
+function readLastNote(notebook: string): string | null {
+  try {
+    return localStorage.getItem(lastNoteKey(notebook));
+  } catch {
+    return null;
+  }
+}
+
+// Tooltips and hints show the chord the user actually has: a `bind` override,
+// the platform's modifier glyphs, or nothing at all for an unbound command.
+/** A command's current chord as a label ("⌘P", "Ctrl+P"); "" when unbound. */
+function shortcutFor(id: string, chords?: ChordOverrides): string {
+  const c = COMMAND_BY_ID[id];
+  const chord = c ? effectiveChord(c, chords) : undefined;
+  return chord ? chordLabel(chord) : "";
+}
+/** "search (⌘P)", or plain "search" when the command has no chord. */
+function tip(label: string, id: string, chords?: ChordOverrides): string {
+  const keys = shortcutFor(id, chords);
+  return keys ? `${label} (${keys})` : label;
+}
+
 type Status = "boot" | "no-notebook" | "ready";
+
+/** A notebook path's folder name, for toasts ("/Users/me/Notes" → "Notes"). */
+function folderName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
 type FinderMode = "all" | "files" | "content";
 
 // Landing-demo-only chrome (the native app shows the OS traffic lights instead
@@ -181,6 +238,21 @@ function TrafficLights({ onCloseNote }: { onCloseNote: () => void }) {
       <span className="av-dot green" />
     </div>
   );
+}
+
+// The keyboard path to a row's menu: the ContextMenu key, or Shift-F10. Both
+// open it at the row itself. Chromium then ALSO fires a native `contextmenu`
+// at the focused row; swallowing that echo keeps one keypress to one menu (in
+// Tauri a second native popup would stack on the first).
+let keyboardMenuAt = -Infinity;
+function isMenuKey(e: { key: string; shiftKey: boolean }): boolean {
+  return e.key === "ContextMenu" || (e.shiftKey && e.key === "F10");
+}
+function openedFromKeyboard(): void {
+  keyboardMenuAt = performance.now();
+}
+function isKeyboardMenuEcho(): boolean {
+  return performance.now() - keyboardMenuAt < 500;
 }
 
 // Past this many notes the list is virtualized (only visible rows mount); below
@@ -217,33 +289,29 @@ const NoteRow = memo(function NoteRow({
   // A <div>, not a <button>: the hover-revealed action buttons live inside the
   // row, and interactive content is invalid inside a <button>. The reveal is
   // CSS-only (.av-item:hover) so pointer motion never re-renders the memo'd row.
-  // tabIndex=0 + the Enter/Space handler reimplement what the old <button> gave
-  // for free — rows stay tab- and screen-reader-reachable (inner action buttons
-  // are tabIndex=-1 so each note stays ONE tab stop).
+  // Rows are tree items, not tab stops: the list itself holds focus and points
+  // aria-activedescendant at the keyboard cursor's row (useSidebarTree), so a
+  // virtualized row that isn't mounted never has to hold focus.
+  const dir = noteDir(note.path);
   return (
     <div
       ref={measureRef}
+      id={sidebarRowDomId(note.id)}
       data-index={index}
       data-id={note.id}
-      data-dir={noteDir(note.path)}
-      role="button"
-      tabIndex={0}
+      data-dir={dir}
+      role="treeitem"
+      aria-level={dir ? 2 : 1}
+      aria-selected={active}
+      aria-label={note.title}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(DRAG_TYPE, note.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      className={
-        "av-item" + (active ? " is-active" : "") + (noteDir(note.path) ? " is-nested" : "")
-      }
+      className={"av-item" + (active ? " is-active" : "") + (dir ? " is-nested" : "")}
       aria-current={active ? "page" : undefined}
       onClick={() => onPick(note.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onPick(note.id);
-        }
-      }}
       onDoubleClick={(e) => {
         // a double-click on the hover actions must not read as rename-the-row
         if ((e.target as Element).closest(".av-item-actions")) return;
@@ -251,6 +319,7 @@ const NoteRow = memo(function NoteRow({
       }}
       onContextMenu={(e) => {
         e.preventDefault(); // suppress the WebView's menu; ours pops instead
+        if (isKeyboardMenuEcho()) return;
         onContext(note.id, note.title, note.pinned, e.clientX, e.clientY);
       }}
       style={
@@ -267,10 +336,12 @@ const NoteRow = memo(function NoteRow({
     >
       <span className="av-item-main">
         <span className="av-item-title">
-          <span className="av-item-titletext">{note.title}</span>
-          {note.pinned && <Pin className="av-item-pin" size={11} aria-label="pinned" />}
+          <span className="av-item-titletext" title={note.title}>
+            {note.title}
+          </span>
+          {note.pinned && <IconPinned className="av-item-pin" size={11} aria-label="pinned" />}
         </span>
-        <span className="av-item-meta">
+        <span className="av-item-meta" title={new Date(note.updated).toLocaleString()}>
           {note.tags[0] ? `${note.tags[0]} · ` : ""}
           {relTime(note.updated, now)}
         </span>
@@ -288,9 +359,9 @@ const NoteRow = memo(function NoteRow({
           }}
         >
           {note.pinned ? (
-            <PinOff size={13} aria-hidden="true" />
+            <IconPinnedOff size={13} aria-hidden="true" />
           ) : (
-            <Pin size={13} aria-hidden="true" />
+            <IconPinned size={13} aria-hidden="true" />
           )}
         </button>
         <button
@@ -305,7 +376,7 @@ const NoteRow = memo(function NoteRow({
             onContext(note.id, note.title, note.pinned, r.left, r.bottom + 4);
           }}
         >
-          <Ellipsis size={13} aria-hidden="true" />
+          <IconDots size={13} aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -315,8 +386,9 @@ const NoteRow = memo(function NoteRow({
 // A folder group header: chevron · folder icon (open/closed) · name · count.
 // The chevron rotation and the hover-revealed kebab are CSS-driven (no per-row
 // state — the pointer-affordance perf rule); the whole row toggles collapse,
-// Enter/Space mirror the click, right-click (or the kebab) opens the folder
-// menu. `here` marks the OPEN note's folder (the name takes the accent — a
+// right-click (or the kebab) opens the folder menu, and the keys (Enter, Space,
+// the arrows, the menu key) arrive through the list's tree handler. `here`
+// marks the OPEN note's folder (the name takes the accent — a
 // "where am I" cue that survives scrolling the note itself out of view).
 // `data-dir` doubles as the drop target for the note drag-and-drop below.
 const FolderRow = memo(function FolderRow({
@@ -341,21 +413,18 @@ const FolderRow = memo(function FolderRow({
   return (
     <div
       ref={measureRef}
+      id={sidebarRowDomId("d:" + dir)}
       data-index={index}
       data-dir={dir}
-      role="button"
-      tabIndex={0}
+      role="treeitem"
+      aria-level={1}
       aria-expanded={!collapsed}
+      aria-label={dir}
       className={"av-grouphead" + (collapsed ? "" : " is-open") + (here ? " is-here" : "")}
       onClick={() => onToggle(dir)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onToggle(dir);
-        }
-      }}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (isKeyboardMenuEcho()) return;
         onContext(dir, e.clientX, e.clientY);
       }}
       style={
@@ -370,13 +439,15 @@ const FolderRow = memo(function FolderRow({
             }
       }
     >
-      <ChevronRight className="av-chev" size={12} aria-hidden="true" />
+      <IconChevronRight className="av-chev" size={12} aria-hidden="true" />
       {collapsed ? (
-        <Folder className="av-group-icon" size={14} aria-hidden="true" />
+        <IconFolder className="av-group-icon" size={14} aria-hidden="true" />
       ) : (
-        <FolderOpen className="av-group-icon" size={14} aria-hidden="true" />
+        <IconFolderOpen className="av-group-icon" size={14} aria-hidden="true" />
       )}
-      <span className="av-group-name">{dir}</span>
+      <span className="av-group-name" title={dir}>
+        {dir}
+      </span>
       <span className="av-item-actions">
         <button
           type="button"
@@ -390,7 +461,7 @@ const FolderRow = memo(function FolderRow({
             onContext(dir, r.left, r.bottom + 4);
           }}
         >
-          <Ellipsis size={13} aria-hidden="true" />
+          <IconDots size={13} aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -399,7 +470,9 @@ const FolderRow = memo(function FolderRow({
 
 // The hairline between the last folder group and the loose root notes. A row
 // (not a CSS margin) so the row model stays exhaustive; data-dir="" makes it a
-// root drop target like the empty space around it.
+// root drop target like the empty space around it. Hidden from the tree's
+// accessibility model (a separator isn't a valid tree child); the keyboard
+// cursor skips it.
 function DividerRow({
   top,
   index,
@@ -414,7 +487,8 @@ function DividerRow({
       ref={measureRef}
       data-index={index}
       data-dir=""
-      role="separator"
+      role="none"
+      aria-hidden="true"
       className="av-divider"
       style={
         top === undefined
@@ -445,12 +519,8 @@ interface RowHandlers {
   now: number;
 }
 
-// Row keys must be unique across kinds (a folder named "x.md" can't collide
-// with a note, but a stable prefix keeps the invariant obvious).
-function rowKey(r: SidebarRow): string {
-  if (r.kind === "divider") return "divider";
-  return r.kind === "note" ? r.note.id : "d:" + r.dir;
-}
+// Row keys are unique across kinds (see note-groups.ts).
+const rowKey = sidebarRowKey;
 
 function renderRow(
   r: SidebarRow,
@@ -656,19 +726,255 @@ const activeRowIndex = (rows: SidebarRow[], activeId: string | null) =>
 const needsScroll = (activeId: string | null, activeIndex: number, shownFor: string | null) =>
   activeIndex >= 0 && !!activeId && activeId !== shownFor;
 
+// ── keyboard navigation of the sidebar ──────────────────────────────────────
+// The list is ONE focus stop with role="tree". The keyboard cursor lives in a
+// ref (by row KEY, so a collapse or an autosave reorder can't move it to the
+// wrong row) and is drawn by two imperative writes per move: a `data-cursor`
+// attribute on the row and `aria-activedescendant` on the list. No row holds
+// React state for it, so a cursor move re-renders nothing, and a virtualized
+// row that isn't mounted never has to hold focus. The layout effect repaints
+// after every list render because virtual rows remount as they scroll in.
+// An attribute, not a class: React rewrites className when `is-active` flips.
+//
+// `data-hold-focus` on the list tells the editor's mount focus to yield (see
+// editor.tsx): Space opens a note without leaving the list, and the remount
+// must not take focus. A pointer press, Enter, Esc and blur clear it.
+
+/** What the tree does beyond the row handlers. Stable identities from App. */
+interface TreeActions {
+  /** Bumped by the focusSidebar command (and after a dialog the tree opened). */
+  focusToken: number;
+  onRename: (id: string, title: string) => void;
+  onDelete: (id: string, title: string) => void;
+  onFolderRename: (dir: string) => void;
+  onFolderDelete: (dir: string) => void;
+  /** Esc: hand focus back to the editor. */
+  onLeave: () => void;
+}
+
+const TYPEAHEAD_MS = 700;
+const HOLD_FOCUS = "data-hold-focus";
+
+function useSidebarTree(
+  rows: SidebarRow[],
+  handlers: RowHandlers,
+  tree: TreeActions,
+  listRef: React.RefObject<HTMLElement | null>,
+  revealRef: React.RefObject<((index: number) => void) | null>,
+) {
+  const cursor = useRef<string | null>(null);
+  const lastIndex = useRef(0);
+  const typed = useRef({ text: "", at: 0 });
+  const latest = useRef({ rows, handlers, tree });
+  useLayoutEffect(() => {
+    latest.current = { rows, handlers, tree };
+  });
+
+  // Resolve the cursor against the current rows (recovering a vanished row),
+  // then mark its element and point aria-activedescendant at it.
+  const paint = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const all = latest.current.rows;
+    let at = rowIndexOf(all, cursor.current);
+    if (at < 0 && cursor.current !== null)
+      at = recoverCursor(all, cursor.current, lastIndex.current);
+    if (at >= 0) {
+      cursor.current = sidebarRowKey(all[at]);
+      lastIndex.current = at;
+    }
+    const id = at >= 0 ? sidebarRowDomId(cursor.current ?? "") : "";
+    const el = id ? document.getElementById(id) : null;
+    const prev = list.querySelector("[data-cursor]");
+    if (prev && prev !== el) prev.removeAttribute("data-cursor");
+    if (el && list.contains(el)) {
+      el.setAttribute("data-cursor", "");
+      list.setAttribute("aria-activedescendant", id);
+    } else {
+      list.removeAttribute("aria-activedescendant");
+    }
+  }, [listRef]);
+  useLayoutEffect(() => paint());
+
+  const move = useCallback(
+    (index: number) => {
+      const all = latest.current.rows;
+      if (index < 0 || index >= all.length) return;
+      cursor.current = sidebarRowKey(all[index]);
+      lastIndex.current = index;
+      revealRef.current?.(index);
+      paint();
+    },
+    [paint, revealRef],
+  );
+
+  // The cursor follows the open note (a click, Mod-j/k, the finder), so the
+  // next arrow key starts from what the user is looking at.
+  const activeId = handlers.activeId;
+  const activeShown = rowIndexOf(rows, activeId) >= 0;
+  useEffect(() => {
+    if (!activeId || !activeShown) return;
+    cursor.current = activeId;
+    paint();
+  }, [activeId, activeShown, paint]);
+
+  // The cursor's row index, falling back to the open note's row (first focus)
+  // or the nearest row (its row vanished). -1 for an empty list.
+  const ensureCursor = useCallback((): number => {
+    const { rows: all, handlers: h } = latest.current;
+    const at = rowIndexOf(all, cursor.current);
+    if (at >= 0) return at;
+    return cursor.current === null
+      ? initialCursor(all, h.activeId)
+      : recoverCursor(all, cursor.current, lastIndex.current);
+  }, []);
+
+  // The focusSidebar command: focus the list and bring the cursor into view.
+  // Only a token bump AFTER mount counts: the list remounts when the notebook
+  // crosses the virtualization threshold, and that must not pull focus.
+  const seenToken = useRef(tree.focusToken);
+  useEffect(() => {
+    const list = listRef.current;
+    if (tree.focusToken === seenToken.current || !list) return;
+    seenToken.current = tree.focusToken;
+    list.classList.add("is-kbd");
+    list.setAttribute(HOLD_FOCUS, "");
+    list.focus({ preventScroll: true });
+    move(ensureCursor());
+  }, [tree.focusToken, listRef, move, ensureCursor]);
+
+  return useMemo(() => {
+    return {
+      role: "tree" as const,
+      tabIndex: 0,
+      "aria-label": "Notes",
+      onFocus(e: React.FocusEvent<HTMLElement>) {
+        if (e.target !== e.currentTarget) return;
+        const at = ensureCursor();
+        if (at >= 0) {
+          cursor.current = sidebarRowKey(latest.current.rows[at]);
+          lastIndex.current = at;
+        }
+        paint();
+      },
+      onBlur(e: React.FocusEvent<HTMLElement>) {
+        if (e.target !== e.currentTarget) return;
+        e.currentTarget.classList.remove("is-kbd");
+        e.currentTarget.removeAttribute(HOLD_FOCUS);
+      },
+      // A pointer press puts the cursor on the pressed row and hands the
+      // remount focus back to the editor (a clicked note opens to type in).
+      onMouseDown(e: React.MouseEvent<HTMLElement>) {
+        const list = e.currentTarget;
+        list.classList.remove("is-kbd");
+        list.removeAttribute(HOLD_FOCUS);
+        const row = (e.target as Element).closest?.('[role="treeitem"]');
+        if (row && row.id.startsWith("sbr-")) {
+          cursor.current = decodeURIComponent(row.id.slice(4));
+          paint();
+        }
+      },
+      // The ContextMenu key fires a native contextmenu at the focused list;
+      // rows stop their own, this swallows the list's.
+      onContextMenu(e: React.MouseEvent<HTMLElement>) {
+        if (e.target === e.currentTarget) e.preventDefault();
+      },
+      onKeyDown(e: React.KeyboardEvent<HTMLElement>) {
+        if (e.target !== e.currentTarget || e.nativeEvent.isComposing) return;
+        const list = e.currentTarget;
+        const { rows: all, handlers: h, tree: t } = latest.current;
+        const at = ensureCursor();
+        list.classList.add("is-kbd");
+        const row = at >= 0 ? all[at] : undefined;
+        if (isMenuKey(e)) {
+          if (!row || row.kind === "divider") return;
+          e.preventDefault();
+          openedFromKeyboard();
+          const el = document.getElementById(sidebarRowDomId(sidebarRowKey(row)));
+          const r = (el ?? list).getBoundingClientRect();
+          if (row.kind === "note") {
+            h.onContext(row.note.id, row.note.title, row.note.pinned, r.left + 16, r.bottom);
+          } else h.onFolderContext(row.dir, r.left + 16, r.bottom);
+          return;
+        }
+        // Type-ahead: printable keys jump to the next row whose label starts
+        // with what was typed in the last 700ms. One repeated letter cycles
+        // through the rows starting with it.
+        if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          const now = performance.now();
+          const buf = typed.current;
+          buf.text = now - buf.at < TYPEAHEAD_MS ? buf.text + e.key : e.key;
+          buf.at = now;
+          const q = /^(.)\1+$/u.test(buf.text) ? buf.text[0] : buf.text;
+          const hit = typeAheadMatch(all, at, q);
+          if (hit >= 0) move(hit);
+          return;
+        }
+        // Backspace corrects the type-ahead instead of deleting a note (only
+        // Delete and Mod-Backspace delete; see treeKey).
+        if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          const buf = typed.current;
+          if (performance.now() - buf.at < TYPEAHEAD_MS) {
+            buf.text = buf.text.slice(0, -1);
+            buf.at = performance.now();
+          }
+          return;
+        }
+        const page = Math.max(1, Math.floor(list.clientHeight / 52) - 1);
+        const intent = treeKey(all, at, e, page);
+        if (!intent) return;
+        e.preventDefault();
+        switch (intent.kind) {
+          case "cursor":
+            move(intent.index);
+            return;
+          case "toggle":
+            if (at >= 0) move(at);
+            h.onToggleFolder(intent.dir);
+            return;
+          case "open":
+            if (intent.stay) {
+              if (intent.id === h.activeId) return;
+              list.setAttribute(HOLD_FOCUS, "");
+            } else list.removeAttribute(HOLD_FOCUS);
+            h.onPick(intent.id);
+            return;
+          case "rename":
+            if (intent.row.kind === "note") t.onRename(intent.row.note.id, intent.row.note.title);
+            else if (intent.row.kind === "folder") t.onFolderRename(intent.row.dir);
+            return;
+          case "delete":
+            if (intent.row.kind === "note") t.onDelete(intent.row.note.id, intent.row.note.title);
+            else if (intent.row.kind === "folder") t.onFolderDelete(intent.row.dir);
+            return;
+          case "leave":
+            list.removeAttribute(HOLD_FOCUS);
+            list.blur();
+            t.onLeave();
+            return;
+        }
+      },
+    };
+  }, [move, paint, ensureCursor]);
+}
+
 // The plain list for typical notebooks. Rows render as DIRECT children of the
-// nav in row-model order — the invariant scrollRowIntoView's
+// list in row-model order — the invariant scrollRowIntoView's
 // container.children[index] mapping depends on.
 function PlainNoteList({
   rows,
   handlers,
+  tree,
   dnd,
 }: {
   rows: SidebarRow[];
   handlers: RowHandlers;
+  tree: TreeActions;
   dnd: ListDnd;
 }) {
-  const listRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const shownFor = useRef<string | null>(null);
   const activeId = handlers.activeId;
   const activeIndex = activeRowIndex(rows, activeId);
@@ -677,11 +983,16 @@ function PlainNoteList({
     shownFor.current = activeId;
     scrollRowIntoView(listRef.current, activeIndex);
   }, [activeId, activeIndex]);
+  const revealRef = useRef<((index: number) => void) | null>(null);
+  useEffect(() => {
+    revealRef.current = (index) => scrollRowIntoView(listRef.current, index);
+  }, []);
+  const treeProps = useSidebarTree(rows, handlers, tree, listRef, revealRef);
 
   return (
-    <nav className="av-list" ref={listRef} aria-label="Notes" {...dnd}>
+    <div className="av-list" ref={listRef} {...treeProps} {...dnd}>
       {rows.map((r) => renderRow(r, handlers))}
-    </nav>
+    </div>
   );
 }
 
@@ -690,10 +1001,12 @@ function PlainNoteList({
 function VirtualNoteList({
   rows,
   handlers,
+  tree,
   dnd,
 }: {
   rows: SidebarRow[];
   handlers: RowHandlers;
+  tree: TreeActions;
   dnd: ListDnd;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -721,9 +1034,17 @@ function VirtualNoteList({
     virt.scrollToIndex(activeIndex, { align: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, activeIndex]);
+  // The tree's reveal goes through the virtualizer: an off-screen cursor row
+  // isn't mounted until scrollToIndex brings it in, and the tree's layout
+  // effect then marks it on the render that mounts it.
+  const revealRef = useRef<((index: number) => void) | null>(null);
+  useEffect(() => {
+    revealRef.current = (index) => virt.scrollToIndex(index, { align: "auto" });
+  });
+  const treeProps = useSidebarTree(rows, handlers, tree, scrollRef, revealRef);
 
   return (
-    <nav className="av-list" ref={scrollRef} aria-label="Notes" {...dnd}>
+    <div className="av-list" ref={scrollRef} {...treeProps} {...dnd}>
       {/* flexShrink 0: .av-list is a column flexbox and these rows are
           absolutely positioned (zero content height), so a shrinkable sizer
           collapsed to the viewport — the scroll extent then ended at the last
@@ -740,7 +1061,7 @@ function VirtualNoteList({
           }),
         )}
       </div>
-    </nav>
+    </div>
   );
 }
 
@@ -748,6 +1069,7 @@ const Sidebar = memo(function Sidebar({
   open,
   rows,
   activeId,
+  tree,
   onPick,
   onContext,
   onTogglePin,
@@ -758,6 +1080,7 @@ const Sidebar = memo(function Sidebar({
   onNew,
   onNewFolder,
   onSettings,
+  chords,
   notebookName,
   onSwitchNotebook,
   updateAvailable,
@@ -767,6 +1090,10 @@ const Sidebar = memo(function Sidebar({
   open: boolean;
   rows: SidebarRow[];
   activeId: string | null;
+  /** Keyboard-tree actions + the focus token (a memoized object from App). */
+  tree: TreeActions;
+  /** The user's chord overrides, for the tooltips (a stable reference). */
+  chords?: ChordOverrides;
   /** The open notebook's folder name (null before one loads) — the brand's subline. */
   notebookName: string | null;
   onSwitchNotebook: () => void;
@@ -857,29 +1184,29 @@ const Sidebar = memo(function Sidebar({
             <button
               type="button"
               className="av-brandsub av-notebook"
-              title="switch notebook (⌘O)"
+              title={tip("switch notebook", "notebooks", chords)}
               onClick={onSwitchNotebook}
             >
-              <FolderOpen size={11} aria-hidden="true" />
+              <IconFolderOpen size={11} aria-hidden="true" />
               <span className="av-notebook-name">{notebookName}</span>
-              <ChevronDown size={11} aria-hidden="true" />
+              <IconChevronDown size={11} aria-hidden="true" />
             </button>
           ) : (
             <div className="av-brandsub">fast, minimalist notes</div>
           )}
         </div>
         {rows.length <= VIRTUAL_THRESHOLD ? (
-          <PlainNoteList rows={rows} handlers={handlers} dnd={dnd} />
+          <PlainNoteList rows={rows} handlers={handlers} tree={tree} dnd={dnd} />
         ) : (
-          <VirtualNoteList rows={rows} handlers={handlers} dnd={dnd} />
+          <VirtualNoteList rows={rows} handlers={handlers} tree={tree} dnd={dnd} />
         )}
         <div className="av-sidefoot">
           {/* New folder rides beside New note — the one always-visible pointer
               path to a FIRST folder (every other one hangs off an existing
               folder header or a note's menu). */}
           <div className="av-sidefoot-row">
-            <button className="av-config" onClick={onNew}>
-              <Plus className="av-cfg-glyph" size={15} aria-hidden="true" />
+            <button className="av-config" title={tip("New note", "new", chords)} onClick={onNew}>
+              <IconPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
               New note
             </button>
             <button
@@ -888,11 +1215,15 @@ const Sidebar = memo(function Sidebar({
               aria-label="New folder"
               onClick={onNewFolder}
             >
-              <FolderPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
+              <IconFolderPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
             </button>
           </div>
-          <button className="av-config" onClick={onSettings}>
-            <SlidersHorizontal className="av-cfg-glyph" size={15} aria-hidden="true" />
+          <button
+            className="av-config"
+            title={tip("Settings", "settings", chords)}
+            onClick={onSettings}
+          >
+            <IconAdjustmentsHorizontal className="av-cfg-glyph" size={15} aria-hidden="true" />
             Settings
             {updateAvailable && (
               <span
@@ -914,7 +1245,7 @@ const Sidebar = memo(function Sidebar({
   );
 });
 
-function NotebookPicker({ onPick }: { onPick: () => void }) {
+function NotebookPicker({ onPick, onSwitcher }: { onPick: () => void; onSwitcher: () => void }) {
   return (
     <div className="av-empty">
       <div className="av-mark" aria-label="Noteside">
@@ -923,11 +1254,17 @@ function NotebookPicker({ onPick }: { onPick: () => void }) {
       </div>
       <div className="av-empty-title">Open a notebook</div>
       <div className="av-empty-sub">
-        Choose a folder of Markdown files — your notes stay as plain files on your disk.
+        A notebook is a folder of Markdown files. Your notes stay as plain files on your disk.
       </div>
-      <button className="set-done" style={{ marginTop: 8 }} onClick={onPick}>
-        Open folder…
-      </button>
+      <div className="av-empty-actions">
+        <button type="button" className="set-done" onClick={onPick}>
+          Open folder…
+        </button>
+        {/* the switcher holds the recent notebooks and the "New notebook…" form */}
+        <button type="button" className="av-emptybtn" onClick={onSwitcher}>
+          New or recent notebook…
+        </button>
+      </div>
     </div>
   );
 }
@@ -935,52 +1272,86 @@ function NotebookPicker({ onPick }: { onPick: () => void }) {
 function EmptyState({
   onReopen,
   hasClosed,
+  notebookEmpty,
   onNew,
   onFind,
   onCommands,
+  chords,
 }: {
   onReopen: () => void;
   hasClosed: boolean;
+  /** The notebook holds no notes: there is nothing to pick or reopen. */
+  notebookEmpty: boolean;
   onNew: () => void;
   onFind: () => void;
   onCommands: () => void;
+  chords?: ChordOverrides;
 }) {
+  // Each hint follows a rebind and drops out when its command is unbound.
+  const hints = (
+    [
+      ["find", "find a note"],
+      ["new", "new note"],
+      ["cheatsheet", "all shortcuts"],
+    ] as const
+  )
+    .filter(([id]) => !(notebookEmpty && id === "find"))
+    .map(([id, label]) => ({ keys: shortcutFor(id, chords), label }))
+    .filter((h) => h.keys);
   return (
     <div className="av-empty">
       <div className="av-mark" aria-label="Noteside">
         <span className="n">N</span>
         <span className="cur" />
       </div>
-      <div className="av-empty-title">No note open</div>
-      <div className="av-empty-sub">
-        {hasClosed ? "You closed the buffer with :q." : "Pick a note to begin."} Choose one from the
-        sidebar
-        {hasClosed && (
-          <>
-            {" "}
-            — or{" "}
-            <button className="av-link" onClick={onReopen}>
-              reopen the last one
-            </button>
-          </>
-        )}
-        .
-      </div>
+      {notebookEmpty ? (
+        <>
+          <div className="av-empty-title">This notebook is empty</div>
+          <div className="av-empty-sub">
+            Each note you create is saved as a Markdown file in this folder.
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="av-empty-title">No note open</div>
+          <div className="av-empty-sub">
+            {hasClosed ? "You closed the note." : "Pick a note to begin."} Choose one from the
+            sidebar
+            {hasClosed && (
+              <>
+                , or{" "}
+                <button className="av-link" onClick={onReopen}>
+                  reopen the last one
+                </button>
+              </>
+            )}
+            .
+          </div>
+        </>
+      )}
       <div className="av-empty-actions">
         <button type="button" className="set-done" onClick={onNew}>
           New note
         </button>
-        <button type="button" className="av-emptybtn" onClick={onFind}>
-          Find a note
-        </button>
+        {!notebookEmpty && (
+          <button type="button" className="av-emptybtn" onClick={onFind}>
+            Find a note
+          </button>
+        )}
         <button type="button" className="av-emptybtn" onClick={onCommands}>
           All commands
         </button>
       </div>
-      <div className="av-empty-keys">
-        <kbd>{chordLabel("Mod-p")}</kbd> find a note · <kbd>{chordLabel("Mod-n")}</kbd> new note ·{" "}
-        <kbd>{chordLabel("Mod-/")}</kbd> all shortcuts
-      </div>
+      {hints.length > 0 && (
+        <div className="av-empty-keys">
+          {hints.map((h, i) => (
+            <span key={h.label}>
+              {i > 0 && " · "}
+              <kbd>{h.keys}</kbd> {h.label}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1014,7 +1385,8 @@ export function App() {
   }, []);
   const [navOpen, setNavOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  // "theme" picks the theme; a slot picks the theme `system` uses for that OS mode.
+  const [themePickerOpen, setThemePickerOpen] = useState<"theme" | ThemeSlot | false>(false);
   const [notebookSwitcherOpen, setNotebookSwitcherOpen] = useState(false);
   // The open notebook's path — drives the switcher's "current" marker + no-op guard.
   const [notebookPath, setNotebookPath] = useState<string | null>(null);
@@ -1093,6 +1465,14 @@ export function App() {
   const [cmdSearchOpen, setCmdSearchOpen] = useState(false);
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
   const [refocus, setRefocus] = useState(0);
+  // Bumped to move focus into the sidebar's note list (see useSidebarTree).
+  const [sidebarFocus, setSidebarFocus] = useState(0);
+  // Set when the next `refocus` should land on the sidebar instead of the editor.
+  const sidebarReturn = useRef(false);
+  // Whether the pending delete was asked for from the sidebar list. If the
+  // trash then refuses it, the "delete permanently?" dialog returns there too.
+  // (Checking focus at failure time races the list's own refocus.)
+  const deleteFromList = useRef(false);
   // The open editor's command dispatch (registered via onRegisterDispatch) —
   // lets the searchable palette run editor-action commands (table ops).
   const editorDispatchRef = useRef<((cmd: Command) => void) | null>(null);
@@ -1132,6 +1512,11 @@ export function App() {
     dir: string;
     contents: FolderContents;
   } | null>(null);
+  // The trash refused a delete (no trash on that volume) and nothing was
+  // removed: this second confirm offers the permanent delete. Never automatic.
+  const [pendingPermanent, setPendingPermanent] = useState<
+    { kind: "note"; id: string; title: string } | { kind: "folder"; dir: string } | null
+  >(null);
   // Open in-app folder context menu (web/demo only — Tauri pops the native one).
   const [folderMenu, setFolderMenu] = useState<{ dir: string; x: number; y: number } | null>(null);
   // Open in-app note context menu (web/demo only — Tauri pops the native one).
@@ -1212,6 +1597,19 @@ export function App() {
     dirsRef.current = dirs;
   }, [dirs]);
 
+  // Remember the open note per notebook (see readLastNote). Keyed on the id,
+  // so a rename or move that migrates the buffer updates it too. A notebook
+  // switch closes the buffer before the path changes, so an old note is never
+  // filed under the new notebook.
+  useEffect(() => {
+    if (s.status !== "note" || !s.activeId || !notebookPath) return;
+    try {
+      localStorage.setItem(lastNoteKey(notebookPath), s.activeId);
+    } catch {
+      /* private mode / quota — the notebook just opens on its first note */
+    }
+  }, [s.status, s.activeId, notebookPath]);
+
   // Opening a note inside a collapsed group expands it — the active note must
   // always be visible (it also keeps Mod-j/k's visual-order stepping defined).
   useEffect(() => {
@@ -1221,22 +1619,26 @@ export function App() {
   }, [s.status, s.activeId, expandFolder]);
 
   // Apply the theme: data-theme + inline palette vars + the boot-theme mirror.
-  // Keyed on cfg.theme ONLY, so font/scale key-repeat doesn't recompute the
-  // palette or re-write localStorage (see the debounced persist below).
+  // Keyed on the theme fields ONLY, so font/scale key-repeat doesn't recompute
+  // the palette or re-write localStorage (see the debounced persist below). The
+  // OS setting counts only under `theme = system`, so a fixed theme ignores it.
+  const osDark = usePrefersDark();
+  const followDark = cfg.theme === SYSTEM_THEME && osDark;
+  const themeChoice = useMemo(
+    () => ({ theme: cfg.theme, lightTheme: cfg.lightTheme, darkTheme: cfg.darkTheme }),
+    [cfg.theme, cfg.lightTheme, cfg.darkTheme],
+  );
   useEffect(() => {
     const r = document.documentElement;
-    const theme = themeById(cfg.theme);
+    const theme = effectiveTheme(themeChoice, followDark);
     if (r.getAttribute("data-theme") !== theme.mode) r.setAttribute("data-theme", theme.mode);
     applyThemeVars(r, theme);
     try {
-      localStorage.setItem(
-        BOOT_THEME_KEY,
-        JSON.stringify({ id: theme.id, mode: theme.mode, vars: resolveThemeVars(theme) }),
-      );
+      localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(bootMirror(themeChoice, followDark)));
     } catch {
       /* private mode / quota — cosmetic only */
     }
-  }, [cfg.theme]);
+  }, [themeChoice, followDark]);
 
   // Apply font/size/scale CSS vars. These change on every zoom key-repeat, so
   // they must NOT drag the palette recompute or the localStorage write along.
@@ -1247,7 +1649,8 @@ export function App() {
     r.style.setProperty("--editor-lh", String(cfg.lineHeight));
     r.style.setProperty("--ui-scale", String(cfg.uiScale));
     r.style.setProperty("--sidebar-w", cfg.sidebarWidth + "px");
-  }, [cfg.editorFont, cfg.fontSize, cfg.lineHeight, cfg.uiScale, cfg.sidebarWidth]);
+    r.style.setProperty("--editor-width", lineWidthCss(cfg.lineWidth));
+  }, [cfg.editorFont, cfg.fontSize, cfg.lineHeight, cfg.uiScale, cfg.sidebarWidth, cfg.lineWidth]);
 
   // persist config, debounced: held settings steppers fire per key-repeat, and
   // each store.set is an IPC (a sync localStorage write in the demo). The tail
@@ -1324,6 +1727,12 @@ export function App() {
   // phantom rows/folders (Rust's ensure_context already fails a mid-switch
   // COMMIT; this covers a commit that landed just before the swap).
   const notebookChangedSince = (gen: number) => gen !== notebookLoad.current;
+  // Drop the closed buffer's "reopen" target (a deleted note, another notebook's
+  // note). A no-op while that note is the open one.
+  const forgetLastNote = () => {
+    const last = session.getSnapshot().lastNoteId;
+    if (last) session.forgetNote(last);
+  };
   const openNotebook = async (path: string, token = ++notebookLoad.current) => {
     // The token's owner releases the navigation hold a switch placed, on every
     // exit (a throw included); a superseded call leaves it to the newer owner.
@@ -1346,17 +1755,22 @@ export function App() {
       setFolders(folderList);
       void backend
         .setLastNotebook(path)
-        .catch((e) => flash(`couldn't remember notebook: ${e}`, "error"));
+        .catch((e) => flash(`couldn't remember notebook: ${cleanError(e)}`, "error"));
       // feed the switcher's recents (MRU)
       void backend
         .rememberNotebook(path)
-        .catch((e) => flash(`couldn't update recents: ${e}`, "error"));
+        .catch((e) => flash(`couldn't update recents: ${cleanError(e)}`, "error"));
       setNotebookPath(path);
       setStatus("ready");
+      // The previous notebook's last note is no reopen target here: its path
+      // may not exist, or may name a different note in this notebook.
+      forgetLastNote();
       // The backend now serves the new notebook and the sidebar lists it: opens
       // are safe again (released before the branch so an empty notebook is too).
       session.releaseNavigation();
-      if (metas.length) await session.open(metas[0].id);
+      const remembered = readLastNote(path);
+      const first = metas.some((m) => m.id === remembered) ? remembered : (metas[0]?.id ?? null);
+      if (first) await session.open(first);
       else session.close();
     } finally {
       if (token === notebookLoad.current) session.releaseNavigation();
@@ -1397,7 +1811,7 @@ export function App() {
         // Released here, not in the finally: reopenLast() calls open() now.
         session.releaseNavigation();
         session.reopenLast(); // the old backend context remains authoritative when open fails
-        flash(`couldn't open notebook: ${e}`, "error");
+        flash(`couldn't open notebook: ${cleanError(e)}`, "error");
       }
     } finally {
       // Only the token's owner releases: a superseded switch leaves the hold
@@ -1416,7 +1830,7 @@ export function App() {
       const path = await backend.createNotebook(parent, name);
       await switchNotebook(path);
     } catch (e) {
-      flash(`couldn't create notebook: ${e}`, "error");
+      flash(`couldn't create notebook: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1432,11 +1846,21 @@ export function App() {
         // (or any unknown id) to a canonical theme id so raw comparisons (e.g.
         // the picker's is-current marker) work and the store converges.
         const theme = typeof stored.theme === "string" ? resolveThemeId(stored.theme) : null;
+        // The system slots must name a real theme; anything else keeps the default.
+        const slot = (v: unknown, fallback: string) =>
+          (typeof v === "string" && resolveConcreteThemeId(v)) || fallback;
         setCfg((c) => ({
           ...c,
           ...stored,
           theme: theme ?? c.theme,
+          lightTheme: slot(stored.lightTheme, c.lightTheme),
+          darkTheme: slot(stored.darkTheme, c.darkTheme),
           chords: sanitizeChordOverrides(stored.chords),
+          lineWidth:
+            typeof stored.lineWidth === "number" && Number.isFinite(stored.lineWidth)
+              ? clampLineWidth(stored.lineWidth)
+              : c.lineWidth,
+          spellcheck: typeof stored.spellcheck === "boolean" ? stored.spellcheck : c.spellcheck,
         }));
       } else if (last) {
         // A notebook but no stored config = a pre-onboarding install that never
@@ -1474,7 +1898,10 @@ export function App() {
       try {
         if (last) await openNotebook(last);
         else setStatus("no-notebook");
-      } catch {
+      } catch (e) {
+        // The picker alone read as "you never had a notebook"; say which
+        // folder failed and why (moved, renamed, unplugged drive).
+        if (last) flash(`couldn't open ${folderName(last)}: ${cleanError(e)}`, "error");
         setStatus("no-notebook");
       }
     })();
@@ -1522,7 +1949,7 @@ export function App() {
             : d.kind === "asset-scope"
               ? "images in this notebook may not display"
               : "a notebook feature is unavailable";
-        flash(`${what}: ${d.message}`, "error");
+        flash(`${what}: ${cleanError(d.message)}`, "error");
       })
       .then((u) => {
         if (cancelled) u();
@@ -1541,7 +1968,8 @@ export function App() {
       setStatus("boot");
       try {
         await openNotebook(path);
-      } catch {
+      } catch (e) {
+        flash(`couldn't open ${folderName(path)}: ${cleanError(e)}`, "error");
         setStatus("no-notebook");
       }
     }
@@ -1558,6 +1986,13 @@ export function App() {
   const openFromFinder = useCallback(
     async (path: string, line: number) => {
       setFinder(null);
+      // Picking the note that is already open keeps its buffer: open() would
+      // remount the editor and throw the caret to the top. A grep hit with a
+      // line still reopens, since the jump only runs on mount.
+      if (!(line > 0) && path === session.getSnapshot().activeId) {
+        setRefocus((r) => r + 1);
+        return;
+      }
       await session.open(path, line && line > 0 ? line : 0);
       setRefocus((r) => r + 1);
     },
@@ -1595,6 +2030,16 @@ export function App() {
     setNavOpen((v) => !v);
     setRefocus((r) => r + 1);
   };
+  // :sidebar / Mod-Shift-e: open the sidebar if it is collapsed and move focus
+  // into the note list. It goes through `refocus` + `sidebarReturn` (see
+  // sidebarTree below) rather than bumping the list's token directly: run from
+  // the palette, the palette's close bumps `refocus` in the same commit, and
+  // the editor's refocus effect would take focus back from the list.
+  const focusSidebar = () => {
+    setNavOpen(true);
+    sidebarReturn.current = true;
+    setRefocus((r) => r + 1);
+  };
   // Create/delete patch the sidebar list locally — the meta (or the removal) is
   // already known, so refetching all N metas over IPC is wasted; the watcher's
   // reconcile() remains the eventual-consistency backstop. (Create lives in the
@@ -1604,16 +2049,23 @@ export function App() {
   // right-clicked sidebar row. Deleting the active note drops its queued save (so
   // it can't resurrect the file) and opens the next note; deleting an inactive
   // note leaves the current buffer untouched.
-  const deleteNoteById = async (id: string) => {
+  // The note goes to the OS trash. `permanent` is set only by the second
+  // confirm, after the trash refused it (TrashUnavailableError: nothing was
+  // removed, so the note stays put and the user decides).
+  const deleteNoteById = async (id: string, permanent = false) => {
     const wasActive = s.status === "note" && s.activeId === id;
+    const title = notesRef.current.find((n) => n.id === id)?.title ?? id;
     // The buffer under the config overlay / remembered after :q still has this
     // id: its queued autosave would recreate the file after the delete, and its
     // :q target would point at a dead path (the heldNoteId rule move/rename use).
     const held = heldNoteId() === id;
+    // Picked from the rows the user is looking at, before the IPC: the next
+    // note below the deleted one, else the one above.
+    const pick = wasActive ? adjacentSurvivor(rows, id, (x) => x === id) : null;
     const gen = notebookLoad.current;
     try {
       if (held) await session.cancelAutosave();
-      await backend.deleteNote(id);
+      await backend.deleteNote(id, { permanent });
       if (notebookChangedSince(gen)) return;
       // Filter + stable re-sort ≙ the old listNotes refetch (see insertMeta).
       // Functional + ref-based: a row patched during the delete IPC (autosave
@@ -1621,22 +2073,33 @@ export function App() {
       setNotes((ns) => ns.filter((n) => n.id !== id).sort(metaOrder));
       if (wasActive) {
         const remaining = notesRef.current.filter((n) => n.id !== id).sort(metaOrder);
-        const next = remaining[0]?.id ?? null;
+        // The pick may have vanished during the IPC (a watcher refresh).
+        const next = remaining.some((n) => n.id === pick) ? pick : (remaining[0]?.id ?? null);
         if (next) await session.open(next);
-        else session.close();
+        else {
+          session.close();
+          session.forgetNote(id); // nothing to reopen: the note is gone
+        }
       } else if (held) {
         session.forgetNote(id);
       }
-      flash("note deleted");
+      flash(permanent ? `Deleted “${title}”` : `Moved “${title}” to ${TRASH}`);
     } catch (e) {
-      if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`delete failed: ${e}`, "error");
+      const stale = notebookChangedSince(gen);
+      if (held && !stale) session.resumeAutosave();
+      if (!permanent && !stale && isTrashUnavailable(e)) {
+        sidebarReturn.current = deleteFromList.current;
+        setPendingPermanent({ kind: "note", id, title });
+      } else flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 
   // Open the confirm modal for a note; the modal's confirm runs the delete.
   const requestDelete = useCallback(
-    (id: string, title: string) => setPendingDelete({ id, title }),
+    (id: string, title: string) => {
+      deleteFromList.current = false;
+      setPendingDelete({ id, title });
+    },
     [setPendingDelete],
   );
 
@@ -1655,12 +2118,12 @@ export function App() {
       await session.open(meta.id);
       flash("note duplicated");
     } catch (e) {
-      flash(`duplicate failed: ${e}`, "error");
+      flash(`duplicate failed: ${cleanError(e)}`, "error");
     }
   };
 
   const revealNote = (id: string) => {
-    void backend.revealNote(id).catch((e) => flash(`couldn't reveal: ${e}`, "error"));
+    void backend.revealNote(id).catch((e) => flash(`couldn't reveal: ${cleanError(e)}`, "error"));
   };
 
   // Open the rename input modal for a note; the modal's confirm runs the rename.
@@ -1673,6 +2136,12 @@ export function App() {
   // buffer, flush pending edits first (the retitle rewrites the file), then reopen
   // at the new id so the editor reflects the new title.
   const renameNote = async (id: string, newTitle: string) => {
+    // An unchanged name is not a rename: the retitle would still rewrite the
+    // file (an mtime bump reorders the sidebar) and remount the editor.
+    // Compared against the LIVE title, which an autosave may have changed
+    // since the dialog opened.
+    const current = notesRef.current.find((n) => n.id === id)?.title;
+    if (current !== undefined && newTitle.trim() === current.trim()) return;
     const wasActive = s.status === "note" && s.activeId === id;
     const gen = notebookLoad.current;
     try {
@@ -1691,7 +2160,7 @@ export function App() {
       flash("note renamed");
     } catch (e) {
       if (wasActive) session.resumeAutosave();
-      flash(`rename failed: ${e}`, "error");
+      flash(`rename failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1726,7 +2195,7 @@ export function App() {
       flash(pinned ? "note pinned" : "note unpinned");
     } catch (e) {
       if (wasActive) session.resumeAutosave();
-      flash(`${pinned ? "pin" : "unpin"} failed: ${e}`, "error");
+      flash(`${pinned ? "pin" : "unpin"} failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -1778,7 +2247,7 @@ export function App() {
       return landed;
     } catch (e) {
       if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`move failed: ${e}`, "error");
+      flash(`move failed: ${cleanError(e)}`, "error");
       return null;
     }
   };
@@ -1851,7 +2320,7 @@ export function App() {
       addFolderLocal(rel);
       return rel;
     } catch (e) {
-      flash(`couldn't create folder: ${e}`, "error");
+      flash(`couldn't create folder: ${cleanError(e)}`, "error");
       return null;
     }
   };
@@ -1877,10 +2346,10 @@ export function App() {
         addFolderLocal(landed);
         expandFolder(landed);
       }
-      await session.open(meta.id);
+      await session.open(meta.id, 0, { fresh: true });
       if (landed) flash(`new note in ${landed}`);
     } catch (e) {
-      flash(`couldn't create note: ${e}`, "error");
+      flash(`couldn't create note: ${cleanError(e)}`, "error");
     }
   };
   const createNote = () => createNoteIn();
@@ -1890,6 +2359,8 @@ export function App() {
   // construction — the directory moved atomically), and the open buffer inside
   // it migrates its id exactly like a move.
   const renameFolder = async (dir: string, name: string) => {
+    // Same name, nothing to do. Exact compare: a case-only change is a rename.
+    if (name.trim() === dir.slice(dir.lastIndexOf("/") + 1)) return;
     const heldId = heldNoteId();
     const held = !!heldId && heldId.startsWith(dir + "/");
     const gen = notebookLoad.current;
@@ -1938,13 +2409,14 @@ export function App() {
       flash(`folder renamed to ${newDir}`);
     } catch (e) {
       if (held && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`rename failed: ${e}`, "error");
+      flash(`rename failed: ${cleanError(e)}`, "error");
     }
   };
 
   // Recursive folder delete, behind a ConfirmDialog stating the note count.
   const requestFolderDelete = useCallback(
     (dir: string) => {
+      deleteFromList.current = false;
       // Open the dialog immediately with the indexed-note count, then refine it
       // with a real walk: remove_dir_all takes attachments and dotfiles too.
       const noteCount = notesRef.current.filter((n) => n.path.startsWith(dir + "/")).length;
@@ -1959,7 +2431,9 @@ export function App() {
     [setPendingFolderDelete],
   );
 
-  const deleteFolder = async (dir: string) => {
+  // Like deleteNoteById: to the OS trash, `permanent` only from the second
+  // confirm after the trash refused the folder.
+  const deleteFolder = async (dir: string, permanent = false) => {
     const prefix = dir + "/";
     const wasActiveInside = s.status === "note" && !!s.activeId && s.activeId.startsWith(prefix);
     // Same held-note rule as deleteNoteById: a note parked under the config
@@ -1967,10 +2441,13 @@ export function App() {
     // queued save too, or it recreates the file the recursive delete removed.
     const heldId = heldNoteId();
     const heldInside = !!heldId && heldId.startsWith(prefix);
+    const pick = wasActiveInside
+      ? adjacentSurvivor(rows, s.activeId, (x) => x.startsWith(prefix))
+      : null;
     const gen = notebookLoad.current;
     try {
       if (heldInside) await session.cancelAutosave();
-      await backend.deleteFolder(dir);
+      await backend.deleteFolder(dir, { permanent });
       if (notebookChangedSince(gen)) return;
       setNotes((ns) => ns.filter((n) => !n.path.startsWith(prefix)).sort(metaOrder));
       setFolders((prev) => prev.filter((f) => f !== dir && !f.startsWith(prefix)));
@@ -1983,16 +2460,23 @@ export function App() {
         const remaining = notesRef.current
           .filter((n) => !n.path.startsWith(prefix))
           .sort(metaOrder);
-        const next = remaining[0]?.id ?? null;
+        const next = remaining.some((n) => n.id === pick) ? pick : (remaining[0]?.id ?? null);
         if (next) await session.open(next);
-        else session.close();
+        else {
+          session.close();
+          if (heldId) session.forgetNote(heldId); // nothing to reopen: the folder is gone
+        }
       } else if (heldInside && heldId) {
         session.forgetNote(heldId);
       }
-      flash("folder deleted");
+      flash(permanent ? `Deleted folder “${dir}”` : `Moved folder “${dir}” to ${TRASH}`);
     } catch (e) {
-      if (heldInside && !notebookChangedSince(gen)) session.resumeAutosave();
-      flash(`delete failed: ${e}`, "error");
+      const stale = notebookChangedSince(gen);
+      if (heldInside && !stale) session.resumeAutosave();
+      if (!permanent && !stale && isTrashUnavailable(e)) {
+        sidebarReturn.current = deleteFromList.current;
+        setPendingPermanent({ kind: "folder", dir });
+      } else flash(`delete failed: ${cleanError(e)}`, "error");
     }
   };
 
@@ -2009,14 +2493,18 @@ export function App() {
         setFolderMenu({ dir, x, y });
         return;
       }
-      void showFolderContextMenu(dir, {
-        onNewNote: (d) => void createNoteInRef.current(d),
-        onNewSubfolder: (d) => setPendingNewFolder({ parent: d }),
-        onRename: (d) => setPendingFolderRename({ dir: d }),
-        onDelete: requestFolderDelete,
-        onCollapseAll: collapseAll,
-        onExpandAll: expandAll,
-      });
+      void showFolderContextMenu(
+        dir,
+        {
+          onNewNote: (d) => void createNoteInRef.current(d),
+          onNewSubfolder: (d) => setPendingNewFolder({ parent: d }),
+          onRename: (d) => setPendingFolderRename({ dir: d }),
+          onDelete: requestFolderDelete,
+          onCollapseAll: collapseAll,
+          onExpandAll: expandAll,
+        },
+        { x, y },
+      );
     },
     [requestFolderDelete, collapseAll, expandAll],
   );
@@ -2043,13 +2531,31 @@ export function App() {
     setCmdSearchOpen(false);
     setRefocus((r) => r + 1);
   };
+  // The theme picker and the shortcuts sheet opened FROM Settings close back
+  // into Settings, not into the editor. Set by the Settings buttons, spent by
+  // the next close, so the same overlays opened by a chord still close to the
+  // editor.
+  const backToSettings = useRef(false);
+  const openFromSettings = (open: () => void) => {
+    setSettingsOpen(false);
+    backToSettings.current = true;
+    open();
+  };
+  const closeToSettingsOrEditor = () => {
+    if (backToSettings.current) {
+      backToSettings.current = false;
+      setSettingsOpen(true);
+    } else {
+      setRefocus((r) => r + 1);
+    }
+  };
   const closeCheatsheet = () => {
     setCheatsheetOpen(false);
-    setRefocus((r) => r + 1);
+    closeToSettingsOrEditor();
   };
   const closeThemePicker = () => {
     setThemePickerOpen(false);
-    setRefocus((r) => r + 1);
+    closeToSettingsOrEditor();
   };
   const closeNotebookSwitcher = () => {
     setNotebookSwitcherOpen(false);
@@ -2095,8 +2601,9 @@ export function App() {
     else if (c === "grep") openFinder("content");
     else if (c === "notebooks") setNotebookSwitcherOpen(true);
     else if (c === "nav") toggleNav();
+    else if (c === "focusSidebar") focusSidebar();
     else if (c === "settings") openSettings();
-    else if (c === "theme") setThemePickerOpen(true);
+    else if (c === "theme") setThemePickerOpen("theme");
     else if (c === "config") openConfig();
     else if (c === "palette") setPaletteOpen(true);
     else if (c === "commands") setCmdSearchOpen(true);
@@ -2159,6 +2666,7 @@ export function App() {
       pendingNewFolder ||
       pendingFolderRename ||
       pendingFolderDelete ||
+      pendingPermanent ||
       noteMenu ||
       folderMenu
     ),
@@ -2188,6 +2696,43 @@ export function App() {
   );
   const onNewNote = useCallback(() => void createNoteInRef.current(), []);
   const onNewFolder = useCallback(() => setPendingNewFolder({ parent: "" }), [setPendingNewFolder]);
+  // The sidebar tree's keyboard actions. A rename or delete started from the
+  // list returns focus to the list when its dialog closes (every dialog close
+  // bumps `refocus`, which would otherwise send focus to the editor), so a
+  // keyboard user can keep working down the list. `sidebarReturn` is set by
+  // those in-app dialogs, which always close through setRefocus, and by
+  // focusSidebar. This parent effect runs after the editor's refocus effect,
+  // so the list's focus lands last.
+  useEffect(() => {
+    if (!sidebarReturn.current) return;
+    sidebarReturn.current = false;
+    setSidebarFocus((n) => n + 1);
+  }, [refocus]);
+  const sidebarTree = useMemo<TreeActions>(
+    () => ({
+      focusToken: sidebarFocus,
+      onRename: (id, title) => {
+        sidebarReturn.current = true;
+        requestRename(id, title);
+      },
+      onDelete: (id, title) => {
+        sidebarReturn.current = true;
+        requestDelete(id, title);
+        deleteFromList.current = true;
+      },
+      onFolderRename: (dir) => {
+        sidebarReturn.current = true;
+        setPendingFolderRename({ dir });
+      },
+      onFolderDelete: (dir) => {
+        sidebarReturn.current = true;
+        requestFolderDelete(dir);
+        deleteFromList.current = true;
+      },
+      onLeave: () => setRefocus((r) => r + 1),
+    }),
+    [sidebarFocus, requestRename, requestDelete, requestFolderDelete, setPendingFolderRename],
+  );
   // setNotePinned/duplicateNote close over fresh notes/session state each
   // render, but their consumers (the memo'd rows' pin toggle AND the
   // once-created native context menu) need ONE stable identity — so both are
@@ -2214,15 +2759,21 @@ export function App() {
         setNoteMenu({ id, title, pinned, x, y });
         return;
       }
-      void showNoteContextMenu(id, title, pinned, {
-        onOpen: openNote,
-        onReveal: revealNote,
-        onDuplicate: (nid) => void duplicateNoteRef.current(nid),
-        onMove: requestMove,
-        onRename: requestRename,
-        onTogglePin: (nid, next) => void setNotePinnedRef.current(nid, next),
-        onDelete: requestDelete,
-      });
+      void showNoteContextMenu(
+        id,
+        title,
+        pinned,
+        {
+          onOpen: openNote,
+          onReveal: revealNote,
+          onDuplicate: (nid) => void duplicateNoteRef.current(nid),
+          onMove: requestMove,
+          onRename: requestRename,
+          onTogglePin: (nid, next) => void setNotePinnedRef.current(nid, next),
+          onDelete: requestDelete,
+        },
+        { x, y },
+      );
     },
     // revealNote only captures the stable `flash`; the state-reading handlers go
     // through the latest-refs above, so this memo can never serve stale closures.
@@ -2268,6 +2819,21 @@ export function App() {
   );
 
   const titleText = s.title;
+  const notebookName = notebookPath ? folderName(notebookPath) : null;
+  // The OS window title (Window menu, Mission Control, the taskbar): the open
+  // note, then its notebook. Plain DOM in the browser/demo build.
+  const windowTitle = s.title
+    ? notebookName
+      ? `${s.title} · ${notebookName}`
+      : s.title
+    : (notebookName ?? "Noteside");
+  useEffect(() => {
+    document.title = windowTitle;
+    if (!isTauri()) return;
+    void import("@tauri-apps/api/window")
+      .then(({ getCurrentWindow }) => getCurrentWindow().setTitle(windowTitle))
+      .catch(() => {}); // cosmetic: a denied/failed call keeps the old title
+  }, [windowTitle]);
   const showEditor = s.status !== "empty";
   const vimSuffix = cfg.vimMode ? "v" : "t";
 
@@ -2279,43 +2845,43 @@ export function App() {
           <button
             className="av-iconbtn av-navtoggle"
             onClick={toggleNav}
-            title={`toggle sidebar (${chordLabel("Mod-b")})`}
+            title={tip("toggle sidebar", "nav", cfg.chords)}
             aria-label="toggle sidebar"
           >
-            <PanelLeft size={15} aria-hidden="true" />
+            <IconLayoutSidebar size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
             onClick={() => openFinder("all")}
-            title={`search (${chordLabel("Mod-p")})`}
+            title={tip("search", "find", cfg.chords)}
             aria-label="search"
           >
-            <Search size={15} aria-hidden="true" />
+            <IconSearch size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
             onClick={() => setNotebookSwitcherOpen(true)}
-            title={`switch notebook (${chordLabel("Mod-o")})`}
+            title={tip("switch notebook", "notebooks", cfg.chords)}
             aria-label="switch notebook"
           >
-            <Library size={15} aria-hidden="true" />
+            <IconBooks size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
             onClick={() => setCmdSearchOpen(true)}
-            title={`commands (${chordLabel("Mod-Shift-P")})`}
+            title={tip("commands", "commands", cfg.chords)}
             aria-label="commands"
           >
-            <SquareChevronRight size={15} aria-hidden="true" />
+            <IconSquareChevronRight size={15} aria-hidden="true" />
           </button>
           {status === "ready" && (
             <button
               className="av-iconbtn"
               onClick={onNewNote}
-              title={`new note (${chordLabel("Mod-n")})`}
+              title={tip("new note", "new", cfg.chords)}
               aria-label="new note"
             >
-              <Plus size={15} aria-hidden="true" />
+              <IconPlus size={15} aria-hidden="true" />
             </button>
           )}
           {(!navOpen || status !== "ready") && (
@@ -2324,10 +2890,10 @@ export function App() {
             <button
               className="av-iconbtn"
               onClick={openSettings}
-              title="settings"
+              title={tip("settings", "settings", cfg.chords)}
               aria-label="settings"
             >
-              <SlidersHorizontal size={15} aria-hidden="true" />
+              <IconAdjustmentsHorizontal size={15} aria-hidden="true" />
               {update?.kind === "available" && (
                 <span className="av-update-dot" title="Update available" />
               )}
@@ -2353,6 +2919,7 @@ export function App() {
               open={navOpen}
               rows={rows}
               activeId={s.activeId}
+              tree={sidebarTree}
               onPick={openNote}
               onContext={openNoteMenu}
               onTogglePin={onTogglePin}
@@ -2360,11 +2927,12 @@ export function App() {
               onToggleFolder={toggleFolder}
               onFolderContext={openFolderMenu}
               onDropNote={onDropNote}
-              notebookName={notebookPath ? (notebookPath.split(/[\\/]/).pop() ?? null) : null}
+              notebookName={notebookName}
               onSwitchNotebook={openNotebookSwitcher}
               onNew={onNewNote}
               onNewFolder={onNewFolder}
               onSettings={openSettings}
+              chords={cfg.chords}
               updateAvailable={update?.kind === "available"}
               width={cfg.sidebarWidth}
               onResizeEnd={onSidebarResize}
@@ -2381,7 +2949,10 @@ export function App() {
                 </div>
               </div>
             ) : status === "no-notebook" ? (
-              <NotebookPicker onPick={() => void pickNotebook()} />
+              <NotebookPicker
+                onPick={() => void pickNotebook()}
+                onSwitcher={() => setNotebookSwitcherOpen(true)}
+              />
             ) : showEditor ? (
               // Settings (chords/tabWidth/escMap) deliberately NOT in the key:
               // the editor reads them live through refs (a remount would lose
@@ -2397,9 +2968,11 @@ export function App() {
                     dirty={s.status === "note" ? s.dirty : undefined}
                     vimMode={cfg.vimMode}
                     tabWidth={cfg.tabWidth}
+                    spellcheck={cfg.spellcheck}
                     chordOverrides={cfg.chords}
                     escMap={cfg.escMap}
                     gotoLine={s.gotoLine}
+                    selectTitle={s.fresh}
                     notebookRoot={notebookPath ?? undefined}
                     refocusToken={refocus}
                     onChange={(text, dirty) => session.change(text, dirty)}
@@ -2418,6 +2991,8 @@ export function App() {
             ) : (
               <EmptyState
                 hasClosed={!!s.lastNoteId}
+                notebookEmpty={notes.length === 0}
+                chords={cfg.chords}
                 onReopen={() => session.reopenLast()}
                 onNew={onNewNote}
                 onFind={() => openFinder("all")}
@@ -2427,8 +3002,6 @@ export function App() {
             {toast && (
               <div
                 className={"av-toast" + (toast.kind === "error" ? " is-error" : "")}
-                role="status"
-                aria-live="polite"
                 title="dismiss"
                 onClick={() => {
                   // selecting toast text (to copy an error) must not dismiss it
@@ -2444,6 +3017,12 @@ export function App() {
                 {toast.msg}
               </div>
             )}
+            <div className="av-live" role="status" aria-live="polite">
+              {toast?.kind === "info" ? toast.msg : ""}
+            </div>
+            <div className="av-live" role="alert">
+              {toast?.kind === "error" ? toast.msg : ""}
+            </div>
           </main>
         </div>
 
@@ -2455,20 +3034,24 @@ export function App() {
             onCheckUpdate={runUpdateCheck}
             onClose={closeSettings}
             onEditFile={openConfig}
-            onShortcuts={() => {
-              setSettingsOpen(false);
-              setCheatsheetOpen(true);
-            }}
-            onPickTheme={() => {
-              setSettingsOpen(false);
-              setThemePickerOpen(true);
-            }}
+            onShortcuts={() => openFromSettings(() => setCheatsheetOpen(true))}
+            onPickTheme={(slot) => openFromSettings(() => setThemePickerOpen(slot ?? "theme"))}
           />
         )}
         {themePickerOpen && (
           <ThemePicker
-            current={cfg.theme}
-            onCommit={(id) => setCfgPatch({ theme: id })}
+            choice={themeChoice}
+            prefersDark={osDark}
+            slot={themePickerOpen === "theme" ? undefined : themePickerOpen}
+            onCommit={(id) =>
+              setCfgPatch(
+                themePickerOpen === "light"
+                  ? { lightTheme: id }
+                  : themePickerOpen === "dark"
+                    ? { darkTheme: id }
+                    : { theme: id },
+              )
+            }
             onClose={closeThemePicker}
           />
         )}
@@ -2510,6 +3093,7 @@ export function App() {
             overrides={cfg.chords}
             onSetOverrides={(chords) => setCfgPatch({ chords })}
             onClose={closeCheatsheet}
+            vimMode={cfg.vimMode}
           />
         )}
         {noteMenu && (
@@ -2531,22 +3115,25 @@ export function App() {
               { label: "Rename…", run: () => requestRename(noteMenu.id, noteMenu.title) },
               "sep",
               {
-                label: "Delete",
+                label: `Move to ${TRASH}`,
                 danger: true,
                 run: () => requestDelete(noteMenu.id, noteMenu.title),
               },
             ]}
           />
         )}
+        {/* Lighter than the old permanent-delete confirm (the trash can undo
+            it), but still a confirm: a slip must not move a file. */}
         {pendingDelete && (
           <ConfirmDialog
-            title={`Delete “${pendingDelete.title}”?`}
-            message="This permanently removes the note file — it can't be undone."
-            confirmLabel="Delete"
-            danger
+            title={`Move “${pendingDelete.title}” to ${TRASH}?`}
+            message={`You can restore it from the ${TRASH}.`}
+            confirmLabel={`Move to ${TRASH}`}
+            primary
             onConfirm={() => {
               const { id } = pendingDelete;
               setPendingDelete(null);
+              setRefocus((r) => r + 1);
               void deleteNoteById(id);
             }}
             onCancel={() => {
@@ -2564,6 +3151,7 @@ export function App() {
             onConfirm={(value) => {
               const { id } = pendingRename;
               setPendingRename(null);
+              setRefocus((r) => r + 1);
               void renameNote(id, value);
             }}
             onCancel={() => {
@@ -2655,7 +3243,7 @@ export function App() {
               { label: "Expand all", run: expandAll },
               "sep",
               {
-                label: "Delete folder",
+                label: `Move folder to ${TRASH}`,
                 danger: true,
                 run: () => requestFolderDelete(folderMenu.dir),
               },
@@ -2699,6 +3287,7 @@ export function App() {
             onConfirm={(value) => {
               const { dir } = pendingFolderRename;
               setPendingFolderRename(null);
+              setRefocus((r) => r + 1);
               void renameFolder(dir, value);
             }}
             onCancel={() => {
@@ -2709,23 +3298,51 @@ export function App() {
         )}
         {pendingFolderDelete && (
           <ConfirmDialog
-            title={`Delete folder “${pendingFolderDelete.dir}”?`}
+            title={`Move folder “${pendingFolderDelete.dir}” to ${TRASH}?`}
             message={
               folderDeleteSummary(pendingFolderDelete.contents)
-                ? `This permanently removes the folder and the ${folderDeleteSummary(
+                ? `The folder and the ${folderDeleteSummary(
                     pendingFolderDelete.contents,
-                  )} inside it — it can't be undone.`
-                : "This permanently removes the (empty) folder."
+                  )} inside it go to the ${TRASH}. You can restore them from there.`
+                : `The folder is empty. You can restore it from the ${TRASH}.`
             }
-            confirmLabel="Delete"
-            danger
+            confirmLabel={`Move to ${TRASH}`}
+            primary
             onConfirm={() => {
               const { dir } = pendingFolderDelete;
               setPendingFolderDelete(null);
+              setRefocus((r) => r + 1);
               void deleteFolder(dir);
             }}
             onCancel={() => {
               setPendingFolderDelete(null);
+              setRefocus((r) => r + 1);
+            }}
+          />
+        )}
+        {/* The trash refused the item and nothing was removed. Deleting for
+            good is offered, never done on its own. */}
+        {pendingPermanent && (
+          <ConfirmDialog
+            title={
+              pendingPermanent.kind === "note"
+                ? `Couldn't move “${pendingPermanent.title}” to ${TRASH}`
+                : `Couldn't move folder “${pendingPermanent.dir}” to ${TRASH}`
+            }
+            message={`The system couldn't move it to the ${TRASH}, so nothing was removed. Delete ${
+              pendingPermanent.kind === "note" ? "the note" : "the folder and everything in it"
+            } permanently instead? You can't undo this.`}
+            confirmLabel="Delete permanently"
+            danger
+            onConfirm={() => {
+              const p = pendingPermanent;
+              setPendingPermanent(null);
+              setRefocus((r) => r + 1);
+              if (p.kind === "note") void deleteNoteById(p.id, true);
+              else void deleteFolder(p.dir, true);
+            }}
+            onCancel={() => {
+              setPendingPermanent(null);
               setRefocus((r) => r + 1);
             }}
           />

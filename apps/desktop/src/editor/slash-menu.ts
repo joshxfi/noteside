@@ -7,83 +7,71 @@ import { Extension } from "@tiptap/core";
 import type { Editor, Range } from "@tiptap/core";
 import { Suggestion } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
-import { subseq } from "../components/list-nav";
+import { pointerMoved } from "../components/list-nav";
+import { BLOCK_TYPES, type BlockType, matchesBlockType } from "./block-types";
+import type { CalloutKind } from "./callout";
+import { openNewMath } from "./math-editor";
 
-interface SlashItem {
-  title: string;
-  hint: string;
+interface SlashItem extends BlockType {
   run: (editor: Editor, range: Range) => void;
 }
 
-const ITEMS: SlashItem[] = [
-  {
-    title: "Heading 1",
-    hint: "#",
-    run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 1 }).run(),
-  },
-  {
-    title: "Heading 2",
-    hint: "##",
-    run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 2 }).run(),
-  },
-  {
-    title: "Heading 3",
-    hint: "###",
-    run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 3 }).run(),
-  },
-  {
-    title: "Bullet list",
-    hint: "-",
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run(),
-  },
-  {
-    title: "Numbered list",
-    hint: "1.",
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run(),
-  },
-  {
-    title: "Task list",
-    hint: "- [ ]",
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
-  },
-  {
-    title: "Table",
-    hint: "3×3",
-    run: (e, r) =>
-      e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-  {
-    title: "Code block",
-    hint: "```",
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
-  },
-  {
-    title: "Quote",
-    hint: ">",
-    run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run(),
-  },
-  {
-    title: "Callout",
-    hint: "> [!NOTE]",
-    run: (e, r) => e.chain().focus().deleteRange(r).wrapIn("callout", { kind: "note" }).run(),
-  },
-  {
-    title: "Math block",
-    hint: "$$",
-    run: (e, r) => e.chain().focus().deleteRange(r).insertBlockMath({ latex: "x" }).run(),
-  },
-  {
-    title: "Divider",
-    hint: "---",
-    run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
-  },
-];
+type Run = SlashItem["run"];
+
+const callout =
+  (kind: CalloutKind): Run =>
+  (e, r) =>
+    e.chain().focus().deleteRange(r).wrapIn("callout", { kind }).run();
+
+// Math opens the LaTeX popover; the node is inserted when it applies
+// (math-editor.ts), so Esc leaves no placeholder behind.
+const math =
+  (kind: "blockMath" | "inlineMath"): Run =>
+  (e, r) => {
+    e.chain().focus().deleteRange(r).run();
+    openNewMath(e, kind);
+  };
+
+/** What each block type's row inserts, keyed by BlockType id. The titles,
+ *  hints and keywords live in block-types.ts, shared with "Turn into". */
+const RUN: Record<string, Run> = {
+  text: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run(),
+  h1: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 1 }).run(),
+  h2: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 2 }).run(),
+  h3: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 3 }).run(),
+  bulletList: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run(),
+  orderedList: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run(),
+  taskList: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run(),
+  table: (e, r) =>
+    e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  codeBlock: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run(),
+  quote: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run(),
+  "callout-note": callout("note"),
+  "callout-tip": callout("tip"),
+  "callout-important": callout("important"),
+  "callout-warning": callout("warning"),
+  "callout-caution": callout("caution"),
+  mathBlock: math("blockMath"),
+  inlineMath: math("inlineMath"),
+  divider: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run(),
+};
+
+export const ITEMS: SlashItem[] = BLOCK_TYPES.map((t) => ({ ...t, run: RUN[t.id] }));
+
+/** The items a `/query` shows: a fuzzy title match, or a keyword that starts
+ *  with the query. */
+export function filterSlashItems(query: string): SlashItem[] {
+  return ITEMS.filter((i) => matchesBlockType(query, i));
+}
 
 class SlashPopup {
   private root: HTMLDivElement;
   private items: SlashItem[] = [];
   private selected = 0;
   private command: (item: SlashItem) => void = () => {};
+  /** Real pointer motion only: rows rebuilt under a parked cursor fire a
+   *  synthetic hover that must not take the selection from the keyboard. */
+  private moved = pointerMoved();
   /** Esc closes the menu but the "/" text (and its suggestion session) remain —
    *  stay closed until that session exits, Notion-style. */
   dismissed = false;
@@ -139,6 +127,15 @@ class SlashPopup {
       row.append(title, hint);
       row.addEventListener("mousedown", (e) => e.preventDefault()); // keep editor focus
       row.addEventListener("click", () => this.command(item));
+      // Hover moves the selection, so one row is lit at a time. Classes are
+      // toggled in place: a render() here would replace the row between the
+      // mousedown and the click.
+      row.addEventListener("mousemove", (e) => {
+        if (!this.moved(e) || this.selected === i) return;
+        this.root.children[this.selected]?.classList.remove("is-selected");
+        this.selected = i;
+        row.classList.add("is-selected");
+      });
       this.root.appendChild(row);
     });
     this.root.children[this.selected]?.scrollIntoView({ block: "nearest" });
@@ -191,7 +188,7 @@ export const SlashMenu = Extension.create<SlashMenuOptions>({
         char: "/",
         startOfLine: true,
         allow: () => options.allow(),
-        items: ({ query }) => ITEMS.filter((i) => subseq(query.toLowerCase(), i.title)),
+        items: ({ query }) => filterSlashItems(query),
         command: ({ editor: e, range, props }) => props.run(e, range),
         render: () => ({
           onStart(props) {

@@ -5,7 +5,7 @@
 import { createElement, memo, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { backend, type ContentHit, type FileHit, type GrepMode } from "../backend";
-import { pointerMoved, scrollRowIntoView } from "./list-nav";
+import { clampStep, listStep, pointerMoved, rangesFrom, scrollRowIntoView } from "./list-nav";
 
 const GREP_MODES: GrepMode[] = ["plain", "regex", "fuzzy"];
 
@@ -25,14 +25,12 @@ function hl(str: string, ranges?: Range[]): ReactNode {
   return out;
 }
 
-function rangesFromPositions(positions: number[]): Range[] {
-  const r: Range[] = [];
-  for (const p of positions) {
-    const last = r[r.length - 1];
-    if (last && p === last[1]) last[1] = p + 1;
-    else r.push([p, p + 1]);
-  }
-  return r;
+const rangesFromPositions = rangesFrom;
+
+/** `text` with the characters at `positions` marked like the finder's hits.
+ *  The other pickers use it for fuzzyMatch positions. */
+export function Marked({ text, positions }: { text: string; positions: readonly number[] }) {
+  return <>{hl(text, rangesFrom(positions))}</>;
 }
 
 function FileRow({ item }: { item: FileHit }) {
@@ -72,11 +70,17 @@ function GrepRow({ item }: { item: ContentHit }) {
   const ranges = item.ranges
     .filter(([, e]) => e > lead)
     .map(([s, e]) => [Math.max(0, s - lead), e - lead] as Range);
+  // The folder tells apart same-titled notes; it is the first part to give up
+  // width, then the title. ":line" always shows.
+  const slash = item.path.lastIndexOf("/");
+  const dir = slash >= 0 ? item.path.slice(0, slash + 1) : "";
   return (
     <>
       <span className="fnd-grepline">{hl(text, ranges)}</span>
       <span className="fnd-loc">
-        {item.title}:{item.lineNumber}
+        {dir && <span className="fnd-locdir">{dir}</span>}
+        <span className="fnd-loctitle">{item.title}</span>
+        <span className="fnd-locline">:{item.lineNumber}</span>
       </span>
     </>
   );
@@ -155,11 +159,17 @@ function Preview({
   lines,
   activeLine,
   ranges,
+  stale,
+  message,
 }: {
   path: string | null;
   lines: string[] | null;
   activeLine: number | null;
   ranges: Range[] | null;
+  /** The note shown is the previous selection's, dimmed while the new one loads. */
+  stale: boolean;
+  /** Shown in place of a note: "no matches", or an error (is-error). */
+  message: { text: string; error?: boolean } | null;
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -171,17 +181,19 @@ function Preview({
     if (top < c.scrollTop + 24) c.scrollTop = Math.max(0, top - 24);
     else if (bottom > c.scrollTop + c.clientHeight - 24) c.scrollTop = bottom - c.clientHeight + 24;
   }, [activeLine, path]);
-  if (!path || !lines) {
+  if (message || !path || !lines) {
     return (
       <div className="fnd-preview">
-        <div className="fnd-prevempty">no match</div>
+        {message && (
+          <div className={"fnd-prevempty" + (message.error ? " is-error" : "")}>{message.text}</div>
+        )}
       </div>
     );
   }
   const size = Math.min(lines.length, 2 * PREVIEW_RADIUS + 1);
   const start = Math.min(Math.max(0, (activeLine ?? 1) - 1 - PREVIEW_RADIUS), lines.length - size);
   return (
-    <div className="fnd-preview">
+    <div className={"fnd-preview" + (stale ? " is-stale" : "")}>
       <div className="fnd-prevhead">{path}</div>
       <div className="fnd-prevbody" ref={bodyRef}>
         {start > 0 && <PrevMore count={start} />}
@@ -219,14 +231,48 @@ export interface FinderProps {
   onOpen: (path: string, line: number) => void;
 }
 
+// What the finder had when it last closed. Module scope, written from the
+// change handlers (no re-render while typing), read once when it reopens.
+let remembered: { query: string; grepMode: GrepMode } = { query: "", grepMode: "plain" };
+
+type Hit = FileHit | ContentHit;
+
+/** The results of one search, tagged with the query they answer. */
+interface Results {
+  key: string;
+  items: Hit[];
+  error: boolean;
+}
+
+const searchKey = (mode: Mode, grepMode: GrepMode, query: string) =>
+  `${mode}\u0001${grepMode}\u0001${query}`;
+
 export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
   const [mode, setMode] = useState<Mode>(initialMode || "all");
-  const [grepMode, setGrepMode] = useState<GrepMode>("plain");
-  const [query, setQuery] = useState("");
+  const [grepMode, setGrepMode] = useState<GrepMode>(remembered.grepMode);
+  const [query, setQuery] = useState(remembered.query);
   const [sel, setSel] = useState(0);
-  const [items, setItems] = useState<(FileHit | ContentHit)[]>([]);
+  // Items lag the query by the debounce + IPC. `results.key` says which query
+  // they answer, so render can tell a stale list from a current one.
+  const [results, setResults] = useState<Results>({ key: "", items: [], error: false });
+  const items = results.items;
+  const key = searchKey(mode, grepMode, query);
+  const stale = results.key !== key;
+  // The last preview fetched, and the path whose fetch failed.
   const [preview, setPreview] = useState<{ path: string; lines: string[] } | null>(null);
+  const [previewFailed, setPreviewFailed] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // An Enter pressed while the list was stale: the search it waits for, and the
+  // row to open once those results land.
+  const pendingOpen = useRef<{ key: string; index: number } | null>(null);
+  // True when the user arrowed the selection after the latest query edit. Results
+  // landing then keep the selection; otherwise they reset it to the top row.
+  const movedSinceEdit = useRef(false);
+  const firstSearch = useRef(true);
+  const onOpenRef = useRef(onOpen);
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+  });
   const listRef = useRef<HTMLDivElement>(null);
   // Preview text per path for this overlay session (moving across many hits in
   // one file stays cheap). A stable Map held in state — mutated only when a
@@ -241,13 +287,20 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
   useEffect(() => {
     inputRef.current?.focus();
   }, [mode]);
+  // A restored query opens fully selected, so typing replaces it.
+  useEffect(() => {
+    inputRef.current?.select();
+  }, []);
 
-  // debounced search. "all" merges fuzzy file/title matches with content matches.
+  // Debounced search. "all" merges fuzzy file/title matches with content
+  // matches. The first search of each open runs at once (the restored or empty
+  // query), so the list never starts on a blank 80ms frame.
   useEffect(() => {
     let alive = true;
-    const id = setTimeout(async () => {
+    const run = async () => {
+      let next: Results;
       try {
-        let result: (FileHit | ContentHit)[];
+        let result: Hit[];
         if (mode === "files") {
           result = await backend.searchFiles(query);
         } else if (mode === "content") {
@@ -261,23 +314,65 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
           ]);
           result = [...files, ...content]; // files (open-by-name) first, then content
         }
-        if (alive) {
-          setItems(result);
-          selByPointer.current = false; // programmatic reset — scrolling may resync
-          setSel(0);
-        }
+        next = { key, items: result, error: false };
       } catch {
-        if (alive) setItems([]);
+        // an invalid regex, or a failed IPC: say so rather than "no matches"
+        next = { key, items: [], error: true };
       }
-    }, 80);
+      if (!alive) return;
+      const pending = pendingOpen.current;
+      pendingOpen.current = null;
+      if (pending?.key === key && next.items.length) {
+        const hit = next.items[Math.min(pending.index, next.items.length - 1)];
+        onOpenRef.current(hit.path, "lineNumber" in hit ? hit.lineNumber : 0);
+        return;
+      }
+      setResults(next);
+      if (movedSinceEdit.current) {
+        setSel((s) => Math.max(0, Math.min(s, next.items.length - 1)));
+      } else {
+        selByPointer.current = false; // programmatic reset — scrolling may resync
+        setSel(0);
+      }
+    };
+    if (firstSearch.current) {
+      firstSearch.current = false;
+      void run();
+      return () => {
+        alive = false;
+      };
+    }
+    const id = setTimeout(() => void run(), 80);
     return () => {
       alive = false;
       clearTimeout(id);
     };
-  }, [query, mode, grepMode]);
+  }, [key, mode, grepMode, query]);
 
   const selItem = items[sel];
   const selPath = selItem?.path ?? null;
+
+  // A query, mode or grep-mode change: a pending Enter no longer applies, and
+  // the next results start at the top row.
+  const edited = () => {
+    pendingOpen.current = null;
+    movedSinceEdit.current = false;
+  };
+  const changeQuery = (value: string) => {
+    edited();
+    remembered = { ...remembered, query: value };
+    setQuery(value);
+  };
+  const changeMode = (m: Mode) => {
+    edited();
+    setMode(m);
+  };
+  const cycleGrepMode = () => {
+    const g = GREP_MODES[(GREP_MODES.indexOf(grepMode) + 1) % GREP_MODES.length];
+    edited();
+    remembered = { ...remembered, grepMode: g };
+    setGrepMode(g);
+  };
 
   // keep selection in view (keyboard moves only — see selByPointer)
   useEffect(() => {
@@ -286,6 +381,8 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
 
   const hoverSel = useCallback((i: number, e: { clientX: number; clientY: number }) => {
     if (!moved.current(e)) return; // synthetic hover under a stationary cursor
+    // No movedSinceEdit here: a pointer nudge during a pending search must not
+    // pin the selection (or a pending Enter) to that row number in new results.
     selByPointer.current = true;
     setSel(i);
   }, []);
@@ -305,71 +402,87 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
           const lines = doc.body.split("\n");
           previewCache.set(selPath, lines);
           setPreview({ path: selPath, lines });
+          setPreviewFailed((f) => (f === selPath ? null : f));
         })
-        .catch(() => alive && setPreview(null));
+        .catch(() => alive && setPreviewFailed(selPath));
     }, 40);
     return () => {
       alive = false;
       clearTimeout(id);
     };
   }, [selPath, previewCache]);
-  // What the pane shows for the CURRENT selection — a cache hit at once, the
-  // last fetched preview when it belongs to this path, else nothing (loading).
-  // Derived at render rather than synced through state on every selection move.
+  // What the pane shows for the CURRENT selection, derived at render rather
+  // than synced through state on every selection move: a cache hit at once; an
+  // error if its load failed; while it loads, the last fetched note dimmed (so
+  // holding ↓ across uncached hits doesn't flash an empty pane); with nothing
+  // selected, "no matches" once a non-empty query's results have landed.
   const cachedLines = selPath ? previewCache.get(selPath) : undefined;
-  const shownPreview =
-    selPath && cachedLines
-      ? { path: selPath, lines: cachedLines }
-      : preview?.path === selPath
-        ? preview
-        : null;
+  const previewLoading = !!selPath && !cachedLines && previewFailed !== selPath;
+  const shownPreview = selPath && cachedLines ? { path: selPath, lines: cachedLines } : preview;
+  const previewMessage =
+    selPath && previewFailed === selPath && !cachedLines
+      ? { text: "couldn't load preview", error: true }
+      : !selPath && query.trim() && !stale && !results.error
+        ? { text: "no matches" }
+        : !selPath
+          ? { text: "" }
+          : null;
 
   const pick = useCallback(
-    (item: FileHit | ContentHit) => onOpen(item.path, "lineNumber" in item ? item.lineNumber : 0),
+    (item: Hit) => onOpen(item.path, "lineNumber" in item ? item.lineNumber : 0),
     [onOpen],
   );
 
+  // Enter on a stale list would open a row from the previous query ("meet" +
+  // a fast Enter opened the old top row). Wait for this query's results.
   const open = () => {
-    if (selItem) pick(selItem);
+    if (stale) pendingOpen.current = { key, index: movedSinceEdit.current ? sel : 0 };
+    else if (selItem) pick(selItem);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return; // IME composition owns Enter/arrows
     selByPointer.current = false; // any key = keyboard intent; auto-scroll resumes
+    // Tab is the finder's own key here (mode / grep mode), not a list step.
+    // Home/End are left to the input for editing the query text (conventional).
+    const step = listStep(e);
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+    } else if (step !== null) {
       e.preventDefault();
-      setSel((s) => Math.min(items.length - 1, s + 1));
-    } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
-      e.preventDefault();
-      setSel((s) => Math.max(0, s - 1));
-    } else if (e.key === "PageDown") {
-      e.preventDefault();
-      setSel((s) => Math.min(items.length - 1, s + 10));
-    } else if (e.key === "PageUp") {
-      e.preventDefault();
-      setSel((s) => Math.max(0, s - 10));
-      // Home/End are left to the input for editing the query text (conventional).
+      movedSinceEdit.current = true;
+      setSel((s) => clampStep(s, step, items.length));
     } else if (e.key === "Enter") {
       e.preventDefault();
       open();
     } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
-      setMode((m) => MODES[(MODES.indexOf(m) + 1) % MODES.length]);
+      changeMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
     } else if (e.key === "Tab" && e.shiftKey) {
       e.preventDefault();
-      if (mode === "content")
-        setGrepMode((g) => GREP_MODES[(GREP_MODES.indexOf(g) + 1) % GREP_MODES.length]);
+      if (mode === "content") cycleGrepMode();
     }
   };
 
   const selGrep = selItem && "lineNumber" in selItem ? (selItem as ContentHit) : null;
+  const emptyText = results.error
+    ? mode === "content" && grepMode === "regex"
+      ? "that pattern isn't valid"
+      : "search failed"
+    : query
+      ? "no matches"
+      : "type to search your notebook";
 
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Find"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{mode === "content" ? "grep" : "find"} ›</span>
           <input
@@ -389,7 +502,7 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
                   ? "fuzzy file name…"
                   : "search files and contents…"
             }
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => changeQuery(e.target.value)}
             onKeyDown={onKeyDown}
           />
           {mode === "content" && (
@@ -399,9 +512,7 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
               tabIndex={-1}
               title="cycle grep mode (Shift-Tab)"
               onMouseDown={(e) => e.preventDefault()} // keep the query input focused
-              onClick={() =>
-                setGrepMode((g) => GREP_MODES[(GREP_MODES.indexOf(g) + 1) % GREP_MODES.length])
-              }
+              onClick={cycleGrepMode}
             >
               {grepMode}
             </button>
@@ -413,7 +524,7 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
                 className={"fnd-tab" + (mode === m ? " is-on" : "")}
                 tabIndex={-1}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setMode(m)}
+                onClick={() => changeMode(m)}
               >
                 {m === "all" ? "All" : m === "files" ? "Files" : "Content"}
               </button>
@@ -440,28 +551,33 @@ export function Finder({ initialMode, onClose, onOpen }: FinderProps) {
             role="listbox"
             aria-label="Search results"
           >
-            {items.length === 0 ? (
-              <div className="fnd-empty">
-                {query ? "no matches" : "type to search your notebook"}
-              </div>
-            ) : (
-              items.map((item, i) => (
-                <ResultRow
-                  key={itemKey(item)}
-                  item={item}
-                  index={i}
-                  selected={i === sel}
-                  onHover={hoverSel}
-                  onPick={pick}
-                />
-              ))
-            )}
+            {items.length === 0
+              ? // Blank until this query's results land, so a pending search
+                // never flashes "no matches".
+                !stale && (
+                  <div className={"fnd-empty" + (results.error ? " is-error" : "")}>
+                    {emptyText}
+                  </div>
+                )
+              : items.map((item, i) => (
+                  <ResultRow
+                    key={itemKey(item)}
+                    item={item}
+                    index={i}
+                    selected={i === sel}
+                    onHover={hoverSel}
+                    onPick={pick}
+                  />
+                ))}
           </div>
           <Preview
             path={shownPreview?.path ?? null}
             lines={shownPreview?.lines ?? null}
-            activeLine={selGrep ? selGrep.lineNumber : null}
-            ranges={selGrep ? selGrep.ranges : null}
+            // the dimmed previous note must not light up the new hit's line number
+            activeLine={selGrep && !previewLoading ? selGrep.lineNumber : null}
+            ranges={selGrep && !previewLoading ? selGrep.ranges : null}
+            stale={previewLoading}
+            message={previewMessage}
           />
         </div>
 

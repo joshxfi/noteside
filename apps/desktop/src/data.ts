@@ -30,7 +30,7 @@ motions, and a quiet : command line.
 Everything lives on this machine. Nothing leaves it. Close the lid and
 your words are still here, exactly where the cursor left them.
 
-Open the Keymap note — or press ⌘P — for the full reference.
+Press ⌘/ for every shortcut, or open the Keymap note for vim.
 Everything is a keystroke away, and everything clicks.`,
   },
   {
@@ -100,7 +100,7 @@ EDIT
 COMMAND LINE   (press : )
   :w   save        :q   close note
   :wq  save + close    :42  jump to line 42
-  :set  settings     :nav  toggle sidebar
+  :settings  settings   :nav  toggle sidebar
   :find  find files    :grep  search contents
 
 SEARCH   (press / )
@@ -156,7 +156,7 @@ powerful when summoned.
 
 Principles
   - The page is the interface. Everything else earns its place or disappears.
-  - Every action has a key. The mouse is a guest, not the host.
+  - Every action has a key and a click. Use either, mix freely.
   - Local first. Your notes are files, not someone else's database.
 
 This week
@@ -198,13 +198,13 @@ Follow up
     updated: "1w ago",
     git: "staged",
     frecency: 51,
-    body: `Now
-  - Fuzzy file finder over the notebook (this).
-  - Plain-text mode for people who don't know vim.
+    body: `Shipped
+  - Fuzzy file finder over the notebook.
+  - Plain keyboard mode for people who don't know vim.
+  - Pinned notes that float to the top of the list.
 
 Next
   - A focus mode: dim everything but the current line.
-  - Pinned notes that float to the top of the finder.
 
 Later
   - Sync, maybe. Local-first stays the default either way.

@@ -5,11 +5,25 @@
 // ↑↓ move, Enter switch/open, Esc close. The current notebook is marked and sits
 // at the top; the initial selection lands on the most-recent OTHER notebook, so
 // Enter is a quick alt-tab. "New notebook…" opens an in-overlay create form (name
-// + a parent location you can change); Esc backs out of it to the list.
+// + a parent location you can change with Mod-o or the "change" button); Esc
+// backs out of it to the list.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, FolderPlus } from "lucide-react";
+import { IconFolderOpen, IconFolderPlus } from "@tabler/icons-react";
 import { backend, type NotebookRef } from "../backend";
-import { pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
+import { chordLabel, eventChord } from "../editor/commands";
+import {
+  clampStep,
+  listStep,
+  parentDir,
+  pointerMoved,
+  scrollRowIntoView,
+  rankFuzzy,
+} from "./list-nav";
+import { Marked } from "./finder";
+
+// The create form's "change location" key, Mod-o: the switcher's own chord,
+// reused inside the form, where it has nothing else to do.
+const PICK_LOCATION = "Mod-o";
 
 function ago(ms: number, now: number): string {
   if (!ms) return "";
@@ -20,15 +34,6 @@ function ago(ms: number, now: number): string {
   const w = Math.round(d / 7);
   if (w < 5) return `${w}w ago`;
   return `${Math.round(d / 30)}mo ago`;
-}
-
-/** Parent directory of a path ("/a/b" → "/a", "/a" → "/", null/"" → ""). */
-function dirname(p: string | null): string {
-  if (!p) return "";
-  const s = p.replace(/\/+$/, "");
-  const i = s.lastIndexOf("/");
-  if (i < 0) return "";
-  return i === 0 ? "/" : s.slice(0, i);
 }
 
 export function NotebookSwitcher({
@@ -77,10 +82,15 @@ export function NotebookSwitcher({
   }, []);
 
   const q = query.trim().toLowerCase();
-  const filtered = useMemo(
-    () => notebooks.filter((n) => subseq(q, n.name) || subseq(q, n.path)),
+  // Ranked by the folder name. The full path counts only as a contiguous match
+  // and below any name match: as a scattered subsequence, an absolute path
+  // matched almost every query.
+  const ranked = useMemo(
+    () =>
+      rankFuzzy(notebooks, q, (n) => [{ text: n.name }, { text: n.path, offset: -290, min: 100 }]),
     [notebooks, q],
   );
+  const filtered = useMemo(() => ranked.map((r) => r.item), [ranked]);
 
   // The default pick: while filtering, the top match; with an empty query, the
   // most-recent OTHER notebook (alt-tab). Derived at render — so it re-derives
@@ -114,10 +124,13 @@ export function NotebookSwitcher({
   const openIndex = filtered.length + 1;
   const count = filtered.length + 2;
 
+  // A query that matched nothing is usually the name the user wants, so the
+  // form starts with it.
   const enterCreate = () => {
-    setName("");
-    setParent(dirname(current));
+    setName(query.trim());
+    setParent(parentDir(current));
     setSel(null);
+    moved.current = pointerMoved(); // the rows unmount; see the Esc branch below
     setCreating(true);
   };
   const pickParent = async () => {
@@ -163,28 +176,46 @@ export function NotebookSwitcher({
         setCreating(false); // back to the list, not all the way out
       } else if (e.key === "Enter") {
         e.preventDefault();
-        submitCreate();
+        // with no location yet, Enter asks for one rather than doing nothing
+        if (parent) submitCreate();
+        else void pickParent();
+      } else if (eventChord(e) === PICK_LOCATION) {
+        e.preventDefault(); // the browser's own Ctrl-O is "open file"
+        void pickParent();
+      } else if (e.key === "Tab") {
+        e.preventDefault(); // the form has one field; Tab must not leave the overlay
       }
       return; // other keys type into the name field
     }
+    const step = listStep(e, { tab: true });
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+    } else if (step !== null) {
       e.preventDefault();
-      setSel(Math.min(count - 1, selIdx + 1));
-    } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
-      e.preventDefault();
-      setSel(Math.max(0, selIdx - 1));
+      setSel(clampStep(selIdx, step, count));
     } else if (e.key === "Enter") {
       e.preventDefault();
       run(selIdx);
     }
   };
 
+  // listbox option attributes for row i (the input points at the selected one)
+  const option = (i: number) => ({
+    id: `nb-opt-${i}`,
+    role: "option",
+    "aria-selected": i === selIdx,
+  });
+
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel nb-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel nb-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={creating ? "New notebook" : "Switch notebook"}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{creating ? "new notebook ›" : "notebook ›"}</span>
           <input
@@ -192,6 +223,15 @@ export function NotebookSwitcher({
             className="fnd-input"
             value={creating ? name : query}
             spellCheck={false}
+            {...(creating
+              ? { "aria-label": "Notebook name" }
+              : {
+                  role: "combobox",
+                  "aria-controls": "nb-listbox",
+                  "aria-expanded": true,
+                  "aria-autocomplete": "list" as const,
+                  "aria-activedescendant": `nb-opt-${selIdx}`,
+                })}
             placeholder={creating ? "notebook name…" : "switch or open a notebook…"}
             onChange={(e) => (creating ? setName(e.target.value) : onQueryChange(e.target.value))}
             onKeyDown={onKeyDown}
@@ -221,10 +261,14 @@ export function NotebookSwitcher({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void pickParent()}
               >
-                change
+                change <b aria-hidden="true">{chordLabel(PICK_LOCATION)}</b>
               </button>
             </div>
-            {!parent && <div className="nb-createhint">pick a location before creating.</div>}
+            {!parent && (
+              <div className="nb-createhint">
+                pick a location before creating. Enter or {chordLabel(PICK_LOCATION)} picks one.
+              </div>
+            )}
             {/* Enter's pointer twin — without it a mouse user reaches this form
                 and has no way to actually create */}
             <div className="nb-createactions">
@@ -236,46 +280,59 @@ export function NotebookSwitcher({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={submitCreate}
               >
-                Create notebook
+                Create notebook <b aria-hidden="true">↵</b>
               </button>
             </div>
           </div>
         ) : (
-          <div className="nb-list" ref={listRef}>
-            {filtered.map((nb, i) => (
+          <div
+            className="nb-list"
+            ref={listRef}
+            id="nb-listbox"
+            role="listbox"
+            aria-label="Notebooks"
+          >
+            {ranked.map(({ item: nb, field, positions }, i) => (
               <div
                 key={nb.path}
+                {...option(i)}
                 className={"fnd-row" + (i === selIdx ? " is-sel" : "")}
                 onMouseEnter={(e) => i !== selIdx && hoverSel(i, e)}
                 onMouseMove={(e) => i !== selIdx && hoverSel(i, e)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => run(i)}
               >
-                <span className="fnd-name">{nb.name}</span>
-                <span className="fnd-path">{nb.path}</span>
+                <span className="fnd-name">
+                  <Marked text={nb.name} positions={field === 0 ? positions : []} />
+                </span>
+                <span className="fnd-path">
+                  <Marked text={nb.path} positions={field === 1 ? positions : []} />
+                </span>
                 <span className="fnd-frec">
                   {nb.path === current ? "current" : ago(nb.lastOpened, now)}
                 </span>
               </div>
             ))}
             <div
+              {...option(newIndex)}
               className={"fnd-row nb-open" + (selIdx === newIndex ? " is-sel" : "")}
               onMouseEnter={(e) => selIdx !== newIndex && hoverSel(newIndex, e)}
               onMouseMove={(e) => selIdx !== newIndex && hoverSel(newIndex, e)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => run(newIndex)}
             >
-              <FolderPlus className="nb-openicon" size={15} aria-hidden="true" />
+              <IconFolderPlus className="nb-openicon" size={15} aria-hidden="true" />
               <span className="fnd-name">New notebook…</span>
             </div>
             <div
+              {...option(openIndex)}
               className={"fnd-row nb-open" + (selIdx === openIndex ? " is-sel" : "")}
               onMouseEnter={(e) => selIdx !== openIndex && hoverSel(openIndex, e)}
               onMouseMove={(e) => selIdx !== openIndex && hoverSel(openIndex, e)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => run(openIndex)}
             >
-              <FolderOpen className="nb-openicon" size={15} aria-hidden="true" />
+              <IconFolderOpen className="nb-openicon" size={15} aria-hidden="true" />
               <span className="fnd-name">Open folder…</span>
             </div>
           </div>
@@ -285,7 +342,8 @@ export function NotebookSwitcher({
           <span className="fnd-hint">
             {creating ? (
               <>
-                <b>↵</b> create · <b>Esc</b> back
+                <b>↵</b> {parent ? "create" : "pick location"} · <b>{chordLabel(PICK_LOCATION)}</b>{" "}
+                location · <b>Esc</b> back
               </>
             ) : (
               <>
@@ -294,7 +352,7 @@ export function NotebookSwitcher({
             )}
           </span>
           <span className="fnd-count">
-            {notebooks.length} {notebooks.length === 1 ? "notebook" : "notebooks"}
+            {filtered.length} {filtered.length === 1 ? "notebook" : "notebooks"}
           </span>
         </div>
       </div>

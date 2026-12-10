@@ -8,6 +8,7 @@
 // normChord) is reused by the editor's chord layer, the plain-text buffer, and
 // the document-level fallback for the no-note-open state.
 import { isSafeChord } from "../shortcut";
+import { TRASH } from "../trash-name";
 
 export { isSafeChord } from "../shortcut";
 
@@ -18,6 +19,7 @@ export const APP_COMMANDS = [
   "grep",
   "notebooks",
   "nav",
+  "focusSidebar",
   "settings",
   "theme",
   "config",
@@ -50,24 +52,56 @@ export const APP_COMMANDS = [
 ] as const;
 export type AppCommand = (typeof APP_COMMANDS)[number];
 
+/** Formatting actions, run through the editor's chain by editor/format.ts. */
+export const FORMAT_ACTIONS = [
+  "bold",
+  "italic",
+  "strike",
+  "code",
+  "heading1",
+  "heading2",
+  "heading3",
+  "bulletList",
+  "orderedList",
+  "taskList",
+  "blockquote",
+  "codeBlock",
+] as const;
+export type FormatAction = (typeof FORMAT_ACTIONS)[number];
+
 /** Editor-scoped actions that need live editor state (not plain AppCommands). */
 export type EditorAction =
+  | FormatAction
   | "save"
   | "quit"
   | "saveQuit"
   | "follow"
+  | "toggleTask"
+  | "moveBlockUp"
+  | "moveBlockDown"
   | "search"
   | "searchNext"
   | "searchPrev"
+  | "replace"
   | "tableAddRow"
+  | "tableAddRowBefore"
   | "tableDelRow"
   | "tableAddCol"
-  | "tableDelCol";
+  | "tableAddColBefore"
+  | "tableDelCol"
+  | "tableDelete"
+  | "editMath"
+  | "setCodeLanguage"
+  | "editLink"
+  | "turnInto"
+  | "duplicateBlock"
+  | "deleteBlock"
+  | "focusToolbar";
 
 export interface Command {
   id: string;
   title: string;
-  group: "Find" | "Note" | "View" | "Settings" | "Help";
+  group: "Find" | "Note" | "Format" | "View" | "Settings" | "Help";
   /** Chord string (CM6-style syntax), the canonical form rendered (via chordLabel)
    *  and matched (via eventChord/normChord). */
   chord?: string;
@@ -99,8 +133,10 @@ export interface Command {
 // Chords deliberately avoid CM defaultKeymap collisions (active in non-vim mode):
 // Mod-Shift-k = deleteLine, Mod-Enter = insertBlankLine; and the native
 // Mod-z/a/c/v/x/Backspace. (Mod-f IS bound — to in-note search, the non-vim
-// equivalent of vim's `/`.) Shifted punctuation (Mod-Shift-,) is avoided because
-// CM matches on event.key, where Shift+"," is "<" — so `config` has no chord.
+// equivalent of vim's `/`.) Shifted punctuation (Mod-Shift-,) is avoided:
+// event.key reports Shift+"," as "<", and the base-key fallback
+// (baseKeyChord) covers letters and digits only — so `config` has no chord.
+// Shifted DIGITS are fine: Mod-Shift-8 arrives as "*" and matches through it.
 export const COMMANDS: Command[] = [
   // ── Find ──────────────────────────────────────────────────────────
   {
@@ -129,7 +165,6 @@ export const COMMANDS: Command[] = [
     chord: "Mod-f",
     editor: "search",
     needsNote: true,
-    inPalette: false,
   },
   {
     id: "searchNext",
@@ -148,6 +183,17 @@ export const COMMANDS: Command[] = [
     editor: "searchPrev",
     needsNote: true,
     inPalette: false,
+  },
+  // Mod-h, the usual chord, hides the app on macOS. `:s` stays out of the vim
+  // subset; `:replace` opens the same bar.
+  {
+    id: "replace",
+    title: "Find and replace",
+    group: "Find",
+    chord: "Mod-Alt-f",
+    ex: ["replace"],
+    editor: "replace",
+    needsNote: true,
   },
   {
     id: "commands",
@@ -296,11 +342,14 @@ export const COMMANDS: Command[] = [
     needsNote: true,
     needsFolder: true,
   },
+  // Deletes move to the OS trash (Recycle Bin on Windows), so the titles say
+  // where the item goes. The `delete` ex names keep the old word findable in
+  // the palette, which matches titles and ex names only.
   {
     id: "deleteFolder",
-    title: "Delete folder",
+    title: `Move folder to ${TRASH}`,
     group: "Note",
-    ex: ["rmdir"],
+    ex: ["rmdir", "deletefolder"],
     command: "deleteFolder",
     needsNote: true,
     needsFolder: true,
@@ -348,9 +397,9 @@ export const COMMANDS: Command[] = [
   },
   {
     id: "delete",
-    title: "Delete note",
+    title: `Move note to ${TRASH}`,
     group: "Note",
-    ex: ["rm"],
+    ex: ["rm", "trash", "delete"],
     leader: "d",
     command: "delete",
     danger: true,
@@ -366,6 +415,58 @@ export const COMMANDS: Command[] = [
     needsNote: true,
     inPalette: false,
   },
+  // No default chord: Mod-Enter, the usual one, is the hard break and the
+  // code block exit, and the chord layer would take it everywhere. Pointer
+  // path: the checkbox itself.
+  {
+    id: "toggleTask",
+    title: "Toggle task",
+    group: "Note",
+    ex: ["task"],
+    editor: "toggleTask",
+    needsNote: true,
+    paletteHint: ":task",
+  },
+  // Notion's chords. They take over the native Mod-Shift-Up/Down, which
+  // extends the selection to the document start or end on macOS (paragraph
+  // start or end elsewhere). Pointer path: the drag grip.
+  {
+    id: "moveBlockUp",
+    title: "Move block up",
+    group: "Note",
+    chord: "Mod-Shift-ArrowUp",
+    ex: ["moveup"],
+    editor: "moveBlockUp",
+    needsNote: true,
+  },
+  {
+    id: "moveBlockDown",
+    title: "Move block down",
+    group: "Note",
+    chord: "Mod-Shift-ArrowDown",
+    ex: ["movedown"],
+    editor: "moveBlockDown",
+    needsNote: true,
+  },
+  // The grip's block menu runs these and the two moves above. No default
+  // chords. They act on the same unit as the moves: a list item, a table
+  // row, else the top-level block.
+  {
+    id: "duplicateBlock",
+    title: "Duplicate block",
+    group: "Note",
+    ex: ["dupblock"],
+    editor: "duplicateBlock",
+    needsNote: true,
+  },
+  {
+    id: "deleteBlock",
+    title: "Delete block",
+    group: "Note",
+    ex: ["delblock"],
+    editor: "deleteBlock",
+    needsNote: true,
+  },
   // Table structure ops. Palette-listed (the palette can run editor actions
   // through editor/handlers.ts) and ex-named; the pointer path is the floating
   // toolbar on the active table (editor/table-toolbar.ts) — a thin dispatcher
@@ -378,6 +479,14 @@ export const COMMANDS: Command[] = [
     editor: "tableAddRow",
     needsNote: true,
     paletteHint: ":addrow",
+  },
+  {
+    id: "tableAddRowBefore",
+    title: "Table: add row above",
+    group: "Note",
+    ex: ["addrowabove"],
+    editor: "tableAddRowBefore",
+    needsNote: true,
   },
   {
     id: "tableDelRow",
@@ -397,12 +506,49 @@ export const COMMANDS: Command[] = [
     paletteHint: ":addcol",
   },
   {
+    id: "tableAddColBefore",
+    title: "Table: add column left",
+    group: "Note",
+    ex: ["addcolleft"],
+    editor: "tableAddColBefore",
+    needsNote: true,
+  },
+  {
     id: "tableDelCol",
     title: "Table: delete column",
     group: "Note",
     ex: ["delcol"],
     editor: "tableDelCol",
     needsNote: true,
+  },
+  {
+    id: "tableDelete",
+    title: "Table: delete table",
+    group: "Note",
+    ex: ["deltable"],
+    editor: "tableDelete",
+    needsNote: true,
+  },
+  // Math and code blocks. No default chords. The pointer paths are a click
+  // on the rendered math (editor/math-editor.ts) and the code block's
+  // language label (editor/code-block.ts).
+  {
+    id: "editMath",
+    title: "Edit math",
+    group: "Note",
+    ex: ["math"],
+    editor: "editMath",
+    needsNote: true,
+    paletteHint: ":math",
+  },
+  {
+    id: "setCodeLanguage",
+    title: "Code block: set language…",
+    group: "Note",
+    ex: ["lang"],
+    editor: "setCodeLanguage",
+    needsNote: true,
+    paletteHint: ":lang",
   },
   {
     id: "nextNote",
@@ -418,6 +564,152 @@ export const COMMANDS: Command[] = [
     chord: "Mod-k",
     command: "prevNote",
   },
+  // ── Format ────────────────────────────────────────────────────────
+  // The chords are the ones Tiptap binds for these actions; the table owns
+  // them now (editor/format.ts shields the stock bindings), so they show in
+  // the shortcuts sheet and rebind like any other. Pointer path: the palette.
+  // Bold has no chord: Tiptap's Mod-b is the sidebar toggle here.
+  {
+    id: "bold",
+    title: "Bold",
+    group: "Format",
+    ex: ["bold"],
+    editor: "bold",
+    needsNote: true,
+  },
+  {
+    id: "italic",
+    title: "Italic",
+    group: "Format",
+    chord: "Mod-i",
+    ex: ["italic"],
+    editor: "italic",
+    needsNote: true,
+  },
+  {
+    id: "strike",
+    title: "Strikethrough",
+    group: "Format",
+    chord: "Mod-Shift-s",
+    ex: ["strike"],
+    editor: "strike",
+    needsNote: true,
+  },
+  {
+    id: "code",
+    title: "Inline code",
+    group: "Format",
+    chord: "Mod-e",
+    ex: ["code"],
+    editor: "code",
+    needsNote: true,
+  },
+  {
+    id: "heading1",
+    title: "Heading 1",
+    group: "Format",
+    chord: "Mod-Alt-1",
+    ex: ["h1"],
+    editor: "heading1",
+    needsNote: true,
+  },
+  {
+    id: "heading2",
+    title: "Heading 2",
+    group: "Format",
+    chord: "Mod-Alt-2",
+    ex: ["h2"],
+    editor: "heading2",
+    needsNote: true,
+  },
+  {
+    id: "heading3",
+    title: "Heading 3",
+    group: "Format",
+    chord: "Mod-Alt-3",
+    ex: ["h3"],
+    editor: "heading3",
+    needsNote: true,
+  },
+  {
+    id: "bulletList",
+    title: "Bulleted list",
+    group: "Format",
+    chord: "Mod-Shift-8",
+    ex: ["bullets", "ul"],
+    editor: "bulletList",
+    needsNote: true,
+  },
+  {
+    id: "orderedList",
+    title: "Numbered list",
+    group: "Format",
+    chord: "Mod-Shift-7",
+    ex: ["numbered", "ol"],
+    editor: "orderedList",
+    needsNote: true,
+  },
+  {
+    id: "taskList",
+    title: "Task list",
+    group: "Format",
+    chord: "Mod-Shift-9",
+    ex: ["tasklist"],
+    editor: "taskList",
+    needsNote: true,
+  },
+  {
+    id: "blockquote",
+    title: "Quote",
+    group: "Format",
+    chord: "Mod-Shift-b",
+    ex: ["quote"],
+    editor: "blockquote",
+    needsNote: true,
+  },
+  {
+    id: "codeBlock",
+    title: "Code block",
+    group: "Format",
+    chord: "Mod-Alt-c",
+    ex: ["codeblock"],
+    editor: "codeBlock",
+    needsNote: true,
+  },
+  // No default chord: Mod-k, the usual one, is prevNote. Pointer path: the
+  // command palette (its titlebar button); the popover is the editing UI.
+  {
+    id: "editLink",
+    title: "Edit link…",
+    group: "Format",
+    ex: ["link"],
+    editor: "editLink",
+    needsNote: true,
+    paletteHint: ":link",
+  },
+  // Pointer paths: the selection toolbar's block-type button and the grip's
+  // block menu. No default chord.
+  {
+    id: "turnInto",
+    title: "Turn into…",
+    group: "Format",
+    ex: ["turn"],
+    editor: "turnInto",
+    needsNote: true,
+    paletteHint: ":turn",
+  },
+  // Alt-F10 is the ARIA convention for reaching a toolbar from the text.
+  // The toolbar itself is the pointer path. Run from the palette, focus
+  // would come back to the text first, so it stays out of the palette.
+  {
+    id: "focusToolbar",
+    title: "Focus formatting toolbar",
+    group: "Format",
+    chord: "Alt-F10",
+    editor: "focusToolbar",
+    needsNote: true,
+    inPalette: false,
+  },
   // ── View ──────────────────────────────────────────────────────────
   {
     id: "nav",
@@ -427,6 +719,17 @@ export const COMMANDS: Command[] = [
     ex: ["nav"],
     leader: "b",
     command: "nav",
+  },
+  // The keyboard way into the note list: arrows move, Enter opens, F2
+  // renames, Delete moves to the trash, Esc returns to the editor.
+  // Mod-Shift-e is VS Code's explorer chord. Pointer path: the list itself.
+  {
+    id: "focusSidebar",
+    title: "Focus the sidebar",
+    group: "View",
+    chord: "Mod-Shift-e",
+    ex: ["sidebar"],
+    command: "focusSidebar",
   },
   // Font/scale zoom follows the writing-app convention (iA Writer, Bear):
   // Mod± zooms the editor text; Mod-Shift± zooms the UI chrome. `=` is the
@@ -569,6 +872,52 @@ export function eventChord(e: {
   return [...ordered, key].join("-");
 }
 
+type KeyEventLike = {
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  key: string;
+  keyCode?: number;
+};
+
+/** The chord an event spells by its BASE key, for when `key` is a shifted or
+ *  Option-composed glyph: Mod-Shift-8 arrives as key "*", and macOS
+ *  Cmd-Option-1 as "¡", Cmd-Option-c as "ç". ProseMirror's keymap falls back
+ *  the same way, through `keyCode` (which follows the layout's letters, so a
+ *  Dvorak key is read as what it types, unlike the physical `code`). Letters
+ *  and digits only, with Mod or Alt held. Off macOS, Ctrl+Alt is AltGr, which
+ *  types characters (AZERTY AltGr-3 is "#"), so it is never re-read; the
+ *  ProseMirror keymap draws the same line. Null when there is nothing else
+ *  to try. */
+export function baseKeyChord(e: KeyEventLike, mac: boolean = MAC): string | null {
+  if (!(e.metaKey || e.ctrlKey || e.altKey) || e.key.length !== 1) return null;
+  if (!mac && e.ctrlKey && e.altKey) return null;
+  const code = e.keyCode ?? 0;
+  let base: string;
+  if (code >= 48 && code <= 57) base = String.fromCharCode(code);
+  else if (code >= 65 && code <= 90) base = String.fromCharCode(code + 32);
+  else return null;
+  const chord = eventChord({ ...e, key: base });
+  return chord === eventChord(e) ? null : chord;
+}
+
+/** The command a key event triggers in `map`: by the event's key, else by its
+ *  base key (baseKeyChord). On macOS a Ctrl chord without Cmd never reaches a
+ *  Format command: Ctrl-E, Ctrl-I and friends are the system's text-editing
+ *  keys there (end of line, …), and Tiptap's own format keymaps read Mod as Cmd
+ *  only. */
+export function commandForEvent(
+  map: Map<string, Command>,
+  e: KeyEventLike,
+  mac: boolean = MAC,
+): Command | undefined {
+  const base = baseKeyChord(e, mac);
+  const cmd = map.get(eventChord(e)) ?? (base ? map.get(base) : undefined);
+  if (cmd && mac && e.ctrlKey && !e.metaKey && cmd.group === "Format") return undefined;
+  return cmd;
+}
+
 /** Human-readable chord, platform-aware (⌘⇧F on macOS, Ctrl+Shift+F elsewhere).
  *  `mac` is injectable so the label is deterministic to test on either platform. */
 export function chordLabel(chord: string, mac: boolean = MAC): string {
@@ -578,6 +927,8 @@ export function chordLabel(chord: string, mac: boolean = MAC): string {
     if (p === "Alt") return mac ? "⌥" : "Alt";
     if (p === ",") return ",";
     if (p === "/") return "/";
+    if (p === "ArrowUp") return "↑";
+    if (p === "ArrowDown") return "↓";
     return p.length === 1 ? p.toUpperCase() : p;
   });
   return parts.join(mac ? "" : "+");
@@ -673,10 +1024,10 @@ export function globalChordMap(overrides?: ChordOverrides): Map<string, Command>
 
 /** The command a keyboard event triggers when no editor is focused, or undefined. */
 export function globalCommandForEvent(
-  e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string },
+  e: KeyEventLike,
   map: Map<string, Command> = DEFAULT_GLOBAL_MAP,
 ): Command | undefined {
-  return map.get(eventChord(e));
+  return commandForEvent(map, e);
 }
 
 /**
@@ -687,7 +1038,7 @@ export function globalCommandForEvent(
  * computes `ctx` from React state + the focused element; this is the testable core.
  */
 export function resolveGlobalChord(
-  e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string },
+  e: KeyEventLike,
   ctx: { enabled: boolean; editingTarget: boolean },
   map?: Map<string, Command>,
 ): AppCommand | null {

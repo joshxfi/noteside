@@ -31,6 +31,7 @@ panel) and these are all you need. They stay available with vim on, too.
 | `⌘⇧P`         | Command palette (searchable) |
 | `⌘⇧F`         | Search note contents (grep)  |
 | `⌘F`          | Find in note                 |
+| `⌘⌥F`         | Find and replace             |
 | `F3` / `⇧F3`  | Next / previous match        |
 | `⌘L`          | Leader menu                  |
 | `⌘O`          | Switch notebook              |
@@ -41,11 +42,31 @@ panel) and these are all you need. They stay available with vim on, too.
 | `⌘J` / `⌘K`   | Next / previous note         |
 | `⌥↵`          | Open URL under cursor        |
 | `⌘B`          | Toggle sidebar               |
+| `⌘⇧E`         | Focus the sidebar            |
 | `⌘=` / `⌘-`   | Editor font larger / smaller |
 | `⌘0`          | Editor font reset            |
 | `⌘⇧=` / `⌘⇧-` | Interface larger / smaller   |
 | `⌘,`          | Settings                     |
 | `⌘/`          | Keyboard shortcuts           |
+
+### Formatting
+
+| Chord                 | Command                       |
+| --------------------- | ----------------------------- |
+| `⌘I`                  | Italic                        |
+| `⌘⇧S`                 | Strikethrough                 |
+| `⌘E`                  | Inline code                   |
+| `⌘⌥1` … `⌘⌥3`         | Heading 1–3                   |
+| `⌘⇧8` / `⌘⇧7` / `⌘⇧9` | Bullet / numbered / task list |
+| `⌘⇧B`                 | Quote                         |
+| `⌘⌥C`                 | Code block                    |
+| `⌘⇧↑` / `⌘⇧↓`         | Move block up / down          |
+| `⌥F10`                | Focus the formatting toolbar  |
+
+Bold and **Edit link** have no chord, because `⌘B` toggles the sidebar and `⌘K` goes
+to the previous note. Run them from `⌘⇧P` or `:bold` / `:link`, or bind a key in the
+cheatsheet. On macOS a Ctrl chord never formats, so `Ctrl-E` and `Ctrl-I` keep their
+usual text-editing meaning.
 
 `⌘` is Cmd on macOS, Ctrl elsewhere. `⌘L` opens the same which-key menu vim users get
 with `<Space>`; see [the leader palette](#the-space-leader-palette) below. A few
@@ -107,8 +128,8 @@ a quote. `o` / `O` open a sibling item in a list (an empty item included) and a 
 link under the cursor. `Ctrl-[` works as `Esc`. The status bar echoes a pending count or
 operator (`2d`, `ci`) while you type a command.
 
-**Leaving insert mode.** `imap jj <Esc>` in `~/.notesiderc` (or the "Leave insert with"
-field in Settings → Keys) drops you back to normal mode when you type `jj`, removing the
+**Leaving insert mode.** `imap jj <Esc>` in `~/.notesiderc` (or the "Exit insert mode with"
+field in Settings → Keys, shown while vim mode is on) drops you back to normal mode when you type `jj`, removing the
 keys as you go. This is the one mapping directive that actually applies.
 
 ### Not in the subset
@@ -184,6 +205,14 @@ These need the cursor inside a table; the floating table toolbar runs the same f
 | `:config`                       | Edit `~/.notesiderc`                          |
 | `:help`                         | Keyboard shortcuts                            |
 
+### The sidebar from the keyboard
+
+`⌘⇧E` (or `:sidebar`) moves focus to the note list. `↑`/`↓`, `Home`/`End` and
+`PageUp`/`PageDown` move; `Enter` opens a note and returns to the editor, while `Space`
+opens it and stays in the list. `←`/`→` fold and unfold a folder (or step to its header
+or first note), `F2` renames, `Delete` (or `⌘⌫`) asks to move the note to the Trash, `⇧F10` opens
+its menu, and typing letters jumps to a matching title. `Esc` goes back to the editor.
+
 <Callout title="Mouse gestures in the sidebar">
   Every note command has a pointer twin. **Right-click** a note (or use the **⋯** button that
   appears when you hover the row) for **Open**, **Pin/Unpin**, **Reveal in Finder/Explorer**,
@@ -230,14 +259,14 @@ Three surfaces help you find your way:
 
 The `⌘/` cheatsheet doubles as a **live keymap editor**, with no config file needed.
 Open it (or **Settings → Keys → Edit keys**). It leads with a **search box**: type to
-filter the list (by command name, group, or `:ex`-command), then `↑`/`↓` (or
+filter the list (by command name or group, plus the `:ex` name when vim mode is on), then `↑`/`↓` (or
 `Ctrl-n`/`Ctrl-p`) to pick a command and:
 
 - **Enter** records a new chord. Press the keys; a clash is flagged inline, with Enter
   to replace and Esc to cancel. Shortcuts must include Cmd/Ctrl/Alt or use a function key
   so they cannot hijack ordinary typing, Tab, Enter, or cursor movement. While recording,
-  **Backspace** unbinds the command instead; with an empty search box, Backspace unbinds
-  the selected row outright.
+  **Backspace** unbinds the command instead; with an empty search box, a single Backspace
+  press unbinds the selected row outright (holding it down to clear the search never does).
 - **⟲** on the selected row resets that command to its default; **Reset all keys**
   (footer) restores every default. Vim maps in `~/.notesiderc` are left alone.
 

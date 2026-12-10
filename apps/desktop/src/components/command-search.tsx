@@ -1,10 +1,29 @@
 // Searchable command palette (VS Code style) — the non-vim hub. Opened with
-// Mod-Shift-P (or :commands). Fuzzy-filters the command table by title/group,
-// shows each command's chord, and runs the selected one. Destructive commands
+// Mod-Shift-P (or :commands). Fuzzy-ranks the command table by title, ex name
+// and group, shows each command's chord (or its :ex name when it has none), and
+// runs the selected one. Destructive commands
 // ask for confirmation. Reuses the finder (fnd-*) markup. Esc closes.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chordLabel, type Command } from "../editor/commands";
-import { pointerMoved, scrollRowIntoView, subseq } from "./list-nav";
+import { Marked } from "./finder";
+import {
+  clampStep,
+  EX_FIELD,
+  listStep,
+  pointerMoved,
+  rankCommands,
+  type Ranked,
+  scrollRowIntoView,
+} from "./list-nav";
+
+/** The ex name a row shows: the one the query matched, else the first when
+ *  the command has no chord to show instead. */
+function exHint(r: Ranked<Command>): { name: string; positions: number[] } | null {
+  const ex = r.item.ex ?? [];
+  if (r.field >= EX_FIELD) return { name: ex[r.field - EX_FIELD], positions: r.positions };
+  if (!r.item.chord && ex.length) return { name: ex[0], positions: [] };
+  return null;
+}
 
 export function CommandSearch({
   commands,
@@ -29,11 +48,7 @@ export function CommandSearch({
     inputRef.current?.focus();
   }, []);
 
-  const q = query.trim().toLowerCase();
-  const items = useMemo(
-    () => commands.filter((c) => subseq(q, c.title) || subseq(q, c.group)),
-    [commands, q],
-  );
+  const items = useMemo(() => rankCommands(commands, query), [commands, query]);
   // Typing resets the selection to the top match — in the change handler
   // itself, not an effect (no second render per keystroke).
   const onQueryChange = (value: string) => {
@@ -75,6 +90,9 @@ export function CommandSearch({
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return; // IME composition owns Enter/arrows
     selByPointer.current = false;
+    // Tab steps like ↓ (Shift-Tab like ↑) so focus never leaves the palette; in
+    // the confirm view the branch below swallows it with every other key.
+    const step = listStep(e, { tab: true });
     if (e.key === "Escape") {
       e.preventDefault();
       if (confirm) backToList();
@@ -87,21 +105,24 @@ export function CommandSearch({
       } else if (e.key === "n") {
         backToList();
       }
-    } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+    } else if (step !== null) {
       e.preventDefault();
-      setSel((s) => Math.min(items.length - 1, s + 1));
-    } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
-      e.preventDefault();
-      setSel((s) => Math.max(0, s - 1));
+      setSel((s) => clampStep(s, step, items.length));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(items[sel]);
+      choose(items[sel]?.item);
     }
   };
 
   return (
     <div className="fnd-scrim" onMouseDown={onClose}>
-      <div className="fnd-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="fnd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="fnd-head">
           <span className="fnd-promptchar">{confirm ? "confirm" : "cmd"} ›</span>
           <input
@@ -109,6 +130,11 @@ export function CommandSearch({
             className="fnd-input"
             value={query}
             spellCheck={false}
+            role="combobox"
+            aria-controls="cmd-listbox"
+            aria-expanded={!confirm && items.length > 0}
+            aria-autocomplete="list"
+            aria-activedescendant={!confirm && items[sel] ? `cmd-opt-${sel}` : undefined}
             placeholder="run a command…"
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={onKeyDown}
@@ -127,7 +153,13 @@ export function CommandSearch({
         </div>
 
         <div className="fnd-body">
-          <div className="fnd-list" ref={listRef}>
+          <div
+            className="fnd-list"
+            ref={listRef}
+            id="cmd-listbox"
+            role="listbox"
+            aria-label="Commands"
+          >
             {confirm ? (
               <div className="fnd-empty">
                 {confirm.title}?
@@ -157,19 +189,35 @@ export function CommandSearch({
             ) : items.length === 0 ? (
               <div className="fnd-empty">no commands</div>
             ) : (
-              items.map((c, i) => (
-                <div
-                  key={c.id}
-                  className={"fnd-row" + (i === sel ? " is-sel" : "") + (c.danger ? " danger" : "")}
-                  onMouseEnter={(e) => i !== sel && hoverSel(i, e)}
-                  onMouseMove={(e) => i !== sel && hoverSel(i, e)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => choose(c)}
-                >
-                  <span className="fnd-name">{c.title}</span>
-                  {c.chord && <span className="fnd-frec">{chordLabel(c.chord)}</span>}
-                </div>
-              ))
+              items.map((r, i) => {
+                const c = r.item;
+                const ex = exHint(r);
+                return (
+                  <div
+                    key={c.id}
+                    id={`cmd-opt-${i}`}
+                    role="option"
+                    aria-selected={i === sel}
+                    className={
+                      "fnd-row" + (i === sel ? " is-sel" : "") + (c.danger ? " danger" : "")
+                    }
+                    onMouseEnter={(e) => i !== sel && hoverSel(i, e)}
+                    onMouseMove={(e) => i !== sel && hoverSel(i, e)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(c)}
+                  >
+                    <span className="fnd-name">
+                      {r.field === 0 ? <Marked text={c.title} positions={r.positions} /> : c.title}
+                    </span>
+                    {ex && (
+                      <span className="fnd-ex">
+                        :<Marked text={ex.name} positions={ex.positions} />
+                      </span>
+                    )}
+                    {c.chord && <span className="fnd-frec">{chordLabel(c.chord)}</span>}
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

@@ -29,6 +29,7 @@ import {
   type VisualKind,
 } from "./machine";
 import { charBackward, charForward, clampNormalPos, lineUnitAt, textblockPosNear } from "./motions";
+import { syncDomSelection } from "../dom-selection";
 
 export interface VimOptions {
   /** Insert-escape sequence (e.g. "jk"); read live per keypress. */
@@ -48,6 +49,11 @@ export interface VimOptions {
 }
 
 const ESC_WINDOW_MS = 350;
+
+/** Transaction meta: switch the layer to insert mode as this transaction
+ *  lands. A fresh note's mount selects its title with it, so typing replaces
+ *  the title (a ranged selection in normal mode would read as visual mode). */
+export const VIM_ENTER_INSERT_META = "nsVimEnterInsert";
 const key = new PluginKey("nsVim");
 const caretKey = new PluginKey("nsVimCaret");
 
@@ -122,31 +128,6 @@ function scrollCaret(editor: Editor, where: "center" | "top" | "bottom"): void {
   const target =
     where === "center" ? r.top + r.height / 2 : where === "top" ? r.top + 24 : r.bottom - 24;
   el.scrollBy({ top: c.top - target, behavior: "auto" });
-}
-
-/** Force the DOM selection to match state. A selectionchange task queued
- *  BEFORE our dispatch (a click, a stale native caret) otherwise fires after
- *  the keydown handler, and ProseMirror's observer "repairs" the state
- *  selection back to wherever the DOM still pointed — teleporting the caret
- *  out from under a motion. Handlers read the LIVE DOM, so making it match
- *  state now defuses every queued stale event. */
-function syncDomSelection(editor: Editor): void {
-  const view = editor.view;
-  if (!view.hasFocus()) return;
-  try {
-    const { anchor, head } = view.state.selection;
-    const sel = window.getSelection();
-    if (!sel) return;
-    const $head = view.domAtPos(head);
-    if (anchor === head) {
-      sel.collapse($head.node, $head.offset);
-    } else {
-      const $anchor = view.domAtPos(anchor);
-      sel.setBaseAndExtent($anchor.node, $anchor.offset, $head.node, $head.offset);
-    }
-  } catch {
-    /* atom boundaries etc. — PM's own sync already handled those */
-  }
 }
 
 /** WebKit fires a stale selectionchange after a keydown that inserted a node
@@ -484,7 +465,8 @@ export const Vim = Extension.create<VimOptions>({
               openLine(editor, r.openLine === "above", staleAfterNow());
             }
             if (r.searchWord) {
-              setFindQuery(editor, r.searchWord.word);
+              // whole words, like vim's \<word\>: `*` on "in" skips "into"
+              setFindQuery(editor, r.searchWord.word, { wholeWord: true });
               if (r.searchWord.dir === 1) findNext(editor, true);
               else findPrev(editor);
             }
@@ -505,7 +487,11 @@ export const Vim = Extension.create<VimOptions>({
       const { state } = editor;
       const $head = state.selection.$head;
       const tr = state.tr;
-      if (state.selection.empty && $head.parent.isTextblock && $head.parentOffset > 0) {
+      if (!state.selection.empty && state.selection instanceof TextSelection) {
+        // A ranged selection survived insert mode (the fresh-note title, a
+        // drag): normal mode has no ranged caret, so collapse onto its start.
+        tr.setSelection(TextSelection.create(state.doc, state.selection.from));
+      } else if (state.selection.empty && $head.parent.isTextblock && $head.parentOffset > 0) {
         tr.setSelection(
           TextSelection.create(state.doc, charBackward(state.doc, $head.pos, 1, $head.start())),
         );
@@ -577,6 +563,14 @@ export const Vim = Extension.create<VimOptions>({
         },
       },
       appendTransaction(trs, _old, newState) {
+        if (trs.some((tr) => tr.getMeta(VIM_ENTER_INSERT_META))) {
+          if (vim.mode !== "insert") {
+            vsel = null;
+            vim = { ...clearPending(vim), mode: "insert" };
+            options.onModeChange("insert");
+          }
+          return null;
+        }
         if (vim.mode === "insert") return null;
         const ours = trs.some((tr) => tr.getMeta(key));
         const sel = newState.selection;

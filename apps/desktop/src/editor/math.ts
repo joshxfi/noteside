@@ -50,7 +50,12 @@ export const NsInlineMath = InlineMath.extend({
 });
 
 /** What `Mathematics.configure({ katexOptions })` registers, with the Pandoc
- *  inline rule in place of the stock one (Mathematics adds only these two). */
+ *  inline rule in place of the stock one (Mathematics adds only these two).
+ *  Block math renders in KaTeX display mode, as `$$…$$` reads everywhere else.
+ *  Editing the LaTeX is math-editor.ts (the editor-behavior layer). */
 export function mathExtensions(katexOptions: { throwOnError: boolean }) {
-  return [BlockMath.configure({ katexOptions }), NsInlineMath.configure({ katexOptions })];
+  return [
+    BlockMath.configure({ katexOptions: { ...katexOptions, displayMode: true } }),
+    NsInlineMath.configure({ katexOptions }),
+  ];
 }

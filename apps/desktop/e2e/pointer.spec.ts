@@ -49,6 +49,8 @@ test.describe("pointer ergonomics", () => {
     await page.keyboard.press("Enter");
     const toast = page.locator(".av-toast");
     await expect(toast).toContainText("note pinned");
+    // screen readers hear it through the always-mounted polite live region
+    await expect(page.locator('.av-live[role="status"]')).toHaveText("note pinned");
     await toast.click();
     await expect(toast).toHaveCount(0);
   });
@@ -88,7 +90,7 @@ test.describe("pointer ergonomics", () => {
     await boot(page);
     const before = await page.locator(".av-item").count();
     await page.locator(".av-titlebar").getByRole("button", { name: "commands" }).click();
-    await page.keyboard.type("delete");
+    await page.keyboard.type("trash");
     await page.keyboard.press("Enter"); // danger → in-palette confirm
     await page.locator(".cfm-btn", { hasText: "No" }).click();
     await expect(page.locator(".fnd-row").first()).toBeVisible(); // back to the list
@@ -101,13 +103,17 @@ test.describe("pointer ergonomics", () => {
     await expect(page.locator(".av-item")).toHaveCount(before); // nothing deleted
   });
 
-  test("sidebar rows are keyboard-activatable (focus + Enter)", async ({ page }) => {
+  test("sidebar rows are keyboard-activatable (focus the list, arrow, Enter)", async ({ page }) => {
     await boot(page);
-    // Direct focus (portable across Safari's "Tab skips buttons" OS setting) —
-    // the row div carries tabIndex=0 + Enter/Space activation like the old <button>.
-    const target = page.locator(".av-item").nth(2);
+    // Direct focus (portable across Safari's "Tab skips buttons" OS setting):
+    // the list is one focus stop, and the arrows move its cursor row.
+    const list = page.locator(".av-list");
+    await list.focus();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown"); // the archive header → ideas header
+    await page.keyboard.press("ArrowDown"); // → ideas/names
+    const target = page.locator(".av-item[data-cursor]");
     const title = await target.locator(".av-item-titletext").innerText();
-    await target.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(".av-file")).toContainText(title);
   });

@@ -11,7 +11,7 @@ test.describe("delete note", () => {
   const requestDelete = async (page: import("@playwright/test").Page) => {
     await page.keyboard.press("ControlOrMeta+Shift+p");
     await expect(page.locator(".fnd-input")).toBeFocused();
-    await page.keyboard.type("delete note");
+    await page.keyboard.type("trash");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter"); // inline danger confirm
     await expect(page.locator(".cfm-panel")).toBeVisible();
@@ -35,10 +35,22 @@ test.describe("delete note", () => {
     // Enter confirms (the modal owns focus); the row is gone, another is active.
     await page.keyboard.press("Enter");
     await expect(page.locator(".cfm-panel")).toHaveCount(0);
-    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
     await expect(page.locator(".av-item").filter({ hasText: activeTitle })).toHaveCount(0);
     await expect(page.locator(".av-item")).toHaveCount(before - 1);
     await expect(page.locator(".av-item.is-active")).not.toContainText(activeTitle);
+  });
+
+  test("deleting the open note opens the note below it in the sidebar", async ({ page }) => {
+    await boot(page);
+    const roots = page.locator('.av-item[data-dir=""]');
+    await roots.nth(1).click();
+    const below = await roots.nth(2).locator(".av-item-titletext").innerText();
+    await page.locator(".av-cm .tiptap").click();
+    await requestDelete(page);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
+    await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(below);
   });
 
   // The held-note bug: delete gated its autosave pause on the note being ACTIVE.
@@ -63,9 +75,9 @@ test.describe("delete note", () => {
 
     // Delete the (now non-active) note through the row's context menu.
     await page.locator(".av-item", { hasText: activeTitle }).click({ button: "right" });
-    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Delete" }).click();
-    await page.locator(".cfm-btn", { hasText: "Delete" }).click();
-    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Move to Trash" }).click();
+    await page.locator(".cfm-btn", { hasText: "Move to Trash" }).click();
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
     await expect(page.locator(".av-item").filter({ hasText: activeTitle })).toHaveCount(0);
 
     // Deliberate sleep past the 800ms autosave debounce: the cancelled save must
@@ -95,6 +107,15 @@ test.describe("delete note", () => {
     await expect(page.locator(".cfm-panel")).toHaveCount(0);
     await expect(page.locator(".av-item")).toHaveCount(before);
 
+    // Tab cycles inside the modal, so Esc still reaches it afterwards.
+    await requestDelete(page);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".cfm-panel")).toHaveCount(0);
+    await expect(page.locator(".av-item")).toHaveCount(before);
+
     // Focus the Cancel button and activate it from the keyboard. Enter must
     // follow the focused button, not bubble into the panel's default confirm.
     // Direct focus is portable across Safari's "Tab skips buttons" OS setting.
@@ -105,5 +126,36 @@ test.describe("delete note", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator(".cfm-panel")).toHaveCount(0);
     await expect(page.locator(".av-item")).toHaveCount(before);
+  });
+
+  // A volume with no trash: the delete must never fall through to a silent
+  // hard delete. The mock's trash fails on this flag the way Rust's does.
+  test("when the trash refuses the note, a second confirm offers a permanent delete", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("noteside:mock-trash-fails", "1"));
+    await boot(page);
+    await page.locator(".av-cm .tiptap").click();
+    const title = await page.locator(".av-item.is-active .av-item-titletext").innerText();
+    const before = await page.locator(".av-item").count();
+
+    await requestDelete(page);
+    await page.keyboard.press("Enter"); // "Move to Trash" → the trash refuses it
+    const panel = page.locator(".cfm-panel");
+    await expect(panel).toContainText(`Couldn't move “${title}” to Trash`);
+    await expect(page.locator(".av-item")).toHaveCount(before); // nothing removed
+
+    // Esc keeps the note.
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator(".av-item")).toHaveCount(before);
+
+    // Confirming the fallback deletes for good.
+    await requestDelete(page);
+    await page.keyboard.press("Enter");
+    await expect(panel).toContainText("Delete permanently");
+    await panel.locator(".cfm-btn.danger").click();
+    await expect(page.locator(".av-toast")).toContainText(`Deleted “${title}”`);
+    await expect(page.locator(".av-item")).toHaveCount(before - 1);
   });
 });

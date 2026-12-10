@@ -1,6 +1,8 @@
 // code-block.ts — fenced code blocks with lowlight highlighting, a language
 // label, and a copy button (the CM block-preview affordances, reborn as a
-// plain-DOM NodeView — no per-node React).
+// plain-DOM NodeView — no per-node React). The label is a button that opens
+// the language picker (code-lang-picker.ts), the pointer path of the
+// `setCodeLanguage` command.
 //
 // Languages load LAZILY: each allowlisted highlight.js grammar is its own
 // dynamic import, so vite emits it as a separate chunk (the successor of the
@@ -16,6 +18,13 @@ import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { createLowlight } from "lowlight";
 import { codeHighlightKey, codeHighlightPlugin } from "./code-highlight";
 import { renderFencedCode } from "./code-fence";
+import { codeBlockAt, openLanguagePicker } from "./code-lang-picker";
+import { COMMAND_BY_ID } from "./commands";
+import { closePopoverFor } from "./popover";
+
+// The label's tooltip names the command it is the pointer path of.
+const LANG_CMD = COMMAND_BY_ID.setCodeLanguage;
+const LANG_TITLE = `${LANG_CMD.title} (:${LANG_CMD.ex?.[0]})`;
 
 export const lowlight = createLowlight();
 
@@ -88,6 +97,9 @@ const ALIASES: Record<string, string> = {
 // opened during the import stayed unhighlighted until an unrelated repaint.
 const loading = new Map<string, Promise<void>>();
 
+/** The languages the picker offers: every grammar in the allowlist. */
+export const CODE_LANGUAGES: readonly string[] = Object.keys(LOADERS).sort();
+
 function canonical(lang: string | null | undefined): string | null {
   if (!lang) return null;
   const lower = lang.toLowerCase();
@@ -132,6 +144,19 @@ function refreshCodeBlocks(editor: Editor): void {
   });
 }
 
+/** Open the language picker for the code block at `pos`. */
+export function pickCodeLanguage(editor: Editor, pos: number): void {
+  openLanguagePicker(editor, pos, CODE_LANGUAGES, ALIASES, canonical);
+}
+
+/** The `setCodeLanguage` command: the picker for the caret's code block. */
+export function pickCodeLanguageAtCaret(editor: Editor): boolean {
+  const pos = codeBlockAt(editor.state);
+  if (pos === null) return false;
+  pickCodeLanguage(editor, pos);
+  return true;
+}
+
 export const NsCodeBlock = CodeBlockLowlight.extend({
   // Fence sized to the code, so a ``` line inside can't close it.
   renderMarkdown: renderFencedCode,
@@ -151,15 +176,32 @@ export const NsCodeBlock = CodeBlockLowlight.extend({
       }),
     ];
   },
+  onDestroy() {
+    closePopoverFor(this.editor);
+  },
   addNodeView() {
     const typeName = this.name;
-    return ({ node, editor }) => {
+    return ({ node, editor, getPos }) => {
       const dom = document.createElement("pre");
       dom.className = "av-codeblock";
+      dom.spellcheck = false; // code is never prose, whatever the spellcheck setting
 
-      const lang = document.createElement("span");
+      const lang = document.createElement("button");
+      lang.type = "button";
       lang.className = "av-code-lang";
       lang.contentEditable = "false";
+      lang.tabIndex = -1;
+      lang.title = LANG_TITLE;
+      // Same reasons as the copy button below: keep the editor's selection,
+      // and keep ProseMirror from node-selecting the block mid-click.
+      lang.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      lang.addEventListener("click", () => {
+        const pos = getPos();
+        if (typeof pos === "number") pickCodeLanguage(editor, pos);
+      });
 
       const copy = document.createElement("button");
       copy.type = "button";
@@ -193,7 +235,9 @@ export const NsCodeBlock = CodeBlockLowlight.extend({
 
       const apply = (n: typeof node) => {
         const language = (n.attrs.language as string | null) ?? "";
-        lang.textContent = language;
+        // An unlabeled fence still says what it is (display only: the
+        // attr stays empty, so the fence saves without a language).
+        lang.textContent = language || "plain text";
         ensureLanguage(language, () => refreshCodeBlocks(editor));
       };
       apply(node);

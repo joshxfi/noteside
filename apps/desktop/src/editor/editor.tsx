@@ -18,7 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Selection } from "@tiptap/pm/state";
+import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import "katex/dist/katex.min.css";
 import { isTauri } from "../use-window-controls";
@@ -27,7 +27,22 @@ import { buildExtensions } from "./extensions";
 import { ExBar } from "./ex-bar";
 import { FindBar } from "./find-bar";
 import { clearFind, findNext, findPrev } from "./find";
+import { VIM_ENTER_INSERT_META } from "./vim";
 import { blockStart } from "./vim/motions";
+import { syncDomSelection } from "./dom-selection";
+import {
+  deleteBlockTr,
+  duplicateBlockTr,
+  inHeaderRow,
+  moveBlockTr,
+  toggleTaskTr,
+} from "./block-ops";
+import { openTurnIntoPicker } from "./turn-into-picker";
+import { focusSelectionToolbar } from "./selection-toolbar";
+import { pickCodeLanguageAtCaret } from "./code-block";
+import { editMathAtCaret } from "./math-editor";
+import { LINK_EDITOR_SELECTOR, openLinkEditor } from "./link-editor";
+import { isFormatAction, runFormat } from "./format";
 import { posForBodyLine } from "./goto";
 import { joinNote, type NoteIO, splitNote } from "./markdown-io";
 import { docWordCount, transactionWordDelta } from "./pm-doc";
@@ -47,12 +62,18 @@ export interface EditorProps {
   vimMode: boolean;
   /** Indent width in spaces — what Tab inserts (code blocks, loose text). */
   tabWidth: number;
+  /** The browser's spellcheck on the note text (default on, the contenteditable
+   *  default). Code blocks and inline code opt out at their own DOM. */
+  spellcheck?: boolean;
   /** Non-vim chord overrides (`bind` lines), read live by the chord layer. */
   chordOverrides?: ChordOverrides;
   /** Vim insert-escape sequence (e.g. "jk"); consumed by the vim layer. */
   escMap: string;
   /** 1-based source line to open on (e.g. a grep hit). */
   gotoLine?: number;
+  /** A just-created note: the mount selects the title heading's text so the
+   *  first keystrokes replace "Untitled" (vim mode starts in insert for it). */
+  selectTitle?: boolean;
   /** The open notebook's root path — relative image srcs resolve against it. */
   notebookRoot?: string;
   refocusToken: number;
@@ -164,7 +185,13 @@ function RichEditor(props: EditorProps) {
   const modeRef = useRef(props.vimMode ? "normal" : "text");
   // showcmd: the pending vim count/operator ("2d", "ci"); "" when idle.
   const [pending, setPending] = useState("");
-  const [findOpen, setFindOpen] = useState(false);
+  // The find bar: null when closed. `seq` bumps on every replace command, so
+  // the bar can focus its replace input even when it is already open.
+  const [findBar, setFindBar] = useState<{
+    replace: boolean;
+    seq: number;
+    findSeq: number;
+  } | null>(null);
   const [exOpen, setExOpen] = useState(false);
   const [stat, setStat] = useState<EditorStat>({
     words: 0,
@@ -218,6 +245,22 @@ function RichEditor(props: EditorProps) {
     if (!chained.run()) propsRef.current.onNotify?.("not in a table");
   }, []);
 
+  // Block ops (block-ops.ts) build a transaction from state; null means the
+  // caret isn't where the op applies. The DOM selection is synced after the
+  // dispatch (the WebKit rule for programmatic selection on the keyboard path).
+  const runBlockOp = useCallback((tr: Transaction | null, failMsg: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (!tr) {
+      propsRef.current.onNotify?.(failMsg);
+      return;
+    }
+    editor.view.dispatch(tr.scrollIntoView());
+    // A node selection stays PM's to draw: a forced DOM range over the node
+    // could read back as a text selection.
+    if (editor.state.selection instanceof TextSelection) syncDomSelection(editor);
+  }, []);
+
   // Run a table command in the editor's context: AppCommands go to onCommand,
   // editor actions act on the live editor. Powers the always-on Mod- chords.
   //
@@ -245,22 +288,70 @@ function RichEditor(props: EditorProps) {
         const url = urlAtCaret(editor);
         if (url) p.onOpenUrl(url);
       } else if (cmd.editor === "search") {
-        setFindOpen((open) => !open);
+        // Opens the bar, or refocuses it when it is already open, so the
+        // palette's "Find in note" never closes it. The find chord pressed
+        // inside the bar still closes it (find-bar.tsx), as Esc does.
+        setFindBar((bar) => ({
+          replace: bar?.replace ?? false,
+          seq: bar?.seq ?? 0,
+          findSeq: (bar?.findSeq ?? 0) + 1,
+        }));
+      } else if (cmd.editor === "replace") {
+        setFindBar((bar) => ({
+          replace: true,
+          seq: (bar?.seq ?? 0) + 1,
+          findSeq: bar?.findSeq ?? 0,
+        }));
       } else if (cmd.editor === "searchNext") {
         findNext(editor);
       } else if (cmd.editor === "searchPrev") {
         findPrev(editor);
+      } else if (cmd.editor === "moveBlockUp" || cmd.editor === "moveBlockDown") {
+        const dir = cmd.editor === "moveBlockUp" ? -1 : 1;
+        runBlockOp(moveBlockTr(editor.state, dir), "can't move further");
+      } else if (cmd.editor === "toggleTask") {
+        runBlockOp(toggleTaskTr(editor.state), "not in a task list");
       } else if (cmd.editor === "tableAddRow") {
         runTableOp(editor.chain().focus().addRowAfter());
+      } else if (cmd.editor === "tableAddRowBefore") {
+        // The first row is the header in GFM: a row above it would save as
+        // the header and push the real one into the body.
+        if (inHeaderRow(editor.state)) p.onNotify?.("can't add a row above the header row");
+        else runTableOp(editor.chain().focus().addRowBefore());
       } else if (cmd.editor === "tableDelRow") {
         runTableOp(editor.chain().focus().deleteRow());
       } else if (cmd.editor === "tableAddCol") {
         runTableOp(editor.chain().focus().addColumnAfter());
+      } else if (cmd.editor === "tableAddColBefore") {
+        runTableOp(editor.chain().focus().addColumnBefore());
       } else if (cmd.editor === "tableDelCol") {
         runTableOp(editor.chain().focus().deleteColumn());
+      } else if (cmd.editor === "tableDelete") {
+        runTableOp(editor.chain().focus().deleteTable());
+      } else if (cmd.editor === "editMath") {
+        if (!editMathAtCaret(editor)) p.onNotify?.("no math at the caret");
+      } else if (cmd.editor === "setCodeLanguage") {
+        if (!pickCodeLanguageAtCaret(editor)) p.onNotify?.("not in a code block");
+      } else if (cmd.editor === "editLink") {
+        openLinkEditor(editor, (msg) => propsRef.current.onNotify?.(msg));
+      } else if (cmd.editor === "turnInto") {
+        openTurnIntoPicker(editor, { notify: (msg) => propsRef.current.onNotify?.(msg) });
+      } else if (cmd.editor === "duplicateBlock") {
+        runBlockOp(duplicateBlockTr(editor.state), "nothing to duplicate here");
+      } else if (cmd.editor === "deleteBlock") {
+        runBlockOp(deleteBlockTr(editor.state), "can't delete the header row");
+      } else if (cmd.editor === "focusToolbar") {
+        if (!focusSelectionToolbar(editor)) p.onNotify?.("select some text to format first");
+      } else if (cmd.editor && isFormatAction(cmd.editor)) {
+        if (!runFormat(editor, cmd.editor)) {
+          p.onNotify?.(`can't apply ${cmd.title.toLowerCase()} here`);
+        } else if (editor.state.selection instanceof TextSelection) {
+          // a block toggle re-maps the selection from a keydown: the WebKit rule
+          syncDomSelection(editor);
+        }
       }
     },
-    [setFindOpen, runTableOp, serializeNow],
+    [setFindBar, runTableOp, runBlockOp, serializeNow],
   );
 
   // Built ONCE per mount. @tiptap/react compares `extensions` by element
@@ -284,6 +375,8 @@ function RichEditor(props: EditorProps) {
       resolveImageSrc: (src) => resolveImageSrc(src, propsRef.current.notebookRoot),
       onOpenUrl: (url) => propsRef.current.onOpenUrl(url),
       allowSlashMenu: () => modeRef.current !== "normal" && modeRef.current !== "visual",
+      allowSelectionToolbar: () => modeRef.current !== "normal" && modeRef.current !== "visual",
+      notify: (msg) => propsRef.current.onNotify?.(msg),
       vim: props.vimMode
         ? {
             getEscMap: () => propsRef.current.escMap,
@@ -296,7 +389,7 @@ function RichEditor(props: EditorProps) {
             hooks: {
               palette: () => propsRef.current.onCommand("palette"),
               exBar: () => setExOpen(true),
-              findBar: () => setFindOpen(true),
+              findBar: () => setFindBar((bar) => bar ?? { replace: false, seq: 0, findSeq: 0 }),
               follow: () => {
                 const ed = editorRef.current;
                 if (!ed) return;
@@ -310,8 +403,18 @@ function RichEditor(props: EditorProps) {
     }),
   );
 
+  // A new object only when spellcheck flips: useEditor compares options by
+  // identity, and a changed editorProps is what sends the attribute to the live
+  // view (setOptions → view.setProps), with no remount.
+  const spellcheck = props.spellcheck ?? true;
+  const editorProps = useMemo(
+    () => ({ attributes: { spellcheck: spellcheck ? "true" : "false" } }),
+    [spellcheck],
+  );
+
   const editor = useEditor({
     extensions,
+    editorProps,
     content: io.body,
     contentType: "markdown",
     // Focus is dispatched from onCreate below, NOT via the autofocus option:
@@ -357,21 +460,42 @@ function RichEditor(props: EditorProps) {
       const bodyLine = goto - io.frontmatterLines;
       const gotoPos =
         goto > 0 && bodyLine >= 1 ? posForBodyLine(ed.state.doc, io.body, bodyLine) : null;
+      const first = ed.state.doc.firstChild;
+      const titleSel =
+        gotoPos === null &&
+        propsRef.current.selectTitle &&
+        first?.type.name === "heading" &&
+        first.content.size > 0
+          ? TextSelection.create(ed.state.doc, 1, 1 + first.content.size)
+          : null;
       const sel =
-        gotoPos !== null
+        titleSel ??
+        (gotoPos !== null
           ? Selection.near(ed.state.doc.resolve(gotoPos))
-          : Selection.atStart(ed.state.doc);
-      ed.view.dispatch(ed.state.tr.setSelection(sel).scrollIntoView());
+          : Selection.atStart(ed.state.doc));
+      const tr = ed.state.tr.setSelection(sel).scrollIntoView();
+      // A ranged selection in vim normal mode reads as visual mode; a fresh
+      // note's title is meant to be typed over, so the vim layer enters insert
+      // with this same transaction.
+      if (propsRef.current.vimMode && titleSel) {
+        tr.setMeta(VIM_ENTER_INSERT_META, true);
+      }
+      ed.view.dispatch(tr);
       // The mount focus yields to an overlay that already owns focus: a pin,
       // rename, or delete remounts the editor asynchronously, and a palette or
       // finder the user opened in that window must keep its input (its close
       // hands focus back through refocusToken). Stealing it here left the
-      // user typing a command into a note.
+      // user typing a command into a note. A modal panel that holds focus
+      // itself (Settings, opened before the editor mounted) counts too, and so
+      // does the sidebar's note list while a keyboard user works in it
+      // (`data-hold-focus`: Space opens a note without leaving the list).
       const active = document.activeElement;
       const overlayOwnsFocus =
         active instanceof HTMLElement &&
-        (active.tagName === "INPUT" || active.tagName === "TEXTAREA") &&
-        !ed.view.dom.contains(active);
+        !ed.view.dom.contains(active) &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.closest('[role="dialog"], [data-hold-focus]') !== null);
       if (!overlayOwnsFocus) ed.view.focus();
       setCursorStat(ed);
     },
@@ -423,6 +547,19 @@ function RichEditor(props: EditorProps) {
     // Plain DOM focus — the selection is wherever the user left it, and a
     // commands.focus() dispatch here has the same WebKit reentrancy trap as
     // the onCreate one above.
+    //
+    // The find bar keeps focus it already holds: run from the palette, it
+    // mounts (and focuses its input) in the same commit as the palette's
+    // close, and its effect runs before this one (child first). The math
+    // editor, the language picker (popover.ts) and the link popover open the
+    // same way.
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active.closest(`.av-find, .av-pop, ${LINK_EDITOR_SELECTOR}`)
+    ) {
+      return;
+    }
     editorRef.current?.view.focus();
   }, [props.refocusToken]);
 
@@ -449,8 +586,24 @@ function RichEditor(props: EditorProps) {
   return (
     <div className="av-editor" data-vim-mode={props.vimMode ? mode : undefined}>
       <div className="av-cm">
-        {findOpen && editor && (
-          <FindBar editor={editor} skipCurrent={props.vimMode} onClose={() => setFindOpen(false)} />
+        {findBar && editor && (
+          <FindBar
+            editor={editor}
+            skipCurrent={props.vimMode}
+            replace={findBar.replace}
+            replaceSeq={findBar.seq}
+            findSeq={findBar.findSeq}
+            chordOverrides={props.chordOverrides}
+            onToggleReplace={() => setFindBar((bar) => bar && { ...bar, replace: !bar.replace })}
+            onReplace={() =>
+              setFindBar((bar) => ({
+                replace: true,
+                seq: (bar?.seq ?? 0) + 1,
+                findSeq: bar?.findSeq ?? 0,
+              }))
+            }
+            onClose={() => setFindBar(null)}
+          />
         )}
         <EditorContent editor={editor} className="av-editor-scroll" />
         {exOpen && editor && (
@@ -473,6 +626,10 @@ function RichEditor(props: EditorProps) {
             onNotify={(msg) => props.onNotify?.(msg)}
             onClose={() => {
               setExOpen(false);
+              // `:link` opens its popover after this close; the ex input's
+              // blur-driven second close must not pull focus back out of it.
+              // The same goes for `:turn`, `:lang` and `:math` (.av-pop).
+              if (document.activeElement?.closest(`${LINK_EDITOR_SELECTOR}, .av-pop`)) return;
               editorRef.current?.view.focus();
             }}
           />

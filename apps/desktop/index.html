@@ -27,6 +27,7 @@
           "--ink",
           "--ink-soft",
           "--ink-faint",
+          "--ink-mute",
           "--rule",
           "--rule-soft",
           "--accent",
@@ -36,6 +37,12 @@
         // hex colors and color-mix(in oklab, #a, #b N%) — letters, digits, # ( ) , . % space -
         var BOOT_VALUE = /^[#0-9a-zA-Z(),.% -]{1,120}$/;
         var t = JSON.parse(localStorage.getItem("noteside:boot-theme"));
+        // `set theme = system`: the mirror carries both slots; paint the one the
+        // OS asks for now (themes.ts bootMirror writes this shape).
+        if (t && t.id === "system" && window.matchMedia) {
+          var slot = window.matchMedia("(prefers-color-scheme: dark)").matches ? t.dark : t.light;
+          if (slot && typeof slot === "object") t = slot;
+        }
         if (t && (t.mode === "dark" || t.mode === "light")) {
           var vars = t.vars && typeof t.vars === "object" ? t.vars : {};
           var keys = Object.keys(vars);

@@ -7,13 +7,17 @@ import {
   CONFIG_DEFAULTS,
   EDITOR_FONTS,
   ESC_PRESETS,
+  lineWidthLabel,
+  stepLineWidth,
   TAB_WIDTH_MAX,
   TAB_WIDTH_MIN,
 } from "../settings";
-import { previewGradient, themeById } from "../themes";
+import { previewGradient, SYSTEM_THEME, type Theme, themeById } from "../themes";
+import { systemGradient, type ThemeSlot } from "./theme-picker";
 import { DOWNLOAD_PAGE, type UpdateCheck } from "../check-update";
 import { openExternal } from "../open-external";
 import { useAppVersion } from "../use-app-version";
+import { trapTab } from "./focus-trap";
 
 function Pill({
   active,
@@ -39,6 +43,9 @@ function Pill({
   );
 }
 
+// The panel points aria-activedescendant at the j/k-focused row by this id.
+const rowId = (idx: number) => "set-row-" + idx;
+
 function Row({
   idx,
   focus,
@@ -56,6 +63,9 @@ function Row({
 }) {
   return (
     <div
+      id={rowId(idx)}
+      role="group"
+      aria-label={label}
       className={"set-row" + (focus === idx ? " is-focus" : "")}
       onMouseEnter={() => setFocus(idx)}
     >
@@ -68,6 +78,72 @@ function Row({
   );
 }
 
+/** A −/value/+/reset stepper. `step` is the row's own keyboard cycle (which
+ *  clamps), so a click and an h/l press always land on the same value. */
+function Stepper({
+  name,
+  value,
+  step,
+  isDefault,
+  reset,
+}: {
+  /** Lowercase setting name for the buttons' accessible labels. */
+  name: string;
+  value: string;
+  step: (d: number) => void;
+  isDefault: boolean;
+  reset: () => void;
+}) {
+  return (
+    <div className="set-stepper">
+      <button tabIndex={-1} aria-label={"Decrease " + name} onClick={() => step(-1)}>
+        −
+      </button>
+      <span>{value}</span>
+      <button tabIndex={-1} aria-label={"Increase " + name} onClick={() => step(1)}>
+        +
+      </button>
+      <button
+        tabIndex={-1}
+        title="Reset to default"
+        aria-label={"Reset " + name}
+        disabled={isDefault}
+        onClick={reset}
+      >
+        ⟲
+      </button>
+    </div>
+  );
+}
+
+/** The theme rows' control: a preview chip and the theme's name. */
+function ThemeButton({
+  chip,
+  label,
+  onClick,
+}: {
+  chip: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="set-editfile"
+      style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
+      onClick={onClick}
+    >
+      <span className="thm-chip" aria-hidden="true" style={{ background: chip }} />
+      {label}&nbsp;→
+    </button>
+  );
+}
+
+const SlotButton = ({ theme, onClick }: { theme: Theme; onClick: () => void }) => (
+  <ThemeButton chip={previewGradient(theme)} label={theme.label} onClick={onClick} />
+);
+
 export interface SettingsPanelProps {
   cfg: Config;
   setCfg: (patch: Partial<Config>) => void;
@@ -78,7 +154,8 @@ export interface SettingsPanelProps {
   onClose: () => void;
   onEditFile: () => void;
   onShortcuts: () => void;
-  onPickTheme: () => void;
+  /** Open the theme picker; with a slot, for the theme System uses in that mode. */
+  onPickTheme: (slot?: ThemeSlot) => void;
 }
 
 export function SettingsPanel({
@@ -115,11 +192,11 @@ export function SettingsPanel({
     setManual({ kind: "checking" });
     setManual(await onCheckUpdate());
   };
-  // The About row's keyboard/click action: once an update is found (or the check
-  // failed) it opens the landing's OS-aware download section; otherwise it
-  // (re-)runs the check.
+  // The About row's keyboard action: once an update is found it opens the
+  // landing's OS-aware download section; otherwise (never checked, up to date,
+  // or the last check failed) it runs the check again.
   const onAboutAction = () => {
-    if (about.kind === "available" || about.kind === "error") void openExternal(DOWNLOAD_PAGE);
+    if (about.kind === "available") void openExternal(DOWNLOAD_PAGE);
     else void runCheck();
   };
   const aboutControl = () => {
@@ -127,7 +204,19 @@ export function SettingsPanel({
       case "checking":
         return <span className="set-updnote">Checking…</span>;
       case "current":
-        return <span className="set-updnote">You're up to date</span>;
+        return (
+          <>
+            <span className="set-updnote">You're up to date</span>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="set-editfile"
+              onClick={() => void runCheck()}
+            >
+              Check again
+            </button>
+          </>
+        );
       case "available":
         return (
           <button
@@ -140,10 +229,28 @@ export function SettingsPanel({
           </button>
         );
       case "error":
+        // Retry is the row's action; the downloads page stays one click away
+        // for someone whose network blocks the GitHub API.
         return (
-          <button type="button" tabIndex={-1} className="set-editfile" onClick={onAboutAction}>
-            Couldn't check — open downloads&nbsp;→
-          </button>
+          <>
+            <span className="set-updnote">Couldn't check</span>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="set-editfile"
+              onClick={() => void runCheck()}
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="set-editfile"
+              onClick={() => void openExternal(DOWNLOAD_PAGE)}
+            >
+              Downloads&nbsp;→
+            </button>
+          </>
         );
       default:
         return (
@@ -169,43 +276,80 @@ export function SettingsPanel({
     setCfg({ [key]: next.id ?? next.value } as Partial<Config>);
   };
 
-  // Order matches the rendered rows below (idx 0..10) so keyboard nav lines up.
-  const rows: { cycle: (d: number) => void }[] = [
-    { cycle: () => onPickTheme() }, // idx 0 — Theme: opens the live-preview picker
-    { cycle: (d) => cycleList(EDITOR_FONTS, cfg.editorFont, "editorFont", d) },
-    { cycle: (d) => setCfg({ fontSize: Math.max(16, Math.min(28, cfg.fontSize + d)) }) },
-    {
-      cycle: (d) =>
-        setCfg({
-          uiScale: Math.max(0.9, Math.min(1.3, Math.round((cfg.uiScale + d * 0.05) * 20) / 20)),
-        }),
-    },
-    {
-      cycle: (d) =>
-        setCfg({
-          lineHeight: Math.max(
-            1.4,
-            Math.min(2.1, Math.round((cfg.lineHeight + d * 0.05) * 100) / 100),
-          ),
-        }),
-    },
-    {
-      cycle: (d) =>
-        setCfg({
-          tabWidth: Math.max(TAB_WIDTH_MIN, Math.min(TAB_WIDTH_MAX, cfg.tabWidth + d)),
-        }),
-    },
-    { cycle: () => setCfg({ vimMode: !cfg.vimMode }) },
-    { cycle: () => setCfg({ escMap: cfg.escMap ? "" : customEsc || "jj" }) },
-    { cycle: () => onShortcuts() }, // idx 8 — opens the keymap editor (cheatsheet)
-    { cycle: () => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck }) }, // idx 9 — Automatic updates
-    { cycle: onAboutAction }, // idx 10 — About: check for updates / open releases
+  // Each row knows how to cycle its value with the keyboard. The ORDER of the
+  // visible list is the rendered order, and every <Row> takes its idx from it,
+  // so hiding a row (the vim-only ones when vim is off) keeps j/k in step.
+  const cycles = {
+    theme: () => onPickTheme(), // opens the live-preview picker
+    lightTheme: () => onPickTheme("light"),
+    darkTheme: () => onPickTheme("dark"),
+    editorFont: (d: number) => cycleList(EDITOR_FONTS, cfg.editorFont, "editorFont", d),
+    fontSize: (d: number) => setCfg({ fontSize: Math.max(16, Math.min(28, cfg.fontSize + d)) }),
+    uiScale: (d: number) =>
+      setCfg({
+        uiScale: Math.max(0.9, Math.min(1.3, Math.round((cfg.uiScale + d * 0.05) * 20) / 20)),
+      }),
+    lineHeight: (d: number) =>
+      setCfg({
+        lineHeight: Math.max(
+          1.4,
+          Math.min(2.1, Math.round((cfg.lineHeight + d * 0.05) * 100) / 100),
+        ),
+      }),
+    lineWidth: (d: number) => setCfg({ lineWidth: stepLineWidth(cfg.lineWidth, d) }),
+    tabWidth: (d: number) =>
+      setCfg({
+        tabWidth: Math.max(TAB_WIDTH_MIN, Math.min(TAB_WIDTH_MAX, cfg.tabWidth + d)),
+      }),
+    spellcheck: () => setCfg({ spellcheck: !cfg.spellcheck }),
+    vimMode: () => setCfg({ vimMode: !cfg.vimMode }),
+    escMap: () => setCfg({ escMap: cfg.escMap ? "" : customEsc || "jj" }),
+    shortcuts: () => onShortcuts(), // opens the keymap editor (cheatsheet)
+    autoUpdate: () => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck }),
+    about: onAboutAction, // check for updates / open downloads
+  } satisfies Record<string, (d: number) => void>;
+  type RowKey = keyof typeof cycles;
+  const following = cfg.theme === SYSTEM_THEME;
+  const visible: RowKey[] = [
+    "theme",
+    ...(following ? (["lightTheme", "darkTheme"] as const) : []),
+    "editorFont",
+    "fontSize",
+    "uiScale",
+    "lineHeight",
+    "lineWidth",
+    "tabWidth",
+    "spellcheck",
+    "vimMode",
+    ...(cfg.vimMode ? (["escMap"] as const) : []),
+    "shortcuts",
+    "autoUpdate",
+    "about",
   ];
+  const idx = (key: RowKey) => visible.indexOf(key);
+  // Clamped at render: the list can shrink under a stale focus index (vim turned
+  // off from the config buffer while the panel is open).
+  const cur = Math.min(focus, visible.length - 1);
+  // j/k scroll the focused row into view; a hover never does, because scrolling
+  // under a still pointer would hover (and focus) the next row in turn.
+  const keyMoved = useRef(false);
+  useEffect(() => {
+    if (!keyMoved.current) return;
+    keyMoved.current = false;
+    document.getElementById(rowId(cur))?.scrollIntoView({ block: "nearest" });
+  }, [cur]);
 
-  const currentTheme = themeById(cfg.theme);
-  const themeChip = previewGradient(currentTheme);
+  const lightSlot = themeById(cfg.lightTheme);
+  const darkSlot = themeById(cfg.darkTheme);
+  const themeChip = following
+    ? systemGradient(lightSlot, darkSlot)
+    : previewGradient(themeById(cfg.theme));
+  const themeLabel = following ? "System" : themeById(cfg.theme).label;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Tab cycles inside the panel (from the custom-keys input too); escaping to
+    // the app behind would leave Esc with nothing listening.
+    if (trapTab(e, panelRef.current)) return;
     if ((e.target as HTMLElement).tagName === "INPUT") {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -224,16 +368,18 @@ export function SettingsPanel({
     if (e.target !== e.currentTarget) return;
     if (k === "j" || k === "ArrowDown") {
       e.preventDefault();
-      setFocus((f) => (f + 1) % rows.length);
+      keyMoved.current = true;
+      setFocus((cur + 1) % visible.length);
     } else if (k === "k" || k === "ArrowUp") {
       e.preventDefault();
-      setFocus((f) => (f - 1 + rows.length) % rows.length);
+      keyMoved.current = true;
+      setFocus((cur - 1 + visible.length) % visible.length);
     } else if (k === "l" || k === "ArrowRight" || k === "Enter" || k === " ") {
       e.preventDefault();
-      rows[focus].cycle(1);
+      cycles[visible[cur]](1);
     } else if (k === "h" || k === "ArrowLeft") {
       e.preventDefault();
-      rows[focus].cycle(-1);
+      cycles[visible[cur]](-1);
     }
   };
 
@@ -243,13 +389,17 @@ export function SettingsPanel({
         className="set-panel"
         ref={panelRef}
         tabIndex={0}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="set-title"
+        aria-activedescendant={rowId(cur)}
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <header className="set-head">
           <div>
-            <h2>Settings</h2>
-            <p>j/k to move · ←/→ to change · esc to close</p>
+            <h2 id="set-title">Settings</h2>
+            <p>↑↓ to move · ←→ to change · Esc to close</p>
           </div>
           <button className="set-x" onClick={onClose} aria-label="close">
             ×
@@ -259,26 +409,46 @@ export function SettingsPanel({
         <div className="set-scroll">
           <div className="set-sec">Appearance</div>
           <Row
-            idx={0}
-            focus={focus}
+            idx={idx("theme")}
+            focus={cur}
             setFocus={setFocus}
             label="Theme"
-            hint="preview & pick a palette"
+            hint={
+              following ? "follows your system's light or dark setting" : "preview & pick a palette"
+            }
           >
-            <button
-              type="button"
-              tabIndex={-1}
-              className="set-editfile"
-              style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
-              onClick={onPickTheme}
-            >
-              <span className="thm-chip" aria-hidden="true" style={{ background: themeChip }} />
-              {currentTheme.label}&nbsp;→
-            </button>
+            <ThemeButton chip={themeChip} label={themeLabel} onClick={() => onPickTheme()} />
           </Row>
+          {following && (
+            <>
+              <Row
+                idx={idx("lightTheme")}
+                focus={cur}
+                setFocus={setFocus}
+                label="Light theme"
+                hint="when your system is light"
+              >
+                <SlotButton theme={lightSlot} onClick={() => onPickTheme("light")} />
+              </Row>
+              <Row
+                idx={idx("darkTheme")}
+                focus={cur}
+                setFocus={setFocus}
+                label="Dark theme"
+                hint="when your system is dark"
+              >
+                <SlotButton theme={darkSlot} onClick={() => onPickTheme("dark")} />
+              </Row>
+            </>
+          )}
 
           <div className="set-sec">Typography</div>
-          <Row idx={1} focus={focus} setFocus={setFocus} label="Editor font">
+          {/* Drawn from the same CSS vars as the editor, so it updates live while
+              the scrim blurs the real note. */}
+          <p className="set-sample" aria-hidden="true">
+            The quick brown fox jumps over the lazy dog.
+          </p>
+          <Row idx={idx("editorFont")} focus={cur} setFocus={setFocus} label="Editor font">
             <span className="set-selectwrap">
               <select
                 className="set-select"
@@ -296,131 +466,105 @@ export function SettingsPanel({
               <span className="set-selectarrow">▾</span>
             </span>
           </Row>
-          <Row idx={2} focus={focus} setFocus={setFocus} label="Font size">
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ fontSize: Math.max(16, cfg.fontSize - 1) })}
-              >
-                −
-              </button>
-              <span>{cfg.fontSize}px</span>
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ fontSize: Math.min(28, cfg.fontSize + 1) })}
-              >
-                +
-              </button>
-              <button
-                tabIndex={-1}
-                title="reset to default"
-                aria-label="reset font size"
-                disabled={cfg.fontSize === CONFIG_DEFAULTS.fontSize}
-                onClick={() => setCfg({ fontSize: CONFIG_DEFAULTS.fontSize })}
-              >
-                ⟲
-              </button>
-            </div>
+          <Row
+            idx={idx("fontSize")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Font size"
+            hint="text in your notes"
+          >
+            <Stepper
+              name="font size"
+              value={cfg.fontSize + "px"}
+              step={cycles.fontSize}
+              isDefault={cfg.fontSize === CONFIG_DEFAULTS.fontSize}
+              reset={() => setCfg({ fontSize: CONFIG_DEFAULTS.fontSize })}
+            />
           </Row>
           <Row
-            idx={3}
-            focus={focus}
+            idx={idx("uiScale")}
+            focus={cur}
             setFocus={setFocus}
             label="Interface size"
             hint="scales the app, not the editor"
           >
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    uiScale: Math.max(
-                      0.9,
-                      Math.min(1.3, Math.round((cfg.uiScale - 0.05) * 20) / 20),
-                    ),
-                  })
-                }
-              >
-                −
-              </button>
-              <span>{Math.round(cfg.uiScale * 100)}%</span>
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    uiScale: Math.max(
-                      0.9,
-                      Math.min(1.3, Math.round((cfg.uiScale + 0.05) * 20) / 20),
-                    ),
-                  })
-                }
-              >
-                +
-              </button>
-              <button
-                tabIndex={-1}
-                title="reset to default"
-                aria-label="reset interface size"
-                disabled={cfg.uiScale === CONFIG_DEFAULTS.uiScale}
-                onClick={() => setCfg({ uiScale: CONFIG_DEFAULTS.uiScale })}
-              >
-                ⟲
-              </button>
-            </div>
-          </Row>
-          <Row idx={4} focus={focus} setFocus={setFocus} label="Line height">
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    lineHeight: Math.max(1.4, Math.round((cfg.lineHeight - 0.05) * 100) / 100),
-                  })
-                }
-              >
-                −
-              </button>
-              <span>{cfg.lineHeight.toFixed(2)}</span>
-              <button
-                tabIndex={-1}
-                onClick={() =>
-                  setCfg({
-                    lineHeight: Math.min(2.1, Math.round((cfg.lineHeight + 0.05) * 100) / 100),
-                  })
-                }
-              >
-                +
-              </button>
-            </div>
+            <Stepper
+              name="interface size"
+              value={Math.round(cfg.uiScale * 100) + "%"}
+              step={cycles.uiScale}
+              isDefault={cfg.uiScale === CONFIG_DEFAULTS.uiScale}
+              reset={() => setCfg({ uiScale: CONFIG_DEFAULTS.uiScale })}
+            />
           </Row>
           <Row
-            idx={5}
-            focus={focus}
+            idx={idx("lineHeight")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Line height"
+            hint="space between lines"
+          >
+            <Stepper
+              name="line height"
+              value={cfg.lineHeight.toFixed(2)}
+              step={cycles.lineHeight}
+              isDefault={cfg.lineHeight === CONFIG_DEFAULTS.lineHeight}
+              reset={() => setCfg({ lineHeight: CONFIG_DEFAULTS.lineHeight })}
+            />
+          </Row>
+          <Row
+            idx={idx("lineWidth")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Line width"
+            hint="how wide the text column gets"
+          >
+            <Stepper
+              name="line width"
+              value={lineWidthLabel(cfg.lineWidth)}
+              step={cycles.lineWidth}
+              isDefault={cfg.lineWidth === CONFIG_DEFAULTS.lineWidth}
+              reset={() => setCfg({ lineWidth: CONFIG_DEFAULTS.lineWidth })}
+            />
+          </Row>
+          <Row
+            idx={idx("tabWidth")}
+            focus={cur}
             setFocus={setFocus}
             label="Tab width"
-            hint="spaces per Tab in code blocks"
+            hint="spaces Tab inserts"
           >
-            <div className="set-stepper">
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ tabWidth: Math.max(TAB_WIDTH_MIN, cfg.tabWidth - 1) })}
-              >
-                −
-              </button>
-              <span>{cfg.tabWidth}</span>
-              <button
-                tabIndex={-1}
-                onClick={() => setCfg({ tabWidth: Math.min(TAB_WIDTH_MAX, cfg.tabWidth + 1) })}
-              >
-                +
-              </button>
-            </div>
+            <Stepper
+              name="tab width"
+              value={String(cfg.tabWidth)}
+              step={cycles.tabWidth}
+              isDefault={cfg.tabWidth === CONFIG_DEFAULTS.tabWidth}
+              reset={() => setCfg({ tabWidth: CONFIG_DEFAULTS.tabWidth })}
+            />
+          </Row>
+          <Row
+            idx={idx("spellcheck")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Check spelling"
+            hint="underlines misspelled words, never in code"
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              role="switch"
+              aria-checked={cfg.spellcheck}
+              aria-label="Check spelling"
+              className={"set-switch" + (cfg.spellcheck ? " is-on" : "")}
+              onClick={() => setCfg({ spellcheck: !cfg.spellcheck })}
+            >
+              <span className="set-knob" />
+            </button>
           </Row>
 
           <div className="set-sec">Keys</div>
           <Row
-            idx={6}
-            focus={focus}
+            idx={idx("vimMode")}
+            focus={cur}
             setFocus={setFocus}
             label="Vim mode"
             hint="off = type like a normal editor"
@@ -428,50 +572,57 @@ export function SettingsPanel({
             <button
               type="button"
               tabIndex={-1}
+              role="switch"
+              aria-checked={cfg.vimMode}
+              aria-label="Vim mode"
               className={"set-switch" + (cfg.vimMode ? " is-on" : "")}
               onClick={() => setCfg({ vimMode: !cfg.vimMode })}
             >
               <span className="set-knob" />
             </button>
           </Row>
-          <Row
-            idx={7}
-            focus={focus}
-            setFocus={setFocus}
-            label="Leave insert with"
-            hint={"like  inoremap jj <Esc>"}
-          >
-            <div className="set-escwrap">
-              <Pill
-                active={!cfg.escMap}
-                onClick={() => {
-                  setCustomEsc("");
-                  setCfg({ escMap: "" });
-                }}
+          {cfg.vimMode && (
+            <>
+              <Row
+                idx={idx("escMap")}
+                focus={cur}
+                setFocus={setFocus}
+                label="Exit insert mode with"
+                hint="a quick key sequence like jj"
               >
-                Esc
-              </Pill>
-              <input
-                className={"set-custom" + (cfg.escMap ? " is-on" : "")}
-                value={customEsc}
-                placeholder="custom…"
-                maxLength={3}
-                spellCheck={false}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\s/g, "");
-                  setCustomEsc(v);
-                  setCfg({ escMap: v });
-                }}
-              />
-            </div>
-          </Row>
-          <p className="set-note">
-            Type the sequence in insert mode to drop back to normal — the keys are removed as you
-            go, just like a real <code>jj</code> mapping.
-          </p>
+                <div className="set-escwrap">
+                  <Pill
+                    active={!cfg.escMap}
+                    onClick={() => {
+                      setCustomEsc("");
+                      setCfg({ escMap: "" });
+                    }}
+                  >
+                    Esc
+                  </Pill>
+                  <input
+                    className={"set-custom" + (cfg.escMap ? " is-on" : "")}
+                    value={customEsc}
+                    placeholder="custom…"
+                    maxLength={3}
+                    spellCheck={false}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\s/g, "");
+                      setCustomEsc(v);
+                      setCfg({ escMap: v });
+                    }}
+                  />
+                </div>
+              </Row>
+              <p className="set-note">
+                Type these keys quickly in insert mode to return to normal mode. They won't be added
+                to your note.
+              </p>
+            </>
+          )}
           <Row
-            idx={8}
-            focus={focus}
+            idx={idx("shortcuts")}
+            focus={cur}
             setFocus={setFocus}
             label="Keyboard shortcuts"
             hint="rebind any chord"
@@ -483,22 +634,31 @@ export function SettingsPanel({
 
           <div className="set-sec">About</div>
           <Row
-            idx={9}
-            focus={focus}
+            idx={idx("autoUpdate")}
+            focus={cur}
             setFocus={setFocus}
-            label="Automatic updates"
-            hint="check on launch"
+            label="Check for updates on launch"
+            hint="at most once a day, never installs"
           >
             <button
               type="button"
               tabIndex={-1}
+              role="switch"
+              aria-checked={cfg.autoUpdateCheck}
+              aria-label="Check for updates on launch"
               className={"set-switch" + (cfg.autoUpdateCheck ? " is-on" : "")}
               onClick={() => setCfg({ autoUpdateCheck: !cfg.autoUpdateCheck })}
             >
               <span className="set-knob" />
             </button>
           </Row>
-          <Row idx={10} focus={focus} setFocus={setFocus} label="Noteside" hint={`v${version}`}>
+          <Row
+            idx={idx("about")}
+            focus={cur}
+            setFocus={setFocus}
+            label="Noteside"
+            hint={`v${version}`}
+          >
             {aboutControl()}
           </Row>
         </div>

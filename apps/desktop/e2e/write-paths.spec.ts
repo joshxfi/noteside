@@ -98,7 +98,9 @@ test.describe("retitle onto a slug that is taken", () => {
     await page.keyboard.press("ControlOrMeta+p");
     await page.locator(".fnd-panel").waitFor();
     await page.locator(".fnd-input").fill(taken);
-    await expect(page.locator(".fnd-row").first()).toBeVisible();
+    // Wait for the filtered list itself: the finder renders the recents list at
+    // once on open, so "a row is visible" can still be the unfiltered list.
+    await expect(page.locator(".fnd-row .fnd-path", { hasText: /keymap-2\.md$/ })).toHaveCount(1);
     const paths = await page.locator(".fnd-row .fnd-path").allInnerTexts();
     expect(paths.filter((p) => /(^|\/)keymap\.md$/.test(p))).toHaveLength(1);
     expect(paths.filter((p) => /(^|\/)keymap-2\.md$/.test(p))).toHaveLength(1);
@@ -119,13 +121,13 @@ test.describe("delete the last note in a folder", () => {
     // The danger path delete.spec.ts drives: palette → inline confirm → modal.
     await page.keyboard.press("ControlOrMeta+Shift+p");
     await expect(page.locator(".fnd-input")).toBeFocused();
-    await page.keyboard.type("delete note");
+    await page.keyboard.type("trash");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter"); // inline danger confirm
     await expect(page.locator(".cfm-panel")).toBeVisible();
     await page.keyboard.press("Enter");
 
-    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
     await expect(page.locator(".av-item")).toHaveCount(before - 1);
     await expect(page.locator('.av-item[data-dir="recipes"]')).toHaveCount(0);
     // Empty folders are first-class: the header stays, ready to be filled again

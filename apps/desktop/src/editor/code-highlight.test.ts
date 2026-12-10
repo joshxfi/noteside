@@ -131,7 +131,8 @@ describe("incremental code highlighting", () => {
         );
       }
     }
-  });
+    // ~4s of fuzz on an idle machine: the 5s default fails under load
+  }, 20_000);
 
   it("rebuilds on the grammar-landed refresh meta, with no doc change", () => {
     const late = createLowlight();

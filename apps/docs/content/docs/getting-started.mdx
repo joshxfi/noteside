@@ -92,10 +92,12 @@ on disk. You can still save explicitly with `:w` or `⌘S`, which is handy befor
 Also:
 
 - `:q` closes the note and takes you back to the notebook.
-- `:rm` deletes the current note. Every delete asks you to confirm first, whether it came
-  from `:rm`, the `<Space> d` leader, the command palette, or a **right-click on a note →
-  Delete**, since deletes are permanent (there's no trash). That right-click menu also
-  has **Duplicate** and **Reveal in Finder/Explorer**.
+- `:rm` moves the current note to the Trash (the Recycle Bin on Windows), so you can
+  restore it from there. It asks you to confirm first, whether it came from `:rm`, the
+  `<Space> d` leader, the command palette, or a **right-click on a note → Move to
+  Trash**. If the folder can't use the Trash (a network drive, for example), Noteside
+  asks before deleting the note for good. That right-click menu also has **Duplicate**
+  and **Reveal in Finder/Explorer**.
 
 Next: get to know the [editor](/editor), organize with [folders](/folders), learn the
 [keybindings](/keybindings), or theme your [`~/.notesiderc`](/configuration).

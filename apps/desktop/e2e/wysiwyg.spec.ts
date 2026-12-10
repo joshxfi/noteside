@@ -1,4 +1,4 @@
-import { caretToEnd, boot, expect, test } from "./fixtures";
+import { caretToEnd, boot, expect, test, titleReady } from "./fixtures";
 
 // The WYSIWYG block layer: markdown parses into REAL blocks (tables, task
 // lists, KaTeX math, highlighted code, callouts) and edits serialize back to
@@ -136,14 +136,23 @@ test.describe("wysiwyg blocks", () => {
     // toolbar appears while the caret is in the table
     await expect(bar).toBeVisible();
 
-    // pointer path: buttons
-    await bar.getByRole("button", { name: "+ col" }).click();
+    // pointer path: buttons (exact names: "+ row ↑" and "+ row ↓" share a prefix)
+    const button = (name: string) => bar.getByRole("button", { name, exact: true });
+    await button("+ col →").click();
     await expect(headerCells).toHaveCount(4);
-    await bar.getByRole("button", { name: "− col" }).click();
+    await button("− col").click();
     await expect(headerCells).toHaveCount(3);
-    await bar.getByRole("button", { name: "+ row" }).click();
+    await button("+ col ←").click();
+    await expect(headerCells).toHaveCount(4);
+    await button("− col").click();
+    await expect(headerCells).toHaveCount(3);
+    await button("+ row ↓").click();
     await expect(rows).toHaveCount(4);
-    await bar.getByRole("button", { name: "− row" }).click();
+    await button("− row").click();
+    await expect(rows).toHaveCount(3);
+    // the caret is in the first row, which GFM saves as the header
+    await button("+ row ↑").click();
+    await expect(page.locator(".av-toast")).toContainText("above the header row");
     await expect(rows).toHaveCount(3);
 
     // keyboard path: the palette runs the same command on the same selection
@@ -156,6 +165,20 @@ test.describe("wysiwyg blocks", () => {
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("ArrowRight");
     await expect(bar).toBeHidden();
+  });
+
+  test("the table toolbar deletes the whole table", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    await caretToEnd(page);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/table");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".av-cm .tiptap table")).toBeVisible();
+
+    await page.locator(".av-tablebar").getByRole("button", { name: "delete table" }).click();
+    await expect(page.locator(".av-cm .tiptap table")).toHaveCount(0);
+    await expect(page.locator(".av-tablebar")).toBeHidden();
   });
 
   test("typing markdown shorthand creates real blocks (input rules)", async ({ page }) => {
@@ -176,5 +199,78 @@ test.describe("wysiwyg blocks", () => {
     await page.keyboard.press("Enter"); // exit the list
     await page.keyboard.type("> a quote");
     await expect(content.locator("blockquote")).toContainText("a quote");
+  });
+
+  test("the palette toggles the caret's task (keyboard twin of the checkbox)", async ({ page }) => {
+    await boot(page);
+    await openRich(page);
+    // wait for the editor to take the click's caret (the line:col readout
+    // moves) before the palette opens, or the command sees the old selection
+    const pos = page.locator(".av-stat").nth(1);
+    const before = (await pos.textContent()) ?? "";
+    await page.locator('ul[data-type="taskList"] li[data-checked="false"] p').click();
+    await expect(pos).not.toHaveText(before);
+    await page.keyboard.press("ControlOrMeta+Shift+p");
+    await page.keyboard.type("toggle task");
+    await page.keyboard.press("Enter");
+    await expect(page.locator('ul[data-type="taskList"] li[data-checked="true"]')).toHaveCount(2);
+  });
+
+  test("a grip click selects the block and opens its menu; Esc hands focus back", async ({
+    page,
+  }) => {
+    await boot(page);
+    await openRich(page);
+    const content = page.locator(".av-cm .tiptap");
+    await content.locator("h1").hover();
+    const grip = page.locator(".av-grip");
+    await expect(grip).toHaveClass(/is-visible/);
+    await grip.click();
+    await expect(content.locator(":scope > h1.ProseMirror-selectednode")).toHaveCount(1);
+    await expect(page.getByRole("menu", { name: "Block actions" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Block actions" })).toHaveCount(0);
+    await expect(content.locator(":scope > h1.ProseMirror-selectednode")).toHaveCount(1);
+    await expect(content).toBeFocused();
+  });
+
+  test("Mod-Shift-Arrow moves the caret's block, the caret riding along", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("h1")).toHaveText("Untitled");
+    await titleReady(page);
+    // a fresh note opens with its title selected: type over it, then go on
+    await page.keyboard.type("Moves");
+    await expect(content.locator("h1")).toHaveText("Moves");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("first");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("second");
+
+    const paras = content.locator(":scope > p");
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowUp");
+    // a fresh note keeps its trailing empty paragraph below the typed ones
+    await expect(paras).toHaveText(["second", "first", ""]);
+    // the caret stayed at the end of "second": typing lands there
+    await page.keyboard.type("!");
+    await expect(paras).toHaveText(["second!", "first", ""]);
+
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowDown");
+    await expect(paras).toHaveText(["first", "second!", ""]);
+  });
+
+  test("typing [text](url) makes a link", async ({ page }) => {
+    await boot(page);
+    await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
+    const content = page.locator(".av-cm .tiptap");
+    await expect(content.locator("h1")).toHaveText("Untitled");
+    await caretToEnd(page);
+    await page.keyboard.press("Enter");
+
+    await page.keyboard.type("see [the docs](https://example.com) here");
+    const link = content.locator('a[href="https://example.com"]');
+    await expect(link).toHaveText("the docs");
+    await expect(content).not.toContainText("](");
   });
 });

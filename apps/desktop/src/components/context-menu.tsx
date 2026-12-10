@@ -40,7 +40,8 @@ export function ContextMenu({
 
   const step = (dir: 1 | -1) => {
     setSel((s) => {
-      let i = s;
+      // nothing selected yet: ↓ starts at the first item, ↑ at the last
+      let i = s < 0 && dir < 0 ? items.length : s;
       for (let n = 0; n < items.length; n++) {
         i = (i + dir + items.length) % items.length;
         if (items[i] !== "sep") return i;
@@ -88,6 +89,8 @@ export function ContextMenu({
         className="ctx-menu"
         role="menu"
         tabIndex={-1}
+        // focus stays on the menu; this names the item the arrows are on
+        aria-activedescendant={sel >= 0 ? `ctx-item-${sel}` : undefined}
         style={{ left: pos.x, top: pos.y }}
         onKeyDown={onKeyDown}
         onMouseDown={(e) => e.stopPropagation()}
@@ -98,8 +101,10 @@ export function ContextMenu({
           ) : (
             <button
               key={it.label}
+              id={`ctx-item-${i}`}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               className={"ctx-item" + (it.danger ? " danger" : "") + (i === sel ? " is-sel" : "")}
               onMouseEnter={() => setSel(i)}
               onMouseLeave={() => setSel((s) => (s === i ? -1 : s))}

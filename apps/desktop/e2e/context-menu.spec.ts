@@ -37,10 +37,10 @@ test.describe("note context menu (web)", () => {
     const title = await target.locator(".av-item-titletext").innerText();
     const before = await page.locator(".av-item").count();
     await target.click({ button: "right" });
-    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Delete" }).click();
+    await page.locator(".ctx-menu").getByRole("menuitem", { name: "Move to Trash" }).click();
     await expect(page.locator(".cfm-title")).toContainText(title);
-    await page.locator(".cfm-btn", { hasText: "Delete" }).click();
-    await expect(page.locator(".av-toast")).toContainText("note deleted");
+    await page.locator(".cfm-btn", { hasText: "Move to Trash" }).click();
+    await expect(page.locator(".av-toast")).toContainText("to Trash");
     await expect(page.locator(".av-item")).toHaveCount(before - 1);
   });
 
@@ -54,6 +54,20 @@ test.describe("note context menu (web)", () => {
     // once open the menu is keyboard-usable: ↓ to Open, Enter runs it
     await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitem", { name: "Open" })).toHaveClass(/is-sel/);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("Shift-F10 on the sidebar's cursor row opens one menu at the row", async ({ page }) => {
+    await boot(page);
+    // The note list is one focus stop; the chord focuses it with the cursor
+    // on the open note.
+    await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+    await expect(page.locator(".av-list")).toBeFocused();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.locator(".ctx-menu");
+    await expect(menu).toHaveCount(1);
+    await expect(menu.getByRole("menuitem", { name: "Open" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
   });

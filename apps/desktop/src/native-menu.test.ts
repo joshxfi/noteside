@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TRASH } from "./trash-name";
 
 type ItemOpts = { id: string; text: string; action: () => void };
 type MockItem = { id: string; setText: () => Promise<void>; close: () => Promise<void> };
@@ -194,6 +195,8 @@ describe("native context menus", () => {
     expect(actions.onRename).toHaveBeenCalledWith("b.md", "B");
     itemOpts("note-delete").action();
     expect(actions.onDelete).toHaveBeenCalledWith("b.md", "B");
+    // Delete moves to the OS trash, and the label says which one.
+    expect(itemOpts("note-delete").text).toBe(`Move to ${TRASH}`);
     await disposeNativeMenus();
   });
 
@@ -216,6 +219,7 @@ describe("native context menus", () => {
     expect(actions.onRename).toHaveBeenCalledWith("journal");
     itemOpts("folder-delete").action();
     expect(actions.onDelete).toHaveBeenCalledWith("journal");
+    expect(itemOpts("folder-delete").text).toBe(`Move folder to ${TRASH}`);
     itemOpts("folder-new-subfolder").action();
     expect(actions.onNewSubfolder).toHaveBeenCalledWith("journal");
     itemOpts("folder-collapse-all").action();

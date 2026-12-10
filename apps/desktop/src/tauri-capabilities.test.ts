@@ -19,6 +19,12 @@ describe("tauri capabilities", () => {
     }
   });
 
+  // app.tsx names the window after the open note (getCurrentWindow().setTitle);
+  // without the grant the invoke is denied and the title stays "Noteside".
+  it("grants window set-title (the open note names the window)", () => {
+    expect(caps.permissions).toContain("core:window:allow-set-title");
+  });
+
   // The note row's native right-click menu (native-menu.ts → Menu.new/popup)
   // needs this grant; without it the popup invoke is silently denied and
   // right-click does nothing — the same failure mode as the destroy gap above.

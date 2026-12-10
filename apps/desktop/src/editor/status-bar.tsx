@@ -22,12 +22,17 @@ export function StatusBar(props: {
   onSave: () => void;
 }) {
   const { stat } = props;
+  // Without vim there is only one mode, so a label would say nothing.
+  const showMode = props.modeClass !== "mode-text" && props.modeLabel !== "";
   return (
     <div className="av-status">
-      <div className={"av-mode " + props.modeClass}>{props.modeLabel}</div>
+      {showMode && <div className={"av-mode " + props.modeClass}>{props.modeLabel}</div>}
       {props.pendingLabel ? <div className="av-showcmd">{props.pendingLabel}</div> : null}
       <div className="av-file">
-        {props.fileLabel}
+        {/* the name truncates; the [+] chip beside it never does */}
+        <span className="av-file-name" title={props.fileLabel}>
+          {props.fileLabel}
+        </span>
         {stat.dirty && (
           <button
             type="button"
@@ -41,7 +46,9 @@ export function StatusBar(props: {
         )}
       </div>
       <div className="av-spacer" />
-      <div className="av-stat">{stat.words} words</div>
+      <div className="av-stat">
+        {stat.words} {stat.words === 1 ? "word" : "words"}
+      </div>
       <div className="av-stat">
         {stat.line}:{stat.col}
       </div>

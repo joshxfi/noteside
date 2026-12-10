@@ -114,6 +114,215 @@ export function stepVisibleNote(
   return next === activeId ? null : next;
 }
 
+/** The note to open after deleting the open note (or the folder around it):
+ *  the nearest VISIBLE note after `activeId` that survives, else the nearest
+ *  one before it, so the selection stays where the user was looking instead of
+ *  jumping to the top of the list. `gone` says which notes the delete takes;
+ *  they need not be contiguous (`work`, `work-old`, `work/projects` sort in
+ *  that order). An active note hidden in a collapsed group counts from that
+ *  group's header, like stepVisibleNote. Null when no visible note survives. */
+export function adjacentSurvivor(
+  rows: SidebarRow[],
+  activeId: string | null,
+  gone: (id: string) => boolean,
+): string | null {
+  const ids: string[] = [];
+  let at = -1;
+  let hiddenAt = -1;
+  const activeDir = activeId ? noteDir(activeId) : null;
+  for (const r of rows) {
+    if (r.kind === "note") {
+      if (r.note.id === activeId) at = ids.length;
+      ids.push(r.note.id);
+    } else if (r.kind === "folder" && r.collapsed && r.dir === activeDir) {
+      hiddenAt = ids.length;
+    }
+  }
+  // Scan forward from just past the active note (or from the hiding header),
+  // then backward from just before it.
+  const after = at >= 0 ? at + 1 : hiddenAt >= 0 ? hiddenAt : 0;
+  const before = at >= 0 ? at - 1 : after - 1;
+  for (let i = after; i < ids.length; i++) if (!gone(ids[i])) return ids[i];
+  for (let i = before; i >= 0; i--) if (!gone(ids[i])) return ids[i];
+  return null;
+}
+
+// ── keyboard navigation of the sidebar tree ─────────────────────────────────
+// The list is an ARIA tree: folder headers are level-1 items with
+// aria-expanded, their notes are level 2, root notes are level 1. The cursor
+// is the row the keyboard acts on; it is tracked by ROW KEY, never by index,
+// because collapsing a group or an autosave reordering notes shifts every
+// index below it. These helpers are pure so the key map is node-tested.
+
+/** A row's stable key, unique across kinds (a folder named "x.md" can't
+ *  collide with a note, but the prefix keeps the invariant obvious). */
+export function sidebarRowKey(r: SidebarRow): string {
+  if (r.kind === "divider") return "divider";
+  return r.kind === "note" ? r.note.id : "d:" + r.dir;
+}
+
+/** The DOM id of a row (aria-activedescendant points at it). Note paths can
+ *  hold spaces, which an IDREF can't, so the key is percent-encoded. */
+export function sidebarRowDomId(key: string): string {
+  return "sbr-" + encodeURIComponent(key);
+}
+
+/** The row-model index of `key`, or -1. */
+export function rowIndexOf(rows: SidebarRow[], key: string | null): number {
+  if (key === null) return -1;
+  return rows.findIndex((r) => sidebarRowKey(r) === key);
+}
+
+/** Where the cursor lands when the list gains focus with no usable cursor: the
+ *  open note's row, else its collapsed group's header, else the first row. */
+export function initialCursor(rows: SidebarRow[], activeId: string | null): number {
+  if (activeId) {
+    const at = rowIndexOf(rows, activeId);
+    if (at >= 0) return at;
+    const header = rowIndexOf(rows, "d:" + noteDir(activeId));
+    if (header >= 0) return header;
+  }
+  return firstRow(rows);
+}
+
+/** Where a cursor whose row vanished goes: a note hidden by collapsing its
+ *  group moves to that header; anything else (a delete, a watcher refresh)
+ *  takes the nearest row at its old index. -1 for an empty list. */
+export function recoverCursor(rows: SidebarRow[], key: string | null, lastIndex: number): number {
+  const at = rowIndexOf(rows, key);
+  if (at >= 0) return at;
+  if (key && !key.startsWith("d:") && key !== "divider") {
+    const header = rowIndexOf(rows, "d:" + noteDir(key));
+    if (header >= 0 && rows[header].kind === "folder" && rows[header].collapsed) return header;
+  }
+  if (rows.length === 0) return -1;
+  const clamped = Math.max(0, Math.min(rows.length - 1, lastIndex));
+  return rows[clamped].kind === "divider" ? stepRow(rows, clamped, 1) : clamped;
+}
+
+function firstRow(rows: SidebarRow[]): number {
+  for (let i = 0; i < rows.length; i++) if (rows[i].kind !== "divider") return i;
+  return -1;
+}
+
+function lastRow(rows: SidebarRow[]): number {
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].kind !== "divider") return i;
+  return -1;
+}
+
+/** Move `delta` rows from `from`, skipping the divider, clamped at both ends. */
+export function stepRow(rows: SidebarRow[], from: number, delta: number): number {
+  if (rows.length === 0) return -1;
+  const dir = delta < 0 ? -1 : 1;
+  const at = Math.max(0, Math.min(rows.length - 1, from));
+  let left = Math.abs(delta);
+  let best = rows[at].kind === "divider" ? -1 : at;
+  for (let i = at + dir; left > 0 && i >= 0 && i < rows.length; i += dir) {
+    if (rows[i].kind === "divider") continue;
+    best = i;
+    left--;
+  }
+  return best >= 0 ? best : dir > 0 ? lastRow(rows) : firstRow(rows);
+}
+
+/** The text type-ahead matches: a note's title, a folder's path. */
+export function rowLabel(r: SidebarRow): string {
+  return r.kind === "note" ? r.note.title : r.kind === "folder" ? r.dir : "";
+}
+
+/** Type-ahead: the next row whose label starts with `query` (case-insensitive),
+ *  searching after `from` and wrapping. A longer query (the user is still
+ *  typing one name) may stay on `from` itself. -1 when nothing matches. */
+export function typeAheadMatch(rows: SidebarRow[], from: number, query: string): number {
+  const q = query.toLowerCase();
+  if (!q || rows.length === 0) return -1;
+  const start = q.length > 1 ? Math.max(0, from) : from + 1;
+  for (let k = 0; k < rows.length; k++) {
+    const i = (start + k + rows.length) % rows.length;
+    if (rows[i].kind !== "divider" && rowLabel(rows[i]).toLowerCase().startsWith(q)) return i;
+  }
+  return -1;
+}
+
+/** What a key does on the tree cursor. `index` intents move the cursor;
+ *  the rest act on the cursor's row. */
+export type TreeIntent =
+  | { kind: "cursor"; index: number }
+  | { kind: "open"; id: string; stay: boolean }
+  | { kind: "toggle"; dir: string }
+  | { kind: "rename"; row: SidebarRow }
+  | { kind: "delete"; row: SidebarRow }
+  | { kind: "leave" };
+
+/** The tree key map (WAI-ARIA tree pattern). ↑↓ Home End PageUp PageDown
+ *  move; → expands a collapsed header or steps onto an open header's first
+ *  note; ← collapses an open header or steps from a nested note to its header;
+ *  Enter opens a note (focus moves to the editor) or toggles a header; Space
+ *  opens a note but stays in the list; F2 renames; Delete or Mod-Backspace
+ *  (Finder's Move to Trash) asks to delete, never a plain Backspace, which
+ *  also corrects type-ahead; Esc leaves. Null for keys the tree doesn't handle (chords pass
+ *  through to the app). `page` is the PageUp/PageDown distance in rows. */
+export function treeKey(
+  rows: SidebarRow[],
+  at: number,
+  e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean },
+  page: number,
+): TreeIntent | null {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && !e.shiftKey && e.key === "Backspace" && rows[at]) {
+    return { kind: "delete", row: rows[at] };
+  }
+  if (mod || e.altKey) return null;
+  if (e.key === "Escape") return { kind: "leave" };
+  if (rows.length === 0) return null;
+  const row = at >= 0 && at < rows.length ? rows[at] : undefined;
+  const move = (index: number): TreeIntent | null =>
+    index >= 0 && index !== at ? { kind: "cursor", index } : null;
+  switch (e.key) {
+    case "ArrowDown":
+      return row ? move(stepRow(rows, at, 1)) : move(firstRow(rows));
+    case "ArrowUp":
+      return row ? move(stepRow(rows, at, -1)) : move(firstRow(rows));
+    case "Home":
+      return move(firstRow(rows));
+    case "End":
+      return move(lastRow(rows));
+    case "PageDown":
+      return move(stepRow(rows, Math.max(at, 0), page));
+    case "PageUp":
+      return move(stepRow(rows, Math.max(at, 0), -page));
+  }
+  if (!row || row.kind === "divider") return null;
+  switch (e.key) {
+    case "ArrowRight":
+      if (row.kind !== "folder") return null;
+      if (row.collapsed) return { kind: "toggle", dir: row.dir };
+      {
+        const next = rows[at + 1];
+        return next?.kind === "note" && next.dir === row.dir
+          ? { kind: "cursor", index: at + 1 }
+          : null;
+      }
+    case "ArrowLeft":
+      if (row.kind === "folder") return row.collapsed ? null : { kind: "toggle", dir: row.dir };
+      if (!row.dir) return null;
+      return move(rowIndexOf(rows, "d:" + row.dir));
+    case "Enter":
+      return row.kind === "note"
+        ? { kind: "open", id: row.note.id, stay: false }
+        : { kind: "toggle", dir: row.dir };
+    case " ":
+      return row.kind === "note"
+        ? { kind: "open", id: row.note.id, stay: true }
+        : { kind: "toggle", dir: row.dir };
+    case "F2":
+      return e.shiftKey ? null : { kind: "rename", row };
+    case "Delete":
+      return { kind: "delete", row };
+  }
+  return null;
+}
+
 /** Rewrite `path` for a folder rename: "work/a.md" with work→archive becomes
  *  "archive/a.md". Paths outside the renamed dir come back unchanged. */
 export function rewritePrefix(path: string, oldDir: string, newDir: string): string {

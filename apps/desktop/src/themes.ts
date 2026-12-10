@@ -94,6 +94,7 @@ export const THEME_VARS = [
   "--ink",
   "--ink-soft",
   "--ink-faint",
+  "--ink-mute",
   "--rule",
   "--rule-soft",
   "--accent",
@@ -112,13 +113,19 @@ export const THEME_VARS = [
 // already reads is passed through untouched) and traded only where the raw slot
 // would be unusable as interface text.
 const HOVER_FLAT = 0.04; // gamma-lightness gap (~10/255) below which base02≈base01
-/** Contrast floor for tertiary ink (note metadata, the notebook subline, the status
- *  bar). base03 is a syntax COMMENT color — authored to recede inside a code buffer,
+/** Contrast floor for --ink-faint, which now draws only glyphs and decoration
+ *  (chevrons, the grip, scrollbars); text moved to --ink-mute (MUTE_MIN below).
+ *  base03 is a syntax COMMENT color — authored to recede inside a code buffer,
  *  not to carry UI text — and on a third of the curated set it all but disappears
  *  against base00 (Flexoki Light 1.55, Nord Light 1.61, Catppuccin Latte 1.61).
  *  Sits just under the catalog median (2.47), so it lifts only the faintest schemes
  *  and leaves the majority's authored color untouched. */
 const FAINT_MIN = 2.2;
+/** WCAG AA for body-size text. --ink-mute carries the quietest real TEXT (note
+ *  metadata, hints, placeholders, the status bar), so it must clear this on both
+ *  surfaces that text sits on: --paper (base00) and --paper-2 (base01, the
+ *  sidebar and status bar). Fires on 47 of the 51 curated schemes. */
+export const MUTE_MIN = 4.5;
 
 const rgbToHex = (c: number[]): string =>
   "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
@@ -142,15 +149,63 @@ function blend(a: string, b: string, t: number): string {
  * is for. A scheme whose base05 itself misses the floor simply lands on base05.
  */
 export function readableFaint(base03: string, base05: string, paper: string): string {
-  if (contrast(base03, paper) >= FAINT_MIN) return base03;
+  return deepenUntil(base03, base05, [paper], FAINT_MIN);
+}
+
+/**
+ * Text-grade muted ink: base03 deepened toward base05 by the smallest blend that
+ * reaches MUTE_MIN against BOTH paper and paper-2. Capped at base05. A scheme
+ * whose body ink itself misses 4.5:1 lands on base05, never past it: going
+ * further would make the quietest text louder than the body text.
+ */
+export function readableMute(
+  base03: string,
+  base05: string,
+  paper: string,
+  paper2: string,
+): string {
+  return deepenUntil(base03, base05, [paper, paper2], MUTE_MIN);
+}
+
+/**
+ * Secondary ink (folder headers, the window title, quotes, settings controls,
+ * dialog text): base04, deepened toward base05 until it reads SOFT_OVER_MUTE
+ * times as strongly as the muted ink, capped at base05. Without it, lifting
+ * --ink-mute left 30 of 51 schemes with secondary text FAINTER than their
+ * timestamps.
+ */
+export function readableSoft(
+  base04: string,
+  base05: string,
+  mute: string,
+  paper: string,
+  paper2: string,
+): string {
+  const surfaces = [paper, paper2];
+  const floor = Math.max(MUTE_MIN, minContrast(mute, surfaces)) * SOFT_OVER_MUTE;
+  return deepenUntil(base04, base05, surfaces, floor);
+}
+/** The builtins' --ink-soft reads about 1.16 times the contrast of --ink-mute
+ *  (6.31 vs 5.42 on light paper); base16 secondary ink keeps that step. */
+export const SOFT_OVER_MUTE = 1.15;
+
+/** The worst contrast of `fg` across `surfaces`. */
+const minContrast = (fg: string, surfaces: string[]): number =>
+  Math.min(...surfaces.map((bg) => contrast(fg, bg)));
+
+/** `from` blended toward `toward` by the smallest step that clears `floor` on
+ *  every surface (bisection over the rounded hex, so the result is exact). */
+function deepenUntil(from: string, toward: string, surfaces: string[], floor: number): string {
+  if (minContrast(from, surfaces) >= floor) return from;
+  if (minContrast(toward, surfaces) < floor) return toward;
   let lo = 0,
     hi = 1;
   for (let i = 0; i < 24; i++) {
     const midpoint = (lo + hi) / 2;
-    if (contrast(blend(base03, base05, midpoint), paper) >= FAINT_MIN) hi = midpoint;
+    if (minContrast(blend(from, toward, midpoint), surfaces) >= floor) hi = midpoint;
     else lo = midpoint;
   }
-  return blend(base03, base05, hi);
+  return blend(from, toward, hi);
 }
 
 /**
@@ -169,10 +224,13 @@ export function schemeToPalette(p: Base16Palette): Record<string, string> {
       : p.base02;
 
   const ink = p.base05;
-  const inkSoft = p.base04;
   // Faint ink = comments (base03), deepened toward the body ink when it would be
   // too pale to read as UI text (see readableFaint).
   const inkFaint = readableFaint(p.base03, p.base05, p.base00);
+  // Muted TEXT: the same comment slot, deepened further until it reads as text.
+  const inkMute = readableMute(p.base03, p.base05, p.base00, p.base01);
+  // Secondary text: base04, kept at least as strong as the muted text.
+  const inkSoft = readableSoft(p.base04, p.base05, inkMute, p.base00, p.base01);
 
   // Borders derived as faint ink-tinted paper — robust in both polarities and
   // visible even when the surface ramp is flat.
@@ -192,6 +250,7 @@ export function schemeToPalette(p: Base16Palette): Record<string, string> {
     "--ink": ink,
     "--ink-soft": inkSoft,
     "--ink-faint": inkFaint,
+    "--ink-mute": inkMute,
     "--rule": rule,
     "--rule-soft": ruleSoft,
     "--accent": accent,
@@ -270,8 +329,9 @@ const ALIASES: Record<string, string> = {
   dark: "noteside-dark",
 };
 
-/** The canonical theme id for a config value (id / alias / label), or null if unknown. */
-export function resolveThemeId(val: string): string | null {
+/** The canonical CONCRETE theme id for a value (id / alias / label), or null if
+ *  unknown. Never "system": a light-theme or dark-theme slot needs a real theme. */
+export function resolveConcreteThemeId(val: string): string | null {
   const n = val.trim().toLowerCase().replace(/\s+/g, "-");
   if (ALIASES[n]) return ALIASES[n];
   if (THEMES.some((t) => t.id === n)) return n;
@@ -279,7 +339,16 @@ export function resolveThemeId(val: string): string | null {
   return byLabel ? byLabel.id : null;
 }
 
-/** Look up a theme by id (resolving aliases); falls back to the default light theme. */
+/** The canonical value for `set theme = …`: a concrete theme id, or
+ *  SYSTEM_THEME for "system" (and its "auto" spelling). Null if unknown. */
+export function resolveThemeId(val: string): string | null {
+  const n = val.trim().toLowerCase();
+  if (n === SYSTEM_THEME || n === "auto") return SYSTEM_THEME;
+  return resolveConcreteThemeId(val);
+}
+
+/** Look up a concrete theme by id (resolving aliases); falls back to the default
+ *  light theme. It does not resolve "system": use effectiveTheme for a config. */
 export function themeById(id: string): Theme {
   const resolved = ALIASES[id] ?? id;
   return THEMES.find((t) => t.id === resolved) ?? THEMES[0];
@@ -287,3 +356,66 @@ export function themeById(id: string): Theme {
 
 /** The default theme id (today's Noteside light look). */
 export const DEFAULT_THEME = "noteside-light";
+
+/** `set theme = system` follows the OS light or dark setting
+ *  (prefers-color-scheme), painting `lightTheme` or `darkTheme`. */
+export const SYSTEM_THEME = "system";
+export const DEFAULT_LIGHT_THEME = "noteside-light";
+export const DEFAULT_DARK_THEME = "noteside-dark";
+
+/** The theme fields of a Config. */
+export interface ThemeChoice {
+  theme: string;
+  lightTheme: string;
+  darkTheme: string;
+}
+
+/** The concrete theme a config paints with. `prefersDark` is the OS setting,
+ *  which matters only when the config follows the system. */
+export function effectiveTheme(c: ThemeChoice, prefersDark: boolean): Theme {
+  if (c.theme !== SYSTEM_THEME) return themeById(c.theme);
+  return themeById(prefersDark ? c.darkTheme : c.lightTheme);
+}
+
+// ── the boot mirror ──────────────────────────────────────────────────────
+// localStorage["noteside:boot-theme"]: what index.html's head script paints
+// before the config store loads. A system config carries both slots' paint, and
+// the head script picks one by prefers-color-scheme; the top-level mode/vars are
+// the paint at write time, for a webview without matchMedia.
+export interface BootPaint {
+  id: string;
+  mode: "light" | "dark";
+  vars: Record<string, string>;
+}
+export interface BootMirror extends BootPaint {
+  light?: BootPaint;
+  dark?: BootPaint;
+}
+
+const bootPaint = (t: Theme): BootPaint => ({ id: t.id, mode: t.mode, vars: resolveThemeVars(t) });
+
+export function bootMirror(c: ThemeChoice, prefersDark: boolean): BootMirror {
+  const now = bootPaint(effectiveTheme(c, prefersDark));
+  if (c.theme !== SYSTEM_THEME) return now;
+  return {
+    ...now,
+    id: SYSTEM_THEME,
+    light: bootPaint(themeById(c.lightTheme)),
+    dark: bootPaint(themeById(c.darkTheme)),
+  };
+}
+
+/** The theme choice a stored mirror records, or null if it holds none. */
+export function choiceFromBootMirror(raw: unknown): ThemeChoice | null {
+  if (!raw || typeof raw !== "object") return null;
+  const m = raw as { id?: unknown; light?: { id?: unknown }; dark?: { id?: unknown } };
+  const theme = typeof m.id === "string" ? resolveThemeId(m.id) : null;
+  if (!theme) return null;
+  const slot = (p: { id?: unknown } | undefined, fallback: string) =>
+    (typeof p?.id === "string" && resolveConcreteThemeId(p.id)) || fallback;
+  return {
+    theme,
+    lightTheme: slot(m.light, DEFAULT_LIGHT_THEME),
+    darkTheme: slot(m.dark, DEFAULT_DARK_THEME),
+  };
+}

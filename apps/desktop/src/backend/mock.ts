@@ -5,14 +5,16 @@ import { NOTES } from "../data";
 import { slugifyTitle, stemMatchesSlug } from "../links";
 import { frontmatterEndLine } from "../markdown";
 import type { Config } from "../settings";
-import type {
-  Backend,
-  ContentHit,
-  FileHit,
-  GrepMode,
-  NoteDoc,
-  NoteMeta,
-  NotebookRef,
+import {
+  type Backend,
+  type ContentHit,
+  type DeleteOptions,
+  type FileHit,
+  type GrepMode,
+  type NoteDoc,
+  type NoteMeta,
+  type NotebookRef,
+  TrashUnavailableError,
 } from "./types";
 
 interface Rec {
@@ -27,7 +29,27 @@ interface Notebook {
   folders: Set<string>;
   lastOpened: number;
 }
-type Seed = { path: string; title: string; body: string; tag?: string };
+/** `updated` is the seed's relative age ("2h ago", "yesterday"), as data.ts writes it. */
+type Seed = { path: string; title: string; body: string; tag?: string; updated?: string };
+
+const MINUTE = 60_000;
+const AGE_UNIT: Record<string, number> = {
+  m: MINUTE,
+  h: 60 * MINUTE,
+  d: 24 * 60 * MINUTE,
+  w: 7 * 24 * 60 * MINUTE,
+};
+
+/** A seed's age in ms ("just now" → 0, "3d ago" → 3 days). Null when the
+ *  text isn't one of those shapes. */
+export function seedAge(updated: string | undefined): number | null {
+  if (updated === undefined) return null;
+  const t = updated.trim().toLowerCase();
+  if (t === "just now") return 0;
+  if (t === "yesterday") return AGE_UNIT.d;
+  const m = /^(\d+)\s*([mhdw]) ago$/.exec(t);
+  return m ? Number(m[1]) * AGE_UNIT[m[2]] : null;
+}
 
 /** "a/b/c" → ["a", "a/b", "a/b/c"]; "" → []. */
 function dirPrefixes(dir: string): string[] {
@@ -62,7 +84,10 @@ function seedRecs(notes: Seed[], baseTime: number): Map<string, Rec> {
         title: n.title,
         tags: n.tag ? [n.tag] : [],
         created: null,
-        updated: baseTime - i * 3_600_000,
+        // The seed's own age when it has one (so the sidebar's "3d ago"
+        // matches the demo copy), else one hour per position. Minus `i` ms so
+        // two seeds of the same age keep their array order.
+        updated: baseTime - (seedAge(n.updated) ?? i * 3_600_000) - i,
         pinned: false,
       },
       body: n.body,
@@ -88,6 +113,20 @@ const JOURNAL: Seed[] = [
     tag: "log",
   },
 ];
+
+// A notebook big enough to cross the sidebar's virtualization threshold, so
+// e2e can drive the windowed list. Seeded only when something opens it (it is
+// not in the recents list), so the switcher and the demo never show it.
+const LARGE = "/demo-large";
+function largeSeeds(): Seed[] {
+  const out: Seed[] = [];
+  for (let i = 1; i <= 150; i++) {
+    const n = String(i).padStart(3, "0");
+    const dir = i <= 10 ? "batch/" : "";
+    out.push({ path: `${dir}note-${n}.md`, title: `Note ${n}`, body: `# Note ${n}\n\nFiller.\n` });
+  }
+  return out;
+}
 
 const DEMO = "/demo-notebook";
 const NOW0 = Date.now();
@@ -132,6 +171,29 @@ function bump(path: string): void {
 }
 
 const LS = (k: string) => `noteside:${k}`;
+
+/** What the mock "moved to the trash", oldest first: note paths, and folder
+ *  dirs with a trailing slash. The demo has no real trash to restore from. */
+export const mockTrashed: string[] = [];
+
+/** e2e hook: localStorage `noteside:mock-trash-fails` = "1" makes every trash
+ *  move fail the way an unsupported volume does, so the permanent-delete
+ *  fallback can be driven without a real one. */
+function trashFails(): boolean {
+  try {
+    return localStorage.getItem(LS("mock-trash-fails")) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** The trash half of a mock delete. Throws (having removed nothing) when the
+ *  trash is "unavailable"; a permanent delete skips it. */
+function toTrash(item: string, opts: DeleteOptions | undefined): void {
+  if (opts?.permanent) return;
+  if (trashFails()) throw new TrashUnavailableError("this location has no trash");
+  mockTrashed.push(item);
+}
 
 function notebookName(path: string): string {
   const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
@@ -375,13 +437,9 @@ function contentSearch(query: string, mode: GrepMode): ContentHit[] {
   if (!needle) return [];
   const smart = /[A-Z]/.test(needle);
   let re: RegExp | null = null;
-  if (mode === "regex") {
-    try {
-      re = new RegExp(needle, smart ? "g" : "gi");
-    } catch {
-      return [];
-    }
-  }
+  // An invalid pattern throws (SyntaxError), as the Rust search_content
+  // rejects with the regex error, so the finder shows the same message either way.
+  if (mode === "regex") re = new RegExp(needle, smart ? "g" : "gi");
   const lc = needle.toLowerCase();
   const out: ContentHit[] = [];
   for (const r of recs.values()) {
@@ -432,7 +490,13 @@ export const mockBackend: Backend = {
   async openNotebook(path) {
     let nb = notebooks.get(path);
     if (!nb) {
-      nb = { recs: new Map(), frecency: new Map(), folders: new Set(), lastOpened: Date.now() };
+      const seeds = path === LARGE ? largeSeeds() : [];
+      nb = {
+        recs: seedRecs(seeds, Date.now()),
+        frecency: new Map(),
+        folders: seedFolders(seeds),
+        lastOpened: Date.now(),
+      };
       notebooks.set(path, nb);
     }
     current = path;
@@ -640,8 +704,11 @@ export const mockBackend: Backend = {
     // The in-memory demo holds only notes — no attachments to count.
     return { notes, otherFiles: 0, dirs };
   },
-  async deleteFolder(dir) {
+  async deleteFolder(dir, opts) {
     const prefix = `${dir}/`;
+    // Already gone: idempotent success, like Rust (never a trash prompt).
+    const exists = folders.has(dir) || [...recs.keys()].some((p) => p.startsWith(prefix));
+    if (exists) toTrash(prefix, opts);
     folders.delete(dir);
     for (const f of [...folders]) if (f.startsWith(prefix)) folders.delete(f);
     for (const p of [...recs.keys()]) {
@@ -722,7 +789,8 @@ export const mockBackend: Backend = {
     recs.set(path, { meta, body });
     return meta;
   },
-  async deleteNote(path) {
+  async deleteNote(path, opts) {
+    if (recs.has(path)) toTrash(path, opts);
     recs.delete(path);
     frecency.delete(path);
   },

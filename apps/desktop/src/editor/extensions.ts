@@ -10,8 +10,10 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Markdown } from "@tiptap/markdown";
 import { Marked, type marked } from "marked";
-import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
+import { Heading } from "@tiptap/extension-heading";
+import { ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { mathExtensions } from "./math";
+import { MathEditing } from "./math-editor";
 import { Chords, type ChordsOptions } from "./chords";
 import { HtmlBlock } from "./html-passthrough";
 import { FootnoteDefinition, FootnoteRef, RefDefinition } from "./source-blocks";
@@ -23,11 +25,15 @@ import { NsCodeBlock } from "./code-block";
 import { renderFencedCode } from "./code-fence";
 import { NsParagraph } from "./paragraph";
 import { ActiveBlock } from "./active-block";
+import { Placeholder } from "./placeholder";
 import { Find } from "./find";
 import { HoverHandle } from "./hover-handle";
 import { LinkClick } from "./link-click";
+import { MarkdownClipboard } from "./clipboard";
+import { FormatKeyShield } from "./format";
 import { SlashMenu } from "./slash-menu";
 import { TableToolbar } from "./table-toolbar";
+import { SelectionToolbar } from "./selection-toolbar";
 import { Vim, type VimOptions } from "./vim";
 import { installMarkdownEscapes } from "./markdown-escapes";
 import { NsCode, NsLink, installCodeFences } from "./inline-marks";
@@ -49,6 +55,10 @@ export interface ExtensionOpts {
   onOpenUrl?: (url: string) => void;
   /** May the `/` menu open right now? (vim: insert mode only.) */
   allowSlashMenu?: () => boolean;
+  /** May the selection toolbar show right now? (vim: insert mode only.) */
+  allowSelectionToolbar?: () => boolean;
+  /** Editor messages from the block menu and the turn-into picker. */
+  notify?: (msg: string) => void;
   /** The vim layer's options — present only when cfg.vimMode is on (the
    *  parent remounts on a vim-mode change via the editorKey suffix). */
   vim?: VimOptions | null;
@@ -86,6 +96,30 @@ const BoundOrderedList = OrderedList.extend({
     return out && !("mark" in out) ? fillEmptyItems(out) : out;
   },
 });
+/** An empty item saves as a bare marker (`-`, `1.`). The stock renderer wrote
+ *  `- `, and marked reads a list whose first line is `- ` as the text "- ",
+ *  so a list holding one empty bullet reopened as a paragraph (and saved next
+ *  time as `\- `). A bare marker parses as an empty item everywhere. */
+const EMPTY_ITEM_LINE = /^((?:[-*+]|[0-9]+[.)]))[ \t]+(?=\n|$)/;
+const stockListItemRender = ListItem.config.renderMarkdown!;
+const NsListItem = ListItem.extend({
+  renderMarkdown(node, h, ctx) {
+    const out = stockListItemRender.call(this, node, h, ctx);
+    return typeof out === "string" ? out.replace(EMPTY_ITEM_LINE, "$1") : out;
+  },
+});
+
+/** A heading is one line in markdown, so a hard break inside one saves as a
+ *  space. The stock renderer wrote the break (`# a  \nb`), which reopened as a
+ *  heading and a separate paragraph. */
+const stockHeadingRender = Heading.config.renderMarkdown!;
+const NsHeading = Heading.extend({
+  renderMarkdown(node, h, ctx) {
+    const out = stockHeadingRender.call(this, node, h, ctx);
+    return typeof out === "string" ? out.replace(/[ \t]*\\?\n[ \t]*/g, " ") : out;
+  },
+});
+
 const BoundTaskList = TaskList.extend({
   markdownTokenizer: boundTaskList(TaskList.config.markdownTokenizer!),
 });
@@ -120,13 +154,23 @@ export function markdownExtensions(opts?: {
       orderedList: false,
       // Re-added below with block-marker escapes on save (paragraph.ts).
       paragraph: false,
+      // Re-added below: an empty item saves as a bare marker (NsListItem).
+      listItem: false,
+      // Re-added below: a hard break saves as a space (NsHeading).
+      heading: false,
     }),
     NsParagraph,
+    NsListItem,
+    NsHeading,
     NsCode,
     NsLink.configure({
       openOnClick: false,
       autolink: true,
       linkOnPaste: true,
+      // Typing or pasting `[text](url)` becomes a link, the way it reads on
+      // disk. Off (the stock default), the syntax stayed literal text and
+      // saved escaped as `\[text\](url)`.
+      markdownLinks: true,
     }),
     ...(opts?.codeBlock === false ? [] : [FencedCodeBlock]),
     BoundOrderedList,
@@ -235,14 +279,28 @@ export function buildExtensions(opts: ExtensionOpts) {
       ...(opts.vim ? { undoRedo: { newGroupDelay: VIM_UNDO_GROUP_DELAY_MS } } : {}),
     }),
     NsCodeBlock,
+    MathEditing,
     StableViews,
     ActiveBlock,
+    Placeholder,
     Find,
     SlashMenu.configure({ allow: opts.allowSlashMenu ?? (() => true) }),
-    HoverHandle,
+    HoverHandle.configure({
+      dispatch: opts.chords.dispatch,
+      getOverrides: opts.chords.getOverrides,
+      notify: opts.notify ?? (() => {}),
+    }),
     TableToolbar.configure({ dispatch: opts.chords.dispatch }),
+    SelectionToolbar.configure({
+      dispatch: opts.chords.dispatch,
+      getOverrides: opts.chords.getOverrides,
+      allow: opts.allowSelectionToolbar ?? (() => true),
+      notify: opts.notify ?? (() => {}),
+    }),
     LinkClick.configure({ onOpenUrl: opts.onOpenUrl ?? (() => {}) }),
+    MarkdownClipboard,
     Chords.configure(opts.chords),
+    FormatKeyShield,
     tabKey(opts.getTabWidth),
     ...(opts.vim ? [Vim.configure(opts.vim)] : []),
   ];

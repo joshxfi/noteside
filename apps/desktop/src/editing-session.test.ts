@@ -459,6 +459,46 @@ describe("editingSession", () => {
     expect(notices).toContain("reloaded from disk");
   });
 
+  it("a landed autosave refreshes the buffer's title", async () => {
+    const { session } = makeSession({ "a.md": "# Untitled\n\n", "b.md": "# B\n" });
+    await session.open("a.md");
+    expect(session.getSnapshot().title).toBe("a"); // the fake's readNote titles by id
+    session.change("# Groceries\n\n");
+    await vi.advanceTimersByTimeAsync(800);
+    expect(session.getSnapshot().title).toBe("Groceries");
+    // a save that lands after a switch leaves the new buffer's title alone
+    session.change("# Milk\n\n");
+    const switched = session.open("b.md");
+    await vi.advanceTimersByTimeAsync(800);
+    await switched;
+    expect(session.getSnapshot().title).toBe("b");
+  });
+
+  it("fresh: a created note opens fresh once; the first edit spends it", async () => {
+    const { session } = makeSession({ "a.md": "# Untitled\n\n", "b.md": "B" });
+    await session.open("a.md", 0, { fresh: true });
+    expect(session.getSnapshot().fresh).toBe(true);
+    session.change("# Groceries\n\n");
+    expect(session.getSnapshot().fresh).toBe(false);
+    await session.open("a.md", 0, { fresh: true });
+    expect(session.getSnapshot().fresh).toBe(true);
+    await session.open("b.md");
+    expect(session.getSnapshot().fresh).toBe(false);
+  });
+
+  it("fresh: a reload from disk or the config overlay clears it", async () => {
+    const { session, bodies } = makeSession({ "a.md": "# Untitled\n\n" });
+    await session.open("a.md", 0, { fresh: true });
+    bodies.set("a.md", "# From elsewhere\n");
+    await session.reconcile();
+    expect(session.getSnapshot().fresh).toBe(false);
+    await session.open("a.md", 0, { fresh: true });
+    session.openConfig("x");
+    expect(session.getSnapshot().fresh).toBe(false);
+    await session.quit();
+    expect(session.getSnapshot().fresh).toBe(false);
+  });
+
   // Every mutating App op fences its UI patch on the notebook generation; the
   // watcher path had no fence, so a listNotes() resolving just after a notebook
   // switch planted the OLD notebook's rows into the new one. The nav token can't
@@ -534,6 +574,16 @@ describe("editingSession", () => {
     await session.reconcile();
     expect(session.getSnapshot().status).toBe("empty");
     expect(notesChanged.at(-1)).toEqual([]); // sidebar list refreshed too
+    expect(session.getSnapshot().lastNoteId).toBe(null); // no dead "reopen" target
+  });
+
+  it("close() then forgetNote() drops a deleted note's reopen target", async () => {
+    const { session } = makeSession({ "a.md": "A" });
+    await session.open("a.md");
+    session.close();
+    expect(session.getSnapshot().lastNoteId).toBe("a.md");
+    session.forgetNote("a.md");
+    expect(session.getSnapshot().lastNoteId).toBe(null);
   });
 
   it("C6: open() failure leaves the prior buffer intact and notifies", async () => {

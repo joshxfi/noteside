@@ -3,8 +3,11 @@ import {
   type Config,
   CONFIG_DEFAULTS,
   isFirstLaunch,
+  LINE_WIDTH_FULL,
+  lineWidthCss,
   parseConfig,
   serializeConfig,
+  stepLineWidth,
   unrecognizedDirectives,
 } from "./settings";
 
@@ -17,10 +20,14 @@ describe("config serialize/parse round-trip", () => {
   it("round-trips a fully customized config", () => {
     const cfg: Config = {
       theme: "catppuccin-mocha",
+      lightTheme: "github-light",
+      darkTheme: "nord",
       editorFont: "spectral",
       fontSize: 22,
       lineHeight: 1.9,
+      lineWidth: 920,
       tabWidth: 4,
+      spellcheck: false,
       uiScale: 1.2,
       sidebarWidth: 320,
       relativeNumbers: true,
@@ -43,6 +50,110 @@ describe("config serialize/parse round-trip", () => {
       relativeNumbers: CONFIG_DEFAULTS.relativeNumbers,
       cursor: CONFIG_DEFAULTS.cursor,
       cursorBlink: CONFIG_DEFAULTS.cursorBlink,
+    });
+  });
+
+  describe("system theme", () => {
+    it("round-trips theme = system with both slots", () => {
+      const cfg: Config = {
+        ...CONFIG_DEFAULTS,
+        theme: "system",
+        lightTheme: "rose-pine-dawn",
+        darkTheme: "kanagawa",
+      };
+      const text = serializeConfig(cfg);
+      expect(text).toMatch(/^set theme\s*=\s*system$/m);
+      expect(text).toMatch(/^set light-theme\s*=\s*rose-pine-dawn$/m);
+      expect(text).toMatch(/^set dark-theme\s*=\s*kanagawa$/m);
+      expect(parseConfig(text, CONFIG_DEFAULTS)).toEqual(cfg);
+      expect(serializeConfig(parseConfig(text, CONFIG_DEFAULTS))).toBe(text);
+    });
+
+    it("accepts labels and aliases in the slots, and auto for system", () => {
+      const c = parseConfig(
+        "set theme = auto\nset light-theme = GitHub Light\nset dark-theme = dark",
+        CONFIG_DEFAULTS,
+      );
+      expect(c.theme).toBe("system");
+      expect(c.lightTheme).toBe("github-light");
+      expect(c.darkTheme).toBe("noteside-dark");
+      expect(c.extraLines).toEqual([]);
+    });
+
+    it("keeps a slot it can't resolve as written, and never stores system in one", () => {
+      const c = parseConfig(
+        "set light-theme = system\nset dark-theme = no-such-theme",
+        CONFIG_DEFAULTS,
+      );
+      expect(c.lightTheme).toBe(CONFIG_DEFAULTS.lightTheme);
+      expect(c.darkTheme).toBe(CONFIG_DEFAULTS.darkTheme);
+      expect(unrecognizedDirectives(c)).toEqual([
+        "set light-theme = system",
+        "set dark-theme = no-such-theme",
+      ]);
+    });
+
+    it("reads a config written before the slots existed with the default slots", () => {
+      const c = parseConfig("set theme = dracula", CONFIG_DEFAULTS);
+      expect(c.theme).toBe("dracula");
+      expect(c.lightTheme).toBe("noteside-light");
+      expect(c.darkTheme).toBe("noteside-dark");
+    });
+  });
+
+  describe("line width", () => {
+    it("defaults to the column's old 760px and round-trips px and full", () => {
+      expect(CONFIG_DEFAULTS.lineWidth).toBe(760);
+      expect(serializeConfig(CONFIG_DEFAULTS)).toMatch(/^set line-width\s*=\s*760$/m);
+      for (const lineWidth of [560, 1040, LINE_WIDTH_FULL]) {
+        const text = serializeConfig({ ...CONFIG_DEFAULTS, lineWidth });
+        expect(parseConfig(text, CONFIG_DEFAULTS).lineWidth).toBe(lineWidth);
+        expect(serializeConfig(parseConfig(text, CONFIG_DEFAULTS))).toBe(text);
+      }
+      expect(serializeConfig({ ...CONFIG_DEFAULTS, lineWidth: LINE_WIDTH_FULL })).toMatch(
+        /^set line-width\s*=\s*full$/m,
+      );
+    });
+
+    it("clamps numbers, takes px and the full spellings, keeps junk as written", () => {
+      const w = (line: string) => parseConfig(line, CONFIG_DEFAULTS).lineWidth;
+      expect(w("set line-width = 900px")).toBe(900);
+      expect(w("set line-width = 9000")).toBe(1200);
+      expect(w("set line-width = 0")).toBe(560);
+      expect(w("set line-width = none")).toBe(LINE_WIDTH_FULL);
+      expect(w("set editor-width = 100%")).toBe(LINE_WIDTH_FULL);
+      const bad = parseConfig("set line-width = wide", CONFIG_DEFAULTS);
+      expect(bad.lineWidth).toBe(760);
+      expect(unrecognizedDirectives(bad)).toEqual(["set line-width = wide"]);
+    });
+
+    it("steps by 40px with full past the widest step", () => {
+      expect(stepLineWidth(760, 1)).toBe(800);
+      expect(stepLineWidth(760, -1)).toBe(720);
+      expect(stepLineWidth(560, -1)).toBe(560);
+      expect(stepLineWidth(1200, 1)).toBe(LINE_WIDTH_FULL);
+      expect(stepLineWidth(LINE_WIDTH_FULL, 1)).toBe(LINE_WIDTH_FULL);
+      expect(stepLineWidth(LINE_WIDTH_FULL, -1)).toBe(1200);
+      expect(lineWidthCss(LINE_WIDTH_FULL)).toBe("none");
+      expect(lineWidthCss(760)).toBe("760px");
+    });
+  });
+
+  describe("spellcheck", () => {
+    it("defaults on and round-trips off", () => {
+      expect(serializeConfig(CONFIG_DEFAULTS)).toMatch(/^set spellcheck\s*=\s*on$/m);
+      const off = serializeConfig({ ...CONFIG_DEFAULTS, spellcheck: false });
+      expect(off).toMatch(/^set spellcheck\s*=\s*off$/m);
+      expect(parseConfig(off, CONFIG_DEFAULTS).spellcheck).toBe(false);
+      expect(serializeConfig(parseConfig(off, CONFIG_DEFAULTS))).toBe(off);
+    });
+
+    it("accepts the other spellings and keeps a bad value as written", () => {
+      expect(parseConfig("set spell = no", CONFIG_DEFAULTS).spellcheck).toBe(false);
+      expect(parseConfig("set spell-check = yes", CONFIG_DEFAULTS).spellcheck).toBe(true);
+      const bad = parseConfig("set spellcheck = sometimes", CONFIG_DEFAULTS);
+      expect(bad.spellcheck).toBe(true);
+      expect(unrecognizedDirectives(bad)).toEqual(["set spellcheck = sometimes"]);
     });
   });
 
@@ -148,7 +259,40 @@ describe("config serialize/parse round-trip", () => {
       let text = serializeConfig(CONFIG_DEFAULTS);
       for (let i = 0; i < 3; i++) text = serializeConfig(parseConfig(text, CONFIG_DEFAULTS));
       expect(parseConfig(text, CONFIG_DEFAULTS).extraLines).toEqual([]);
-      expect(text.match(/Noteside configuration/g)).toHaveLength(1);
+      expect(text.match(/Noteside settings as text/g)).toHaveLength(1);
+    });
+
+    // Hardcoded, not read from the constants: these are the exact lines an older
+    // build wrote, and they must keep reading as ours after the copy changed.
+    it("recognizes the header an older version wrote and replaces it", () => {
+      const old = [
+        '" ~/.notesiderc — Noteside configuration',
+        '" Edit any line and :w to apply. The Settings panel writes here too.',
+        "",
+        "set vim          = on",
+        '" imap jj <Esc>          (no insert-mode escape mapping set)',
+        '" nmap <Space>w :w<CR>   (custom key mappings go here)',
+        '" bind Ctrl-j find       (rebind a chord; bind none <cmd> to unbind)',
+        "",
+      ].join("\n");
+      const parsed = parseConfig(old, CONFIG_DEFAULTS);
+      expect(parsed.vimMode).toBe(true);
+      expect(parsed.extraLines).toEqual([]);
+      const once = serializeConfig(parsed);
+      expect(once).not.toContain("Noteside configuration");
+      expect(once).not.toContain(":w to apply");
+      expect(once).not.toContain("custom key mappings go here");
+      expect(once.match(/Noteside settings as text/g)).toHaveLength(1);
+      expect(serializeConfig(parseConfig(once, CONFIG_DEFAULTS))).toBe(once);
+    });
+
+    it("says map lines are kept but not applied, only when there are some", () => {
+      expect(serializeConfig(CONFIG_DEFAULTS)).not.toContain("not applied");
+      const withMaps = serializeConfig({ ...CONFIG_DEFAULTS, keymaps: ["nmap <Space>w :w<CR>"] });
+      expect(withMaps).toContain("not applied");
+      const reparsed = parseConfig(withMaps, CONFIG_DEFAULTS);
+      expect(reparsed.extraLines).toEqual([]);
+      expect(serializeConfig(reparsed)).toBe(withMaps);
     });
 
     it("stops keeping a line once Noteside learns to parse it", () => {

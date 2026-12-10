@@ -29,6 +29,10 @@ export const NsCode = Code.extend({
   // Below the default 100 of bold/italic/strike (link is 1000): the
   // serializer opens marks in extension order, so code opens last — innermost.
   priority: 90,
+  // Inline code is never prose, whatever the spellcheck setting.
+  addOptions() {
+    return { ...this.parent!(), HTMLAttributes: { spellcheck: "false" } };
+  },
   renderMarkdown(node, h) {
     if (!node.content) return "";
     const fence = (node.attrs?.[FENCE] as string | undefined) ?? "`";
@@ -103,8 +107,8 @@ export function installCodeFences(): void {
 
 /** A link destination the parser reads back as the same href: the bare href
  *  when CommonMark allows it, else the `<…>` form — needed for a space or tab,
- *  or for parentheses that don't balance (a `)` with no open `(` before it
- *  counts). A newline fits neither form, so it is percent-encoded first. */
+ *  a leading `<`, or parentheses that don't balance (a `)` with no open `(`
+ *  before it counts). A newline fits neither form, so it is percent-encoded first. */
 export function linkDestination(rawHref: string): string {
   const href = rawHref.replace(/\n/g, "%0A");
   let depth = 0;
@@ -117,7 +121,8 @@ export function linkDestination(rawHref: string): string {
     }
   }
   if (depth !== 0) unbalanced = true;
-  if (!unbalanced && !/[ \t]/.test(href)) return href;
+  // A bare destination may not open with `<`: it would read as the `<…>` form.
+  if (!unbalanced && !/[ \t]/.test(href) && !href.startsWith("<")) return href;
   return `<${href.replace(/[<>\\]/g, "\\$&")}>`;
 }
 
@@ -141,6 +146,9 @@ export const NsLink = Link.extend({
     const title = (node.attrs?.title as string | null | undefined) ?? "";
     const text = h.renderChildren(node);
     const dest = linkDestination(href);
-    return title ? `[${text}](${dest} "${title}")` : `[${text}](${dest})`;
+    // A typed `[t](url 'say "hi"')` gives a title holding `"`; escape it (and
+    // the backslash) so the double-quoted form reads back the same title.
+    const quoted = title.replace(/["\\]/g, "\\$&");
+    return title ? `[${text}](${dest} "${quoted}")` : `[${text}](${dest})`;
   },
 });

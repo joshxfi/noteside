@@ -10,6 +10,11 @@ pub enum AppError {
     Regex(#[from] regex::Error),
     #[error("no notebook is open")]
     NoNotebook,
+    /// The OS trash refused the item (no trash on the volume, a network share).
+    /// Nothing was removed. The frontend matches the "trash unavailable:"
+    /// prefix and offers a permanent delete instead.
+    #[error("trash unavailable: {0}")]
+    TrashUnavailable(String),
     #[error("{0}")]
     Msg(String),
 }

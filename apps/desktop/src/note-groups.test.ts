@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { NoteMeta } from "./backend/types";
 import {
+  adjacentSurvivor,
   allDirs,
   buildSidebarRows,
   folderDeleteSummary,
+  initialCursor,
   insertMeta,
   metaOrder,
   noteDir,
+  recoverCursor,
   relTime,
   rewritePrefix,
+  rowIndexOf,
+  rowLabel,
   sameMetaList,
+  sidebarRowDomId,
+  sidebarRowKey,
+  stepRow,
   stepVisibleNote,
+  treeKey,
+  typeAheadMatch,
   visibleNoteIds,
 } from "./note-groups";
 
@@ -237,6 +247,45 @@ describe("stepVisibleNote", () => {
   });
 });
 
+describe("adjacentSurvivor", () => {
+  const notes = sorted([
+    meta("welcome.md", { updated: 50 }),
+    meta("keymap.md", { updated: 40 }),
+    meta("work/a.md", { updated: 90 }),
+    meta("work/b.md", { updated: 80 }),
+    meta("work-old/c.md", { updated: 70 }),
+    meta("work/projects/d.md", { updated: 60 }),
+  ]);
+  // visual order: [work] a, b · [work-old] c · [work/projects] d · --- · welcome, keymap
+  const rows = buildSidebarRows(notes, [], new Set());
+  const only = (id: string) => (x: string) => x === id;
+
+  it("opens the next visible note, else the previous one", () => {
+    expect(adjacentSurvivor(rows, "work/a.md", only("work/a.md"))).toBe("work/b.md");
+    expect(adjacentSurvivor(rows, "keymap.md", only("keymap.md"))).toBe("welcome.md");
+    expect(adjacentSurvivor(rows, "work/projects/d.md", only("work/projects/d.md"))).toBe(
+      "welcome.md",
+    );
+  });
+
+  it("skips every note a folder delete takes, even when they are not contiguous", () => {
+    const inWork = (id: string) => id.startsWith("work/");
+    // work-old survives between work and work/projects
+    expect(adjacentSurvivor(rows, "work/b.md", inWork)).toBe("work-old/c.md");
+    expect(adjacentSurvivor(rows, "work/projects/d.md", inWork)).toBe("welcome.md");
+  });
+
+  it("counts from the collapsed header hiding the active note", () => {
+    const collapsed = buildSidebarRows(notes, [], new Set(["work"]));
+    expect(adjacentSurvivor(collapsed, "work/a.md", only("work/a.md"))).toBe("work-old/c.md");
+  });
+
+  it("is null when no visible note survives", () => {
+    const one = buildSidebarRows([meta("a.md")], [], new Set());
+    expect(adjacentSurvivor(one, "a.md", only("a.md"))).toBeNull();
+  });
+});
+
 describe("rewritePrefix", () => {
   it("rewrites the dir itself and its descendants only", () => {
     expect(rewritePrefix("work", "work", "archive")).toBe("archive");
@@ -257,5 +306,135 @@ describe("folderDeleteSummary", () => {
 
   it("is empty for an empty folder, so the dialog can say so", () => {
     expect(folderDeleteSummary({ notes: 0, otherFiles: 0, dirs: 0 })).toBe("");
+  });
+});
+
+describe("sidebar tree keys", () => {
+  const notes = sorted([
+    meta("welcome.md", { updated: 50 }),
+    meta("keymap.md", { updated: 40, pinned: true }),
+    meta("journal/morning.md", { updated: 90 }),
+    meta("journal/night.md", { updated: 95, pinned: true }),
+    meta("work/projects/roadmap.md", { updated: 10 }),
+  ]);
+  // 0 [journal] · 1 night · 2 morning · 3 [work] · 4 [work/projects] · 5 roadmap
+  // · 6 divider · 7 keymap · 8 welcome
+  const rows = buildSidebarRows(notes, [], new Set());
+  const key = (
+    k: string,
+    mods: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {},
+  ) => ({
+    key: k,
+    ...mods,
+  });
+
+  it("row keys are unique across kinds and map to valid IDREFs", () => {
+    const keys = rows.map(sidebarRowKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys[0]).toBe("d:journal");
+    expect(keys[1]).toBe("journal/night.md");
+    expect(sidebarRowDomId("my note.md")).not.toMatch(/\s/);
+    expect(rowIndexOf(rows, "keymap.md")).toBe(7);
+    expect(rowIndexOf(rows, null)).toBe(-1);
+  });
+
+  it("arrows, Home, End and paging move the cursor and skip the divider", () => {
+    expect(treeKey(rows, 0, key("ArrowDown"), 10)).toEqual({ kind: "cursor", index: 1 });
+    expect(treeKey(rows, 5, key("ArrowDown"), 10)).toEqual({ kind: "cursor", index: 7 });
+    expect(treeKey(rows, 7, key("ArrowUp"), 10)).toEqual({ kind: "cursor", index: 5 });
+    expect(treeKey(rows, 8, key("ArrowDown"), 10)).toBeNull(); // clamped at the end
+    expect(treeKey(rows, 0, key("ArrowUp"), 10)).toBeNull();
+    expect(treeKey(rows, 4, key("Home"), 10)).toEqual({ kind: "cursor", index: 0 });
+    expect(treeKey(rows, 4, key("End"), 10)).toEqual({ kind: "cursor", index: 8 });
+    expect(treeKey(rows, 0, key("PageDown"), 3)).toEqual({ kind: "cursor", index: 3 });
+    expect(treeKey(rows, 0, key("PageDown"), 100)).toEqual({ kind: "cursor", index: 8 });
+    expect(treeKey(rows, 8, key("PageUp"), 3)).toEqual({ kind: "cursor", index: 4 });
+    // No cursor yet: the first arrow lands on the first row.
+    expect(treeKey(rows, -1, key("ArrowDown"), 10)).toEqual({ kind: "cursor", index: 0 });
+  });
+
+  it("right and left expand, collapse and walk between a header and its notes", () => {
+    expect(treeKey(rows, 0, key("ArrowRight"), 10)).toEqual({ kind: "cursor", index: 1 });
+    expect(treeKey(rows, 0, key("ArrowLeft"), 10)).toEqual({ kind: "toggle", dir: "journal" });
+    expect(treeKey(rows, 2, key("ArrowLeft"), 10)).toEqual({ kind: "cursor", index: 0 });
+    expect(treeKey(rows, 3, key("ArrowRight"), 10)).toBeNull(); // open, but no notes of its own
+    expect(treeKey(rows, 7, key("ArrowLeft"), 10)).toBeNull(); // a root note has no header
+    expect(treeKey(rows, 7, key("ArrowRight"), 10)).toBeNull();
+    const folded = buildSidebarRows(notes, [], new Set(["journal"]));
+    expect(treeKey(folded, 0, key("ArrowRight"), 10)).toEqual({ kind: "toggle", dir: "journal" });
+    expect(treeKey(folded, 0, key("ArrowLeft"), 10)).toBeNull();
+  });
+
+  it("Enter opens and leaves, Space opens and stays, both toggle a header", () => {
+    expect(treeKey(rows, 1, key("Enter"), 10)).toEqual({
+      kind: "open",
+      id: "journal/night.md",
+      stay: false,
+    });
+    expect(treeKey(rows, 1, key(" "), 10)).toEqual({
+      kind: "open",
+      id: "journal/night.md",
+      stay: true,
+    });
+    expect(treeKey(rows, 0, key("Enter"), 10)).toEqual({ kind: "toggle", dir: "journal" });
+    expect(treeKey(rows, 0, key(" "), 10)).toEqual({ kind: "toggle", dir: "journal" });
+  });
+
+  it("F2 renames, Delete and Mod-Backspace delete, Esc leaves, chords pass through", () => {
+    expect(treeKey(rows, 7, key("F2"), 10)).toEqual({ kind: "rename", row: rows[7] });
+    expect(treeKey(rows, 0, key("F2"), 10)).toEqual({ kind: "rename", row: rows[0] });
+    expect(treeKey(rows, 7, key("Delete"), 10)).toEqual({ kind: "delete", row: rows[7] });
+    // a plain Backspace also corrects a type-ahead, so it never deletes
+    expect(treeKey(rows, 0, key("Backspace"), 10)).toBeNull();
+    expect(treeKey(rows, 0, key("Backspace", { metaKey: true }), 10)).toEqual({
+      kind: "delete",
+      row: rows[0],
+    });
+    expect(treeKey(rows, 0, key("Backspace", { ctrlKey: true }), 10)).toEqual({
+      kind: "delete",
+      row: rows[0],
+    });
+    expect(treeKey(rows, 7, key("Escape"), 10)).toEqual({ kind: "leave" });
+    expect(treeKey(rows, 7, key("ArrowDown", { ctrlKey: true }), 10)).toBeNull();
+    expect(treeKey(rows, 7, key("F10", { shiftKey: true }), 10)).toBeNull(); // the menu key
+    expect(treeKey(rows, 7, key("x"), 10)).toBeNull();
+    expect(treeKey([], -1, key("ArrowDown"), 10)).toBeNull();
+  });
+
+  it("type-ahead finds the next label by prefix and wraps", () => {
+    expect(typeAheadMatch(rows, 0, "w")).toBe(3); // [work], after the cursor
+    expect(typeAheadMatch(rows, 3, "w")).toBe(4); // the next "w": [work/projects]
+    // (this fixture titles a note by its path, so roadmap reads "work/…")
+    expect(typeAheadMatch(rows, 4, "w")).toBe(5);
+    expect(typeAheadMatch(rows, 5, "w")).toBe(8); // welcome
+    expect(typeAheadMatch(rows, 8, "w")).toBe(3); // wraps
+    expect(typeAheadMatch(rows, 8, "wel")).toBe(8); // a longer query may stay put
+    expect(typeAheadMatch(rows, 0, "KEY")).toBe(7);
+    expect(typeAheadMatch(rows, 0, "zzz")).toBe(-1);
+    expect(rowLabel(rows[6])).toBe("");
+  });
+
+  it("the first focus lands on the open note, its folded header, or the top", () => {
+    expect(initialCursor(rows, "journal/morning.md")).toBe(2);
+    const folded = buildSidebarRows(notes, [], new Set(["journal"]));
+    expect(initialCursor(folded, "journal/morning.md")).toBe(0);
+    expect(initialCursor(rows, null)).toBe(0);
+    expect(initialCursor([], null)).toBe(-1);
+  });
+
+  it("a cursor whose row vanished moves to its folded header or the nearest row", () => {
+    const folded = buildSidebarRows(notes, [], new Set(["journal"]));
+    expect(recoverCursor(folded, "journal/morning.md", 2)).toBe(0);
+    const gone = buildSidebarRows(
+      notes.filter((n) => n.id !== "keymap.md"),
+      [],
+      new Set(),
+    );
+    expect(recoverCursor(gone, "keymap.md", 7)).toBe(7); // welcome took its place
+    expect(recoverCursor(gone, "keymap.md", 6)).toBe(7); // never the divider
+    expect(recoverCursor(gone, "keymap.md", 50)).toBe(7); // clamped to the end
+    expect(recoverCursor(rows, "d:journal", 0)).toBe(0); // still there
+    expect(recoverCursor([], "keymap.md", 3)).toBe(-1);
+    expect(stepRow(rows, 6, 1)).toBe(7);
   });
 });

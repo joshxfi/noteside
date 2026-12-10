@@ -24,6 +24,7 @@ test.describe("caret", () => {
     await page.locator(".av-cm .tiptap").click();
     await expect(page.locator(".av-editor")).not.toHaveAttribute("data-vim-mode");
     await expect(page.locator(".av-vim-caret, .av-vim-caret-blank")).toHaveCount(0);
-    await expect(page.locator(".av-mode")).toHaveText("TEXT");
+    // one mode without vim, so no mode label at all
+    await expect(page.locator(".av-mode")).toHaveCount(0);
   });
 });

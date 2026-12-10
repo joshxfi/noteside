@@ -2,7 +2,13 @@
 // The SettingsPanel component lives in components/settings-panel.tsx and consumes
 // the metadata + helpers exported here. The full color palette is owned by the
 // theme (themes.ts) — there is no separate accent knob.
-import { DEFAULT_THEME, resolveThemeId } from "./themes";
+import {
+  DEFAULT_DARK_THEME,
+  DEFAULT_LIGHT_THEME,
+  DEFAULT_THEME,
+  resolveConcreteThemeId,
+  resolveThemeId,
+} from "./themes";
 import { isSafeChord } from "./shortcut";
 
 export interface FontOption {
@@ -13,13 +19,23 @@ export interface FontOption {
 }
 
 export interface Config {
-  /** A theme id from themes.ts (e.g. "noteside-dark", "catppuccin-mocha"). */
+  /** A theme id from themes.ts (e.g. "noteside-dark", "catppuccin-mocha"), or
+   *  "system" to follow the OS light or dark setting. */
   theme: string;
+  /** The theme "system" paints while the OS is light. Always a concrete id. */
+  lightTheme: string;
+  /** The theme "system" paints while the OS is dark. Always a concrete id. */
+  darkTheme: string;
   editorFont: string;
   fontSize: number;
   lineHeight: number;
+  /** The editor column's max width in px, padding included; LINE_WIDTH_FULL
+   *  (0) fills the window. */
+  lineWidth: number;
   /** Indent width in spaces `Tab` inserts, and the code-block indent step. */
   tabWidth: number;
+  /** The browser's spellcheck on note text. Code and the config buffer never get it. */
+  spellcheck: boolean;
   /** Interface-size multiplier — scales the UI chrome (not the editor). */
   uiScale: number;
   /** Sidebar width in px (drag the sidebar edge; double-click resets). */
@@ -77,10 +93,14 @@ export const ESC_PRESETS = [{ label: "Esc", value: "" }];
 
 export const CONFIG_DEFAULTS: Config = {
   theme: DEFAULT_THEME,
+  lightTheme: DEFAULT_LIGHT_THEME,
+  darkTheme: DEFAULT_DARK_THEME,
   editorFont: "newsreader",
   fontSize: 19,
   lineHeight: 1.75,
+  lineWidth: 760, // the column's long-standing max-width, so nothing moves by default
   tabWidth: 2, // the long-standing indent step — unchanged for existing users
+  spellcheck: true, // the contenteditable default the editor always had
   uiScale: 1,
   sidebarWidth: 250,
   relativeNumbers: false,
@@ -101,6 +121,27 @@ export const CONFIG_DEFAULTS: Config = {
 export const TAB_WIDTH_MIN = 1;
 export const TAB_WIDTH_MAX = 8;
 
+// Line width: px steps on a grid the 760 default sits on, then "full" past the
+// widest step. 0 is full rather than a huge number so the CSS can say `none`.
+export const LINE_WIDTH_FULL = 0;
+export const LINE_WIDTH_MIN = 560;
+export const LINE_WIDTH_MAX = 1200;
+export const LINE_WIDTH_STEP = 40;
+/** A stored or typed width brought into range (full stays full). */
+export const clampLineWidth = (w: number): number =>
+  w === LINE_WIDTH_FULL
+    ? LINE_WIDTH_FULL
+    : Math.round(Math.max(LINE_WIDTH_MIN, Math.min(LINE_WIDTH_MAX, w)));
+/** One stepper press: a step of 40px, with full past the widest step. */
+export function stepLineWidth(w: number, d: number): number {
+  if (w === LINE_WIDTH_FULL) return d < 0 ? LINE_WIDTH_MAX : LINE_WIDTH_FULL;
+  const next = w + d * LINE_WIDTH_STEP;
+  return next > LINE_WIDTH_MAX ? LINE_WIDTH_FULL : clampLineWidth(next);
+}
+export const lineWidthLabel = (w: number): string => (w === LINE_WIDTH_FULL ? "full" : `${w}px`);
+/** The --editor-width value: the column's max-width. */
+export const lineWidthCss = (w: number): string => (w === LINE_WIDTH_FULL ? "none" : `${w}px`);
+
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 420;
 export const clampSidebarWidth = (w: number): number =>
@@ -111,8 +152,11 @@ export const clampSidebarWidth = (w: number): number =>
 // typed (preserved via extraLines) — one source, so the two can't drift and
 // reopening the buffer can never duplicate a header.
 const C = {
-  header: '" ~/.notesiderc — Noteside configuration',
-  howto: '" Edit any line and :w to apply. The Settings panel writes here too.',
+  header: '" Noteside settings as text, kept by the app. ~/.notesiderc is not a file on disk.',
+  // The config buffer is a plain textarea with no ex bar, so :w does nothing
+  // there. One static line names both platforms' save keys.
+  howto: '" Change a value, then press ⌘S or Ctrl+S to apply.',
+  panel: '" The Settings panel edits these same values.',
   appearance: '" appearance',
   typography: '" typography',
   cursor: '" cursor',
@@ -120,11 +164,21 @@ const C = {
   updates: '" updates',
   keys: '" keys',
   noEsc: '" imap jj <Esc>          (no insert-mode escape mapping set)',
-  noMaps: '" nmap <Space>w :w<CR>   (custom key mappings go here)',
+  // Printed above any vim map lines the user typed. Nothing is printed when there
+  // are none: an example line here invited maps that then warned on every save.
+  mapsKept: '" vim map lines are kept as written but not applied',
   noBinds: '" bind Ctrl-j find       (use Cmd/Ctrl/Alt or an F-key; bind none <cmd> to unbind)',
   extras: '" kept as written — Noteside does not recognize these lines',
 } as const;
-const GENERATED_COMMENTS: ReadonlySet<string> = new Set(Object.values(C));
+// Lines older versions generated. A buffer written by one of them must still read
+// as ours, or the old header would land in extraLines beside the new one.
+const LEGACY_COMMENTS = [
+  '" ~/.notesiderc — Noteside configuration',
+  '" Edit any line and :w to apply. The Settings panel writes here too.',
+  '" nmap <Space>w :w<CR>   (custom key mappings go here)',
+  '" bind Ctrl-j find       (rebind a chord; bind none <cmd> to unbind)',
+] as const;
+const GENERATED_COMMENTS: ReadonlySet<string> = new Set([...Object.values(C), ...LEGACY_COMMENTS]);
 
 const byId = <T extends { id: string }>(list: T[], id: string): T =>
   list.find((x) => x.id === id) || list[0];
@@ -137,15 +191,19 @@ export function serializeConfig(c: Config): string {
   const L: string[] = [];
   L.push(C.header);
   L.push(C.howto);
+  L.push(C.panel);
   L.push("");
   L.push(C.appearance);
   L.push(`set theme        = ${c.theme}`);
+  L.push(`set light-theme  = ${c.lightTheme}`);
+  L.push(`set dark-theme   = ${c.darkTheme}`);
   L.push(`set sidebar-width = ${c.sidebarWidth}`);
   L.push("");
   L.push(C.typography);
   L.push(`set editor-font  = ${eLabel}`);
   L.push(`set font-size    = ${c.fontSize}`);
   L.push(`set line-height  = ${c.lineHeight}`);
+  L.push(`set line-width   = ${c.lineWidth === LINE_WIDTH_FULL ? "full" : c.lineWidth}`);
   L.push(`set tab-width    = ${c.tabWidth}`);
   L.push(`set ui-scale     = ${Math.round(c.uiScale * 100)}%`);
   L.push("");
@@ -154,6 +212,9 @@ export function serializeConfig(c: Config): string {
   // vim block decoration): parseConfig still understands every spelling so old
   // configs never error, but the keys are no longer emitted. C.cursor stays in
   // the constants so an old buffer's header is recognized as ours, not kept.
+  L.push(C.editor);
+  L.push(`set spellcheck   = ${c.spellcheck ? "on" : "off"}`);
+  L.push("");
   L.push(C.updates);
   L.push(`set auto-update  = ${c.autoUpdateCheck ? "on" : "off"}`);
   L.push("");
@@ -161,8 +222,10 @@ export function serializeConfig(c: Config): string {
   L.push(`set vim          = ${c.vimMode ? "on" : "off"}`);
   if (c.escMap) L.push(`imap ${c.escMap} <Esc>`);
   else L.push(C.noEsc);
-  if (c.keymaps.length) for (const km of c.keymaps) L.push(km);
-  else L.push(C.noMaps);
+  if (c.keymaps.length) {
+    L.push(C.mapsKept);
+    for (const km of c.keymaps) L.push(km);
+  }
   const binds = Object.entries(c.chords).filter(([, chord]) => !chord || isSafeChord(chord));
   if (binds.length) for (const [id, chord] of binds) L.push(`bind ${chord || "none"} ${id}`);
   else L.push(C.noBinds);
@@ -231,6 +294,11 @@ export function parseConfig(text: string, base: Config): Config {
         else if (/dark/i.test(val)) c.theme = "noteside-dark";
         else if (/light/i.test(val)) c.theme = "noteside-light";
         else known = false;
+      } else if (key === "light-theme" || key === "dark-theme") {
+        // A slot needs a real theme: "system" here would follow itself.
+        const id = resolveConcreteThemeId(val);
+        if (id) c[key === "light-theme" ? "lightTheme" : "darkTheme"] = id;
+        else known = false;
       } else if (key === "editor-font") {
         const id = matchFont(EDITOR_FONTS, val);
         if (id) c.editorFont = id;
@@ -242,6 +310,15 @@ export function parseConfig(text: string, base: Config): Config {
       } else if (key === "line-height") {
         const v = parseFloat(val);
         if (!isNaN(v)) c.lineHeight = Math.max(1.4, Math.min(2.1, Math.round(v * 100) / 100));
+        else known = false;
+      } else if (key === "line-width" || key === "linewidth" || key === "editor-width") {
+        // "full" (or none/max/100%) fills the window; otherwise px, "px" optional.
+        const v = /^(full|none|max|100%)$/i.test(val)
+          ? LINE_WIDTH_FULL
+          : /^\d+(px)?$/i.test(val)
+            ? Math.max(LINE_WIDTH_MIN, Math.min(LINE_WIDTH_MAX, parseInt(val, 10)))
+            : NaN;
+        if (!isNaN(v)) c.lineWidth = v;
         else known = false;
         // vim's own spellings are accepted: someone reaching for indent width
         // types `set tabstop=4` long before they read our key list (issue #24).
@@ -270,6 +347,10 @@ export function parseConfig(text: string, base: Config): Config {
       } else if (key === "live-preview" || key === "preview") {
         const b = parseBool(val);
         if (b !== null) c.livePreview = b;
+        else known = false;
+      } else if (key === "spellcheck" || key === "spell-check" || key === "spell") {
+        const b = parseBool(val);
+        if (b !== null) c.spellcheck = b;
         else known = false;
       } else if (key === "auto-update" || key === "auto-updates" || key === "update-check") {
         const b = parseBool(val);

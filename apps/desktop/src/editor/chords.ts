@@ -9,7 +9,7 @@
 // Bare printable keys bail before any map lookup, so typing never pays for this.
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { type ChordOverrides, type Command, editorChordMap, eventChord } from "./commands";
+import { type ChordOverrides, type Command, commandForEvent, editorChordMap } from "./commands";
 
 export interface ChordsOptions {
   getOverrides: () => ChordOverrides | undefined;
@@ -36,7 +36,7 @@ export const Chords = Extension.create<ChordsOptions>({
             // isSafeChord guarantees every mapped chord carries Mod/Alt or an
             // F-key, so anything else can't match — cheapest bail first.
             if (!e.metaKey && !e.ctrlKey && !e.altKey && !FKEY.test(e.key)) return false;
-            const cmd = editorChordMap(options.getOverrides()).get(eventChord(e));
+            const cmd = commandForEvent(editorChordMap(options.getOverrides()), e);
             if (!cmd) return false;
             e.preventDefault();
             options.dispatch(cmd);

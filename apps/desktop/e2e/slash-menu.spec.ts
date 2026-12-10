@@ -25,6 +25,31 @@ test.describe("slash menu", () => {
     await expect(page.locator(".av-cm .tiptap")).not.toContainText("/table");
   });
 
+  test("keywords: /todo finds the task list, /warning a warning callout", async ({ page }) => {
+    await boot(page);
+    await freshLine(page);
+
+    await page.keyboard.type("/todo");
+    await expect(page.locator(".av-slash-row")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(page.locator('.av-cm .tiptap ul[data-type="taskList"]')).toBeVisible();
+
+    // leave the list (Enter on the empty item), then a callout kind
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/warning");
+    await expect(page.locator(".av-slash-row")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(page.locator('.av-cm .tiptap .av-callout[data-callout="warning"]')).toBeVisible();
+  });
+
+  test("a code block without a language is labeled plain text", async ({ page }) => {
+    await boot(page);
+    await freshLine(page);
+    await page.keyboard.type("/code");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".av-cm .tiptap .av-code-lang")).toHaveText("plain text");
+  });
+
   test("pointer: a row click inserts; Esc closes without inserting", async ({ page }) => {
     await boot(page);
     await freshLine(page);

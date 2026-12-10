@@ -11,6 +11,7 @@ use crate::error::{AppError, Result};
 use crate::frecency::{self, FrecencyEntry};
 use crate::models::{ContentHit, Degradation, FileHit, FolderContents, NoteDoc, NoteMeta};
 use crate::notebook::{self, NoteRecord};
+use crate::removal::{self, Removal};
 use crate::search;
 use crate::state::{find_record, AppState, NotebookState};
 use crate::watcher;
@@ -649,14 +650,17 @@ pub async fn folder_contents_of(dir: String, state: State<'_, AppState>) -> Resu
 }
 
 /// Delete a folder RECURSIVELY (the frontend confirms first, with the walk
-/// `folder_contents_of` returns — this is the permanent-delete precedent,
-/// folder-sized). `remove_dir_all` does not traverse symlink targets. The
-/// commit drops the subtree from the index and arms suppression per removed
-/// note, so the flurry of child Remove events disk-verifies as gone and is
-/// swallowed.
+/// `folder_contents_of` returns). By default the folder moves to the OS trash
+/// as one item. `permanent: true`, sent only after the user confirmed it when
+/// the trash failed, removes it with `remove_dir_all`, which does not traverse
+/// symlink targets. A folder that is already gone is an idempotent success.
+/// The commit drops the subtree from the index and arms suppression per
+/// removed note, so the child Remove events (or the one rename of the
+/// directory out of the notebook) disk-verify as gone and are swallowed.
 #[tauri::command]
 pub async fn delete_folder<R: tauri::Runtime>(
     dir: String,
+    permanent: Option<bool>,
     app: AppHandle<R>,
     state: State<'_, AppState>,
 ) -> Result<()> {
@@ -664,18 +668,11 @@ pub async fn delete_folder<R: tauri::Runtime>(
     let disk_root = root.clone();
     let persist_root = root.clone();
     let rel = dir.clone();
+    let how = Removal::from_flag(permanent);
     blocking(move || {
         let abs = notebook::safe_dir_path(&disk_root, &rel)
             .ok_or_else(|| AppError::Msg("not a folder in the notebook".into()))?;
-        if !abs.is_dir() {
-            // Already gone: idempotent success, matching delete_note semantics.
-            return Ok(());
-        }
-        std::fs::remove_dir_all(&abs)?;
-        if let Some(parent) = abs.parent() {
-            let _ = notebook::sync_directory(parent);
-        }
-        Ok(())
+        removal::remove_dir(&abs, how)
     })
     .await?;
     let snapshot = {
@@ -689,16 +686,22 @@ pub async fn delete_folder<R: tauri::Runtime>(
     Ok(())
 }
 
+/// Delete a note: move it to the OS trash, or remove it for good when
+/// `permanent` is true (sent only after the user confirmed it, see removal.rs).
+/// Either way the commit arms echo suppression for the path, so the watcher's
+/// event for it (a Remove, or a rename out of the notebook into the trash)
+/// verifies the path is gone and is swallowed.
 #[tauri::command]
-pub async fn delete_note(path: String, state: State<'_, AppState>) -> Result<()> {
+pub async fn delete_note(
+    path: String,
+    permanent: Option<bool>,
+    state: State<'_, AppState>,
+) -> Result<()> {
     let (root, generation) = notebook_context(&state)?;
     let abs = notebook::safe_note_path(&root, &path)
         .ok_or_else(|| AppError::Msg("path is not a markdown note in the notebook".into()))?;
-    blocking(move || {
-        notebook::remove_note(&abs)?;
-        Ok(())
-    })
-    .await?;
+    let how = Removal::from_flag(permanent);
+    blocking(move || removal::remove_note(&abs, how)).await?;
     let mut g = notebook_lock(&state);
     ensure_context(&g, &root, generation)?;
     g.record_own_delete(&path, Instant::now());
@@ -936,10 +939,15 @@ pub async fn search_content(
 #[cfg(test)]
 mod tests {
     use super::{ensure_context, sanitize_folder};
+    use crate::error::AppError;
+    use crate::frecency::FrecencyEntry;
+    use crate::removal::fake_trash;
     use crate::state::{AppState, NotebookState};
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    use std::time::Instant;
     use tauri::Manager;
 
     static HARNESS_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -1157,12 +1165,94 @@ mod tests {
     fn delete_note_is_idempotent_and_updates_the_index() {
         block_on(async {
             let h = Harness::new("delete", &[("a.md", "# A\n"), ("b.md", "# B\n")]);
-            super::delete_note("a.md".into(), h.state()).await.unwrap();
+            super::delete_note("a.md".into(), None, h.state())
+                .await
+                .unwrap();
             assert!(!h.exists("a.md"));
             assert_eq!(h.ids(), vec!["b.md".to_string()]);
             // Already gone: idempotent success, not an error.
-            super::delete_note("a.md".into(), h.state()).await.unwrap();
+            super::delete_note("a.md".into(), None, h.state())
+                .await
+                .unwrap();
             assert_eq!(h.ids(), vec!["b.md".to_string()]);
+        });
+    }
+
+    #[test]
+    fn delete_note_goes_to_the_trash_by_default() {
+        block_on(async {
+            let h = Harness::new("trash-note", &[("a.md", "# A\n"), ("b.md", "# B\n")]);
+            super::delete_note("a.md".into(), None, h.state())
+                .await
+                .unwrap();
+            assert_eq!(
+                fake_trash::trashed_under(&h.root),
+                vec![h.root.join("a.md")],
+                "the default delete is a trash move"
+            );
+            super::delete_note("b.md".into(), Some(true), h.state())
+                .await
+                .unwrap();
+            assert!(!h.exists("b.md"));
+            assert_eq!(
+                fake_trash::trashed_under(&h.root),
+                vec![h.root.join("a.md")],
+                "permanent: true skips the trash"
+            );
+        });
+    }
+
+    #[test]
+    fn a_failed_trash_removes_nothing_and_reports_trash_unavailable() {
+        block_on(async {
+            let h = Harness::new("trash-fails", &[("a.md", "# A\n"), ("work/b.md", "# B\n")]);
+            fake_trash::fail_under(&h.root);
+            {
+                let state = h.state();
+                let mut g = super::notebook_lock(&state);
+                Arc::make_mut(&mut g.frecency).insert(
+                    "a.md".into(),
+                    FrecencyEntry {
+                        score: 1.0,
+                        last_ms: 1,
+                    },
+                );
+            }
+            let err = super::delete_note("a.md".into(), None, h.state())
+                .await
+                .unwrap_err();
+            assert!(matches!(err, AppError::TrashUnavailable(_)), "{err}");
+            assert!(err.to_string().starts_with("trash unavailable: "));
+            assert!(h.exists("a.md"), "no silent hard delete");
+            assert!(h.ids().contains(&"a.md".to_string()));
+            {
+                let state = h.state();
+                let mut g = super::notebook_lock(&state);
+                assert!(g.frecency.contains_key("a.md"), "frecency kept");
+                assert!(
+                    !g.should_ignore_event(&["a.md".into()], Instant::now()),
+                    "nothing was removed, so no echo is armed"
+                );
+            }
+            let err = super::delete_folder("work".into(), None, h.handle(), h.state())
+                .await
+                .unwrap_err();
+            assert!(matches!(err, AppError::TrashUnavailable(_)), "{err}");
+            assert!(h.exists("work/b.md"));
+            assert!(h.has_folder("work"));
+
+            // The confirmed fallback removes for good and commits like before.
+            super::delete_note("a.md".into(), Some(true), h.state())
+                .await
+                .unwrap();
+            super::delete_folder("work".into(), Some(true), h.handle(), h.state())
+                .await
+                .unwrap();
+            assert!(!h.exists("a.md"));
+            assert!(!h.exists("work"));
+            assert!(h.ids().is_empty());
+            assert!(!h.has_folder("work"));
+            assert!(fake_trash::trashed_under(&h.root).is_empty());
         });
     }
 
@@ -1224,7 +1314,7 @@ mod tests {
             // matters for the old notebook is that its bytes never move.
             let _ = super::save_note("a.md".into(), "pwned".into(), h.state()).await;
             let _ = super::set_note_pinned("a.md".into(), true, h.state()).await;
-            let _ = super::delete_note("a.md".into(), h.state()).await;
+            let _ = super::delete_note("a.md".into(), None, h.state()).await;
 
             assert!(h.exists("a.md"), "the old notebook's note was deleted");
             assert_eq!(
@@ -1317,7 +1407,7 @@ mod tests {
                     ("work/img.png", "notpng"),
                 ],
             );
-            super::delete_folder("work".into(), h.handle(), h.state())
+            super::delete_folder("work".into(), None, h.handle(), h.state())
                 .await
                 .unwrap();
             assert!(!h.exists("work"), "remove_dir_all takes the whole subtree");
@@ -1327,7 +1417,7 @@ mod tests {
             assert!(!h.has_folder("work"));
             assert!(!h.has_folder("work/sub"));
             // Already gone: idempotent success.
-            super::delete_folder("work".into(), h.handle(), h.state())
+            super::delete_folder("work".into(), None, h.handle(), h.state())
                 .await
                 .unwrap();
         });

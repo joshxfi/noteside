@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { mockBackend, setPinnedBody } from "./mock";
+import { describe, expect, it, vi } from "vitest";
+import { mockBackend, mockTrashed, seedAge, setPinnedBody } from "./mock";
+import { TrashUnavailableError } from "./types";
 
 // The mock backs browser dev + the landing demo; the live Rust search is tested
 // separately (cargo test). These cover the mock's behavioral parity.
@@ -8,6 +9,24 @@ describe("mock backend", () => {
     const notes = await mockBackend.listNotes();
     expect(notes.length).toBeGreaterThan(0);
     expect(notes.some((n) => n.path === "welcome.md")).toBe(true);
+  });
+
+  it("seeds each note's age from its data.ts label, welcome newest", async () => {
+    const notes = await mockBackend.listNotes();
+    expect(notes[0]?.path).toBe("welcome.md");
+    const age = (path: string) => notes.find((n) => n.path === path)?.updated ?? 0;
+    // "1d ago" is newer than "3d ago", whatever the array order says
+    expect(age("work/meeting-notes.md")).toBeGreaterThan(age("work/lighthouse.md"));
+    expect(age("journal/morning-pages.md")).toBeGreaterThan(age("journal/2026-06-11.md"));
+  });
+
+  it("seedAge reads the demo's relative ages", () => {
+    expect(seedAge("just now")).toBe(0);
+    expect(seedAge("30m ago")).toBe(30 * 60_000);
+    expect(seedAge("yesterday")).toBe(seedAge("1d ago"));
+    expect(seedAge("2w ago")).toBe(14 * 86_400_000);
+    expect(seedAge("soon")).toBeNull();
+    expect(seedAge(undefined)).toBeNull();
   });
 
   it("fuzzy file search matches by path with positions", async () => {
@@ -30,6 +49,13 @@ describe("mock backend", () => {
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].line.toLowerCase()).toContain("kettle");
     expect(hits[0].ranges.length).toBeGreaterThan(0);
+  });
+
+  // Parity with Rust search_content, which errors on a bad pattern: the finder
+  // shows "that pattern isn't valid", not "no matches".
+  it("regex content search rejects an invalid pattern", async () => {
+    await expect(mockBackend.searchContent("foo(", "regex")).rejects.toThrow();
+    expect((await mockBackend.searchContent("ket+le", "regex")).length).toBeGreaterThan(0);
   });
 
   it("createNote slugifies and de-duplicates the filename", async () => {
@@ -260,6 +286,29 @@ describe("mock backend — folders", () => {
     expect(a.path).toBe("cabinet/filed.md");
     expect(await mockBackend.listFolders()).toContain("cabinet");
     await mockBackend.deleteFolder("cabinet");
+  });
+
+  it("delete moves to the trash; a refused trash removes nothing until permanent", async () => {
+    const a = await mockBackend.createNote("Trash Me");
+    await mockBackend.deleteNote(a.path);
+    expect(mockTrashed).toContain(a.path);
+    await mockBackend.deleteNote(a.path); // already gone: success, not a trash prompt
+
+    const store = new Map<string, string>([["noteside:mock-trash-fails", "1"]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null });
+    try {
+      const b = await mockBackend.createNote("Stuck", "nas");
+      await expect(mockBackend.deleteNote(b.path)).rejects.toBeInstanceOf(TrashUnavailableError);
+      await expect(mockBackend.deleteFolder("nas")).rejects.toBeInstanceOf(TrashUnavailableError);
+      expect((await mockBackend.listNotes()).some((n) => n.path === b.path)).toBe(true);
+      expect(await mockBackend.listFolders()).toContain("nas");
+
+      await mockBackend.deleteFolder("nas", { permanent: true });
+      expect((await mockBackend.listNotes()).some((n) => n.path === b.path)).toBe(false);
+      expect(mockTrashed).not.toContain("nas/");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

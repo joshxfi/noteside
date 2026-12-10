@@ -13,10 +13,13 @@ export interface TableToolbarOptions {
 }
 
 const BUTTONS: [id: string, label: string][] = [
-  ["tableAddRow", "+ row"],
+  ["tableAddRowBefore", "+ row ↑"],
+  ["tableAddRow", "+ row ↓"],
   ["tableDelRow", "− row"],
-  ["tableAddCol", "+ col"],
+  ["tableAddColBefore", "+ col ←"],
+  ["tableAddCol", "+ col →"],
   ["tableDelCol", "− col"],
+  ["tableDelete", "delete table"],
 ];
 
 /** The caret's enclosing table position, or null. */

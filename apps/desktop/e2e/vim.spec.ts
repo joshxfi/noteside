@@ -254,6 +254,7 @@ test.describe("vim mode", () => {
     await page.locator(".av-exbar-input").fill("frobnicate");
     await page.keyboard.press("Enter");
     await expect(page.locator(".av-toast.is-error")).toContainText("frobnicate");
+    await expect(page.getByRole("alert")).toContainText("frobnicate"); // announced, not just shown
   });
 
   test("a held Shift (its own keydown) does not cancel a pending operator or count", async ({
@@ -401,6 +402,9 @@ test.describe("vim mode", () => {
     await expect(page.locator(".av-file")).toContainText("Untitled");
     const title = page.locator(".av-cm .tiptap > h1").first();
     await expect(title).toHaveText("Untitled");
+    // a fresh note opens in insert mode with the title selected; leave it first
+    await expect(mode(page)).toHaveText("INSERT");
+    await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("g");
     await expect(mode(page)).toHaveText("NORMAL");
