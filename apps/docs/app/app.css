@@ -126,20 +126,26 @@ button[data-theme-toggle]:focus-visible {
 .ns-logo {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
   color: var(--ns-ink);
 }
-.ns-mark {
+/* the app icon's tile: fixed colours in both themes; the inner hairline is
+   what shows it on the dark ground */
+.ns-tile {
   flex: none;
-  color: var(--ns-ink);
-}
-.ns-mark-cursor {
-  fill: var(--ns-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6.5px;
+  background: #1d1a1f;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
 }
 .ns-word {
   font-family: var(--font-serif);
   font-optical-sizing: auto;
-  font-size: 1.3rem;
+  font-size: 1.4rem;
   font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 1;

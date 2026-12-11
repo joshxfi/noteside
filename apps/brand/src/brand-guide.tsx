@@ -2,7 +2,7 @@
 // The drawings come from logo.tsx and every swatch paints from tokens.css. The
 // hex labels in TOKENS repeat tokens.css, so change both files together.
 import { useEffect, useState } from "react";
-import { AppIcon, BRACKETS_32, Lockup, Mark, N_32, Wordmark } from "./logo";
+import { AppIcon, BRACKETS_32, Lockup, Mark, N_32, Tile, Wordmark } from "./logo";
 
 type Token = { name: string; light: string; dark: string; use: string };
 
@@ -228,7 +228,7 @@ export function BrandGuide() {
             <ClearSpace />
             <p className="note">
               Keep 8 grid units clear around the drawn N and cursor. That is a quarter of the
-              mark&apos;s box, so 8 px at a 32 px mark. The lockup is the one exception.
+              mark&apos;s box, so 8 px at a 32 px mark. In the lockup, the tile is the clear space.
             </p>
           </figure>
         </div>
@@ -259,11 +259,11 @@ export function BrandGuide() {
       <Section
         id="lockup"
         title="Lockup and wordmark"
-        lede="The wordmark is Noteside in Newsreader 500 at the display optical size, letter-spacing -0.025em. A lockup shows one cursor, never two."
+        lede="The lockup is the mark on the app icon's tile, then the wordmark: Noteside in Newsreader 500 at the display optical size, letter-spacing -0.025em. A lockup shows one cursor, never two."
       >
         <div className="grid-2">
           <figure className="panel">
-            <figcaption>Lockup at nav size, 32 px mark and 26 px word</figcaption>
+            <figcaption>Lockup at nav size, 32 px tile and 26 px word</figcaption>
             <Lockup size={32} />
           </figure>
           <figure className="panel">
@@ -280,8 +280,11 @@ export function BrandGuide() {
           </figure>
         </div>
         <p className="note">
-          Next to the mark, the wordmark drops its own cursor because the mark already has one. The
-          gap between mark and word is 0.3 of the mark size.
+          The tile turns the N into an icon. A bare N set before a word that starts with N reads as
+          a stutter, and its heavy diagonal outweighs the word. The tile keeps the app icon&apos;s
+          colours in both themes, with the 10% white hairline that shows it on dark grounds. The
+          mark is 0.72 of the tile, the corners 0.23, the word 0.8125 and the gap 0.4. Next to the
+          mark, the wordmark drops its own cursor because the mark already has one.
         </p>
       </Section>
 
@@ -488,8 +491,8 @@ export function BrandGuide() {
           </figure>
           <figure className="panel">
             <figcaption>Don&apos;t show two cursors</figcaption>
-            <span className="lockup" style={{ gap: 10 }}>
-              <Mark size={32} />
+            <span className="lockup" style={{ gap: 13 }}>
+              <Tile size={32} />
               <Wordmark size={26} />
             </span>
             <p className="note">Next to the mark, the wordmark has no cursor.</p>
@@ -498,6 +501,7 @@ export function BrandGuide() {
         <ul className="rules">
           <li>Don&apos;t stretch, rotate or outline the mark, and don&apos;t add shadows.</li>
           <li>Don&apos;t place the mark on the accent colour or on a photo.</li>
+          <li>Don&apos;t set the bare mark beside the wordmark. The lockup puts it on its tile.</li>
           <li>Don&apos;t scale the 16-unit drawing above 20 px.</li>
           <li>Don&apos;t use the bracketed master below 48 px.</li>
         </ul>

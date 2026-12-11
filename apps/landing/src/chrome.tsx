@@ -3,7 +3,7 @@
 // page — from /changelog they navigate home and scroll.
 import { Link } from "@tanstack/react-router";
 import { GITHUB, RELEASES } from "./downloads";
-import { LogoMark, LogoMarkSmall, Wordmark } from "./logo";
+import { LogoMarkSmall, LogoTile, Wordmark } from "./logo";
 
 // The docs site (docs.noteside.app in prod). Override with VITE_DOCS_URL.
 export const DOCS = import.meta.env.VITE_DOCS_URL ?? "https://docs.noteside.app";
@@ -15,8 +15,12 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 bg-paper/90 backdrop-blur-[10px]">
       <div className="wrap flex h-[76px] items-center gap-7 max-sm:h-16">
-        <Link className="mr-auto flex items-center gap-[9px] text-ink" to="/" aria-label="Noteside">
-          <LogoMark size={28} />
+        <Link
+          className="mr-auto flex items-center gap-[11px] text-ink"
+          to="/"
+          aria-label="Noteside"
+        >
+          <LogoTile size={28} />
           <Wordmark className="text-[23px]" />
         </Link>
         <a className={navLink} href={DOCS}>

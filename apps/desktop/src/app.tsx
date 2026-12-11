@@ -1176,7 +1176,9 @@ const Sidebar = memo(function Sidebar({
       <div className="av-sidebar-inner">
         <div className="av-brand">
           <div className="av-brandmark">
-            <BrandMark size={28} className="av-brandlogo" />
+            <span className="av-brandtile">
+              <BrandMark size={22} className="av-brandlogo" />
+            </span>
             Noteside
           </div>
           {/* The subline names the OPEN notebook (a multi-notebook user should

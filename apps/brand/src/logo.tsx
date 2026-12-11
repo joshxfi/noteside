@@ -61,11 +61,25 @@ export function Wordmark({ size, cursor = true }: { size: number; cursor?: boole
   );
 }
 
-/** Mark plus wordmark. The word is set at 0.8125 of the mark's size (32 px mark, 26 px word). */
+/**
+ * The lockup's mark: the mark on the app icon's tile, so beside the word it reads
+ * as an icon rather than a first letter. The tile keeps the icon's fixed colours
+ * in both themes (the cursor's --accent is re-scoped to #e48fc3 in .tile); the
+ * inner hairline shows it on dark grounds. Mark 0.72 of the tile, corners 0.23.
+ */
+export function Tile({ size }: { size: number }) {
+  return (
+    <span className="tile" style={{ width: size, height: size, borderRadius: size * 0.23 }}>
+      <Mark size={Math.round(size * 0.72)} />
+    </span>
+  );
+}
+
+/** Tile plus wordmark. The word is 0.8125 of the tile (32 px tile, 26 px word), the gap 0.4. */
 export function Lockup({ size }: { size: number }) {
   return (
-    <span className="lockup" style={{ gap: Math.round(size * 0.3) }}>
-      <Mark size={size} />
+    <span className="lockup" style={{ gap: Math.round(size * 0.4) }}>
+      <Tile size={size} />
       <Wordmark size={Math.round(size * 0.8125)} cursor={false} />
     </span>
   );

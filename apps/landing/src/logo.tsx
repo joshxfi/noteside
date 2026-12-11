@@ -23,6 +23,30 @@ export function LogoMark({ size = 28, brackets = false }: { size?: number; brack
   );
 }
 
+/** The lockup's mark: the 32-unit drawing on the app icon's tile, so beside the
+ *  word it reads as an icon rather than a first letter. The tile keeps the
+ *  icon's fixed colours in both themes; the inner hairline shows it on dark.
+ *  The mark is 0.72 of the tile and the corners 0.23. */
+export function LogoTile({ size = 28 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex flex-none items-center justify-center bg-[#1d1a1f] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)]"
+      style={{ width: size, height: size, borderRadius: size * 0.23 }}
+    >
+      <svg width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} viewBox="0 0 32 32">
+        <g transform="translate(1 0)">
+          <path
+            fill="#f8f7f5"
+            d="M2 6h4v2h-4z M4 6H10L20 26H14Z M4 6h2v20h-2z M2 24h6v2h-6z M18 6h2v20h-2z M16 6h6v2h-6z"
+          />
+          <rect x="24" y="10" width="4" height="16" rx="1" fill="#e48fc3" />
+        </g>
+      </svg>
+    </span>
+  );
+}
+
 /** The 16-unit mark, drawn on whole pixels for tiny sizes. */
 export function LogoMarkSmall({ size = 16 }: { size?: number }) {
   return (

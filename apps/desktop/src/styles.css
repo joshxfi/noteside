@@ -318,7 +318,7 @@ samp {
 .av-brandmark {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(12px * var(--ui-scale));
   font-family: var(--serif);
   font-optical-sizing: auto;
   font-size: calc(24px * var(--ui-scale));
@@ -327,13 +327,28 @@ samp {
   color: var(--ink);
   line-height: 1;
 }
-/* the lockup's mark: with it, the wordmark drops its own cursor */
-.av-brandlogo {
+/* the lockup's mark sits on the app icon's tile, so it reads as an icon and
+   not as a first letter before "Noteside". The tile keeps the icon's fixed
+   colours in every theme (the cursor's --accent is re-scoped to the icon's
+   plum); the inner hairline is what shows it on dark grounds. Tile = word /
+   0.8125, mark = 0.72 of the tile, corners 0.23, gap 0.4 (brand guide). */
+.av-brandtile {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(30px * var(--ui-scale));
+  height: calc(30px * var(--ui-scale));
+  border-radius: calc(7px * var(--ui-scale));
+  background: #1d1a1f;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  color: #f8f7f5;
+  --accent: #e48fc3;
+}
+.av-brandlogo {
   display: block;
-  width: calc(28px * var(--ui-scale));
-  height: calc(28px * var(--ui-scale));
-  margin-left: -4px;
+  width: calc(22px * var(--ui-scale));
+  height: calc(22px * var(--ui-scale));
 }
 .av-brandsub {
   margin-top: 6px;
