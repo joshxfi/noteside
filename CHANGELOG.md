@@ -1,3 +1,9 @@
+## [1.12.0](https://github.com/joshxfi/noteside/compare/v1.11.0...v1.12.0) (2026-12-11)
+
+### Features
+
+* tile lockup, notebook-first sidebar and a quieter titlebar ([#83](https://github.com/joshxfi/noteside/issues/83)) ([2a4df0d](https://github.com/joshxfi/noteside/commit/2a4df0d558ae676d2f33e040644ac261fa368cbc))
+
 ## [1.11.0](https://github.com/joshxfi/noteside/compare/v1.10.0...v1.11.0) (2026-12-11)
 
 ### Features
