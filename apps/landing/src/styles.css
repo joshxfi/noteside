@@ -6,27 +6,11 @@
    paints the closing call-to-action panel.
    ───────────────────────────────────────────────────────────────────────── */
 
-/* Allo (sans) is self-hosted from /public/fonts: a variable upright
-   (wght 100–900, opsz 9–32, roundness baked in at 40) plus a 400 oblique.
-   index.html preloads the upright file at this exact URL. */
-@font-face {
-  font-family: "Allo";
-  src: url("/fonts/Allo-R40-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Allo";
-  src: url("/fonts/Allo-Oblique-latin.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
+/* Geist (sans) and Newsreader (serif) load from Google Fonts in index.html. */
 
 :root {
   --serif: "Newsreader", Georgia, "Times New Roman", serif;
-  --sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Code and keycaps only; nothing is loaded for it. */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }

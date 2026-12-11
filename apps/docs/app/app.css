@@ -4,26 +4,11 @@
 
 /* ── Noteside brand theme ──────────────────────────────────────────────────
    The plum palette from the brand spec: three clearly stepped paper surfaces,
-   plum ink, one plum accent. Allo for body and interface, Newsreader for
+   plum ink, one plum accent. Geist for body and interface, Newsreader for
    headings and the wordmark, the system monospace stack for code only. */
 
-@font-face {
-  font-family: "Allo";
-  src: url("/fonts/Allo-R40-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Allo";
-  src: url("/fonts/Allo-Oblique-latin.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
 @theme {
-  --font-sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }

@@ -1,7 +1,7 @@
 :root {
   --serif: "Newsreader", Georgia, "Times New Roman", serif;
   /* The interface face: sidebar, titlebar, status bar, overlays, menus. */
-  --ui: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Code blocks, inline code, keycaps and the config textarea only. The system
      mono, nothing bundled (the selectable mono EDITOR fonts are separate). */
   --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -143,7 +143,7 @@ body {
   height: 100%;
 }
 /* Anything code-shaped in the chrome (keycaps, a path in a hint) takes the
-   system mono; the interface itself is Allo. */
+   system mono; the interface itself is Geist. */
 code,
 kbd,
 pre,
@@ -220,7 +220,7 @@ samp {
   font-size: calc(13px * var(--ui-scale));
   color: var(--ink-soft);
   pointer-events: none;
-  font-weight: 500;
+  font-weight: 450;
 }
 .av-title .av-ext {
   color: var(--ink-mute);
@@ -418,7 +418,7 @@ samp {
   box-shadow: inset 0 0 0 1px var(--rule-soft);
 }
 .av-item.is-active .av-item-title {
-  font-weight: 600;
+  font-weight: 500;
 }
 .av-item-main {
   flex: 1;
@@ -430,7 +430,7 @@ samp {
 .av-item-title {
   font-family: var(--ui);
   font-size: calc(14px * var(--ui-scale));
-  font-weight: 500;
+  font-weight: 400;
   color: var(--ink);
   display: flex;
   align-items: center;
@@ -554,7 +554,7 @@ samp {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 560;
+  font-weight: 450;
 }
 /* the OPEN note's folder — "where am I", even when the note row is off screen */
 .av-grouphead.is-here .av-group-name {
@@ -693,7 +693,7 @@ samp {
   justify-content: center;
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 560;
+  font-weight: 500;
 }
 .av-config.is-primary:hover {
   background: color-mix(in oklab, var(--accent), var(--ink) 12%);
@@ -2591,7 +2591,7 @@ samp {
 }
 .fnd-name {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 450;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;

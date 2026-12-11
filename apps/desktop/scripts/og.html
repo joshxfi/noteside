@@ -4,9 +4,7 @@
   the query string: ?variant=landing is the default on a paper ground, and
   ?variant=docs is on an ink ground.
 
-  Fonts: Newsreader loads from Google Fonts, so be online. Allo loads from the
-  landing app's self-hosted copy through a relative file:// path, which headless
-  Chrome allows. The mark is inline SVG, the 32-unit pixel-grid master.
+  Fonts: Geist and Newsreader load from Google Fonts, so be online. The mark is inline SVG, the 32-unit pixel-grid master.
 
   Render with `pnpm og:build` from the repo root, or by hand:
     CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -23,17 +21,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=block"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Newsreader:opsz,wght@6..72,500&display=block"
       rel="stylesheet"
     />
     <style>
-      @font-face {
-        font-family: "Allo";
-        src: url("../../landing/public/fonts/Allo-R40-latin.woff2") format("woff2");
-        font-weight: 100 900;
-        font-style: normal;
-        font-display: block;
-      }
       :root {
         --paper: #f8f7f5;
         --ink: #1d1a1f;
@@ -42,7 +33,7 @@
         --rule: #d6d1cc;
         --accent: #8b2f6a;
         --serif: "Newsreader", Georgia, serif;
-        --sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
       }
       :root.docs {
         --paper: #1d1a1f;

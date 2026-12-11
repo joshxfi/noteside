@@ -66,15 +66,15 @@ const SCALE: { tag: string; className: string; sample: string }[] = [
   { tag: "Display, Newsreader 500, 64", className: "t-display", sample: "A quiet page" },
   { tag: "H1, Newsreader 500, 42", className: "t-h1", sample: "Folders are real directories" },
   { tag: "H2, Newsreader 500, 28", className: "t-h2", sample: "Move a note into a folder" },
-  { tag: "H3, Allo 650, 19", className: "t-h3", sample: "Keyboard and mouse" },
+  { tag: "H3, Geist 650, 19", className: "t-h3", sample: "Keyboard and mouse" },
   {
-    tag: "Body, Allo 400, 17 on 1.65",
+    tag: "Body, Geist 400, 17 on 1.65",
     className: "t-body",
     sample:
       "Type Markdown shorthand and it becomes the block. Everything clicks, and everything also has a keystroke.",
   },
-  { tag: "Small, Allo 400, 14", className: "t-small", sample: "work/projects · 86 words · Saved" },
-  { tag: "Label, Allo 560, 13", className: "t-label", sample: "Free and open source" },
+  { tag: "Small, Geist 400, 14", className: "t-small", sample: "work/projects · 86 words · Saved" },
+  { tag: "Label, Geist 560, 13", className: "t-label", sample: "Free and open source" },
   { tag: "Code, system mono, 14", className: "t-code", sample: "bind Mod-Shift-e focusSidebar" },
 ];
 
@@ -392,7 +392,7 @@ export function BrandGuide() {
       <Section
         id="type"
         title="Type"
-        lede="Newsreader sets display text, headings and the wordmark. Allo sets everything you read and click. Code uses the system monospace font."
+        lede="Newsreader sets display text, headings and the wordmark. Geist sets everything you read and click. Code uses the system monospace font."
       >
         <div className="grid-3">
           <div className="face">
@@ -404,12 +404,11 @@ export function BrandGuide() {
             </p>
           </div>
           <div className="face">
-            <p className="face-name">Allo</p>
+            <p className="face-name">Geist</p>
             <p className="face-sample">Aa Gg 0123</p>
             <p className="note">
               Interface, body copy, buttons, labels, navigation, tables and docs prose. Variable
-              weight 100 to 900 with optical sizes, roundness fixed at 40. Self-hosted from
-              public/fonts.
+              weight 100 to 900. The sites load it from Google Fonts; the desktop app bundles it.
             </p>
           </div>
           <div className="face">
@@ -434,14 +433,10 @@ export function BrandGuide() {
 
         <h3 className="sub-h">Rules</h3>
         <ul className="rules">
-          <li>Labels and eyebrows are sentence case in Allo, like the labels on this page.</li>
+          <li>Labels and eyebrows are sentence case in Geist, like the labels on this page.</li>
           <li>No uppercase letter-spaced labels, and no monospace labels.</li>
           <li>Body text is 16 or 17 px with a line height near 1.6.</li>
           <li>A line of prose holds at most about 70 characters.</li>
-          <li>
-            Load Allo with font-optical-sizing: auto. Don&apos;t set roundness with
-            font-variation-settings, because the R40 file has it built in.
-          </li>
         </ul>
       </Section>
 
@@ -487,7 +482,7 @@ export function BrandGuide() {
             </p>
           </figure>
           <figure className="panel">
-            <figcaption>Don&apos;t set the name in Allo</figcaption>
+            <figcaption>Don&apos;t set the name in Geist</figcaption>
             <span className="wrong-word">Noteside</span>
             <p className="note">The wordmark is always Newsreader 500.</p>
           </figure>
@@ -510,7 +505,7 @@ export function BrandGuide() {
 
       <footer>
         <span>Noteside brand guide. Internal reference, not deployed.</span>
-        <span>Newsreader and Allo are both under the SIL Open Font License.</span>
+        <span>Newsreader and Geist are both under the SIL Open Font License.</span>
       </footer>
     </div>
   );

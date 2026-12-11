@@ -3,21 +3,6 @@
 
 /* Noteside brand guide. Colours and font stacks come from tokens.css. */
 
-@font-face {
-  font-family: "Allo";
-  src: url("/fonts/Allo-R40-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Allo";
-  src: url("/fonts/Allo-Oblique-latin.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
 * {
   box-sizing: border-box;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render the branded Open Graph cards (1200x630) from og.html via headless Chrome,
 # the same pipeline as the app icon (mark.html). One template, two variants.
-# Be online: Newsreader loads from Google Fonts. Allo loads from apps/landing/public/fonts.
+# Be online: Geist and Newsreader load from Google Fonts.
 #   Usage:  pnpm og:build      (or: CHROME=/path/to/chrome bash apps/desktop/scripts/og-build.sh)
 set -euo pipefail
 

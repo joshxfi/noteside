@@ -16,9 +16,8 @@
     new hues. That covers selection, hover tints and focus rings.
 
   The page must load the fonts. Newsreader comes from Google Fonts or a bundled
-  copy. Allo is self-hosted from public/fonts, with its licence in
-  public/fonts/Allo-OFL.txt. Code uses the system monospace stack and loads
-  nothing.
+  copy, and so does Geist (the desktop app bundles @fontsource-variable/geist).
+  Code uses the system monospace stack and loads nothing.
 */
 
 :root,
@@ -62,6 +61,6 @@
   --focus-ring: color-mix(in oklab, var(--accent) 55%, transparent);
 
   --serif: "Newsreader", Georgia, "Times New Roman", serif;
-  --sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
