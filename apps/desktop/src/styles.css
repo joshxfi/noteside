@@ -229,6 +229,9 @@ samp {
   position: relative; /* anchors the update dot when Settings lives up here */
   width: 26px;
   height: 26px;
+  /* no UA padding: buttons are border-box, so the default 6px sides left a
+     12px content box for a 15px icon and pushed it 1.5px off center */
+  padding: 0;
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
@@ -312,55 +315,29 @@ samp {
      relayout at this fixed-width box instead of rerunning the whole sidebar. */
   contain: layout paint style;
 }
-.av-brand {
-  padding: 20px 20px 14px;
+/* the sidebar header: the open notebook as one full-width row that opens the
+   switcher. Its glyph lines up with the note titles below (list 10 + row 10). */
+.av-sidehead {
+  padding: 12px 10px 6px;
 }
-.av-brandmark {
+.av-notebook {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--serif);
-  font-optical-sizing: auto;
-  font-size: calc(24px * var(--ui-scale));
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  line-height: 1;
-}
-/* the lockup's mark: with it, the wordmark drops its own cursor */
-.av-brandlogo {
-  flex: none;
-  display: block;
-  width: calc(28px * var(--ui-scale));
-  height: calc(28px * var(--ui-scale));
-  margin-left: -4px;
-}
-.av-brandsub {
-  margin-top: 6px;
-  font-size: calc(11.5px * var(--ui-scale));
-  color: var(--ink-mute);
-}
-/* the subline as the open notebook's name — a quiet button that opens the
-   switcher (hover lifts it to ink so it reads as clickable) */
-.av-notebook {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  margin-left: -6px;
-  padding: 3px 6px;
+  width: 100%;
+  padding: 8px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   font-family: var(--ui);
+  font-size: calc(14px * var(--ui-scale));
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
 .av-notebook:hover {
   background: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
-  color: var(--ink);
-}
-.av-notebook svg {
-  flex: none;
 }
 .av-notebook-name {
   min-width: 0;
@@ -427,10 +404,14 @@ samp {
   gap: 4px;
   min-width: 0;
 }
+/* Geist has no small-text cut, so at sidebar sizes 400 reads spindly under
+   macOS antialiasing; 450 with a hair of negative tracking sits like a text
+   face. Folder names stay one step heavier (500). */
 .av-item-title {
   font-family: var(--ui);
   font-size: calc(14px * var(--ui-scale));
-  font-weight: 400;
+  font-weight: 450;
+  letter-spacing: -0.005em;
   color: var(--ink);
   display: flex;
   align-items: center;
@@ -462,6 +443,11 @@ samp {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Geist's middle dot is narrow and its spaces tight, so "tag · 3w ago" ran
+   together: widen only the separator (word-spacing would also stretch "3w ago") */
+.av-item-sep {
+  margin: 0 0.15em;
 }
 /* hover-revealed row actions (pin toggle, note menu). CSS-only reveal: the row
    is memoized and pointer motion must never re-render it. pointer-events off at
@@ -554,7 +540,8 @@ samp {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 450;
+  font-weight: 500;
+  letter-spacing: -0.005em;
 }
 /* the OPEN note's folder — "where am I", even when the note row is off screen */
 .av-grouphead.is-here .av-group-name {
@@ -688,18 +675,20 @@ samp {
 .av-config:hover {
   background: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
 }
-/* New note: the sidebar's one filled button */
-.av-config.is-primary {
+/* New note: always on screen, so it stays quiet (a paper-3 step, ink text,
+   the plum only on its glyph). The filled plum button belongs to the empty
+   state, where a new note really is the next step. */
+.av-config.is-new {
   justify-content: center;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--paper-3);
+  color: var(--ink);
   font-weight: 500;
 }
-.av-config.is-primary:hover {
-  background: color-mix(in oklab, var(--accent), var(--ink) 12%);
+.av-config.is-new:hover {
+  background: color-mix(in oklab, var(--paper-3), var(--ink) 6%);
 }
-.av-config.is-primary .av-cfg-glyph {
-  color: inherit;
+.av-config.is-new .av-cfg-glyph {
+  color: var(--accent);
 }
 .av-sidefoot-row .av-config-icon {
   box-shadow: inset 0 0 0 1px var(--rule);
@@ -2947,8 +2936,7 @@ html.tauri.macos .av-titlebar {
 .av-status {
   font-size: calc(13px * var(--ui-scale));
 }
-.av-item-meta,
-.av-brandsub {
+.av-item-meta {
   font-size: calc(12px * var(--ui-scale));
 }
 /* legibility (cont.): the finder, command palette + sidebar hints were never

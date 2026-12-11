@@ -344,7 +344,12 @@ const NoteRow = memo(function NoteRow({
           {note.pinned && <IconPinned className="av-item-pin" size={11} aria-label="pinned" />}
         </span>
         <span className="av-item-meta" title={new Date(note.updated).toLocaleString()}>
-          {note.tags[0] ? `${note.tags[0]} · ` : ""}
+          {note.tags[0] && (
+            <>
+              {note.tags[0]}
+              <span className="av-item-sep"> · </span>
+            </>
+          )}
           {relTime(note.updated, now)}
         </span>
       </span>
@@ -1096,7 +1101,7 @@ const Sidebar = memo(function Sidebar({
   tree: TreeActions;
   /** The user's chord overrides, for the tooltips (a stable reference). */
   chords?: ChordOverrides;
-  /** The open notebook's folder name (null before one loads) — the brand's subline. */
+  /** The open notebook's folder name (null before one loads) — the sidebar header. */
   notebookName: string | null;
   onSwitchNotebook: () => void;
   onPick: (id: string) => void;
@@ -1174,28 +1179,22 @@ const Sidebar = memo(function Sidebar({
       className={"av-sidebar" + (open ? "" : " is-collapsed") + (resizing ? " is-resizing" : "")}
     >
       <div className="av-sidebar-inner">
-        <div className="av-brand">
-          <div className="av-brandmark">
-            <BrandMark size={28} className="av-brandlogo" />
-            Noteside
-          </div>
-          {/* The subline names the OPEN notebook (a multi-notebook user should
-              never wonder which one they're in) and opens the switcher — the
-              pointer twin of Mod-o / :notebook beside the titlebar button. */}
-          {notebookName ? (
-            <button
-              type="button"
-              className="av-brandsub av-notebook"
-              title={tip("switch notebook", "notebooks", chords)}
-              onClick={onSwitchNotebook}
-            >
-              <IconFolderOpen size={11} aria-hidden="true" />
-              <span className="av-notebook-name">{notebookName}</span>
-              <IconChevronDown size={11} aria-hidden="true" />
-            </button>
-          ) : (
-            <div className="av-brandsub">fast, minimalist notes</div>
-          )}
+        {/* The header is the OPEN notebook, not the app's name: the dock icon,
+            titlebar and window title already say Noteside, and a
+            multi-notebook user should never wonder which one they're in. The
+            row opens the switcher — the pointer twin of Mod-o / :notebook (the
+            titlebar has no notebook button; the palette reaches it too). */}
+        <div className="av-sidehead">
+          <button
+            type="button"
+            className="av-notebook"
+            title={tip("switch notebook", "notebooks", chords)}
+            onClick={onSwitchNotebook}
+          >
+            <IconBooks className="av-cfg-glyph" size={15} aria-hidden="true" />
+            <span className="av-notebook-name">{notebookName ?? "Open a notebook"}</span>
+            <IconChevronDown className="av-cfg-glyph" size={13} aria-hidden="true" />
+          </button>
         </div>
         {rows.length <= VIRTUAL_THRESHOLD ? (
           <PlainNoteList rows={rows} handlers={handlers} tree={tree} dnd={dnd} />
@@ -1208,7 +1207,7 @@ const Sidebar = memo(function Sidebar({
               folder header or a note's menu). */}
           <div className="av-sidefoot-row">
             <button
-              className="av-config is-primary"
+              className="av-config is-new"
               title={tip("New note", "new", chords)}
               onClick={onNew}
             >
@@ -2887,21 +2886,15 @@ export function App() {
           </button>
           <button
             className="av-iconbtn"
-            onClick={() => setNotebookSwitcherOpen(true)}
-            title={tip("switch notebook", "notebooks", cfg.chords)}
-            aria-label="switch notebook"
-          >
-            <IconBooks size={15} aria-hidden="true" />
-          </button>
-          <button
-            className="av-iconbtn"
             onClick={() => setCmdSearchOpen(true)}
             title={tip("commands", "commands", cfg.chords)}
             aria-label="commands"
           >
             <IconSquareChevronRight size={15} aria-hidden="true" />
           </button>
-          {status === "ready" && (
+          {status === "ready" && !navOpen && (
+            // The sidebar footer's New note button covers this while the
+            // sidebar is open, so + appears only when it's collapsed.
             <button
               className="av-iconbtn"
               onClick={onNewNote}

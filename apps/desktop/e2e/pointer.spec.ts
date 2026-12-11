@@ -5,10 +5,13 @@ import { boot, expect, test } from "./fixtures";
 // and × dismissal, hover-moves-selection, click-commit, status-bar actions,
 // clickable empty state, toast dismissal, and plain-click table links.
 test.describe("pointer ergonomics", () => {
-  test("titlebar: + creates a note", async ({ page }) => {
+  test("titlebar: + shows with the sidebar collapsed and creates a note", async ({ page }) => {
     await boot(page);
     const before = await page.locator(".av-item").count();
-    await page.locator(".av-titlebar").getByRole("button", { name: "new note" }).click();
+    const plus = page.locator(".av-titlebar").getByRole("button", { name: "new note" });
+    await expect(plus).toHaveCount(0); // the sidebar's New note covers it
+    await page.locator(".av-titlebar").getByRole("button", { name: "toggle sidebar" }).click();
+    await plus.click();
     await expect(page.locator(".av-item")).toHaveCount(before + 1);
     await expect(page.locator(".av-item.is-active")).toContainText("Untitled");
   });
@@ -94,7 +97,7 @@ test.describe("pointer ergonomics", () => {
 
   test("the notebook create form has a clickable submit", async ({ page }) => {
     await boot(page);
-    await page.locator(".av-titlebar").getByRole("button", { name: "switch notebook" }).click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "New notebook" }).click();
     const create = page.locator(".nb-createactions .cfm-btn");
     await expect(create).toBeDisabled(); // no name typed yet
