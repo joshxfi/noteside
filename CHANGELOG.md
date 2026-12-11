@@ -1,3 +1,14 @@
+## [1.10.0](https://github.com/joshxfi/noteside/compare/v1.9.0...v1.10.0) (2026-12-11)
+
+### Features
+
+* rebrand with a plum palette, geist interface font and new mark ([#81](https://github.com/joshxfi/noteside/issues/81)) ([68e06a5](https://github.com/joshxfi/noteside/commit/68e06a5d6fa731dc85daced7d5cff67727bd1d2e))
+
+### Documentation
+
+* add release, native-test and e2e agent skills ([8abbdac](https://github.com/joshxfi/noteside/commit/8abbdac86fc4e280b59212ed583cdaf615f029e0))
+* note platform e2e, release and single-instance gotchas in agents.md ([788a0e3](https://github.com/joshxfi/noteside/commit/788a0e344a3bfaccff371563b1ee79c1e4c23cac))
+
 ## [1.9.0](https://github.com/joshxfi/noteside/compare/v1.8.3...v1.9.0) (2026-12-10)
 
 ### Features
