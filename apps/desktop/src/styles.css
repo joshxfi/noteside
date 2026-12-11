@@ -229,6 +229,9 @@ samp {
   position: relative; /* anchors the update dot when Settings lives up here */
   width: 26px;
   height: 26px;
+  /* no UA padding: buttons are border-box, so the default 6px sides left a
+     12px content box for a 15px icon and pushed it 1.5px off center */
+  padding: 0;
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
