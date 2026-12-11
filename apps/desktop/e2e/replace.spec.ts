@@ -186,7 +186,7 @@ test.describe("find and replace", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".av-find")).toHaveCount(0);
     // parked on the next match's start, never in visual mode
-    await expect(mode).toHaveText("NORMAL");
+    await expect(mode).toHaveText("Normal");
     await expect(stat).toHaveText(/:8$/);
     await page.keyboard.press("x");
     await expect(page.locator(".av-cm .tiptap > *").last()).toHaveText("ox one ebra two");

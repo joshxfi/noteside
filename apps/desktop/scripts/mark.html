@@ -1,77 +1,112 @@
 <!doctype html>
 <!--
-  Brand-accurate Noteside mark, rendered with the real Newsreader font. This is
-  the source of truth for the app icon + README logo — the design's exact CSS
-  (see the Brand Guide: tile 128, N 74px Newsreader 600, cursor 12×54, gap 5,
-  align-items:center, border-radius 24%) scaled ×6.4375 to an 824px tile centred
-  on a 1024px transparent canvas (the macOS icon grid).
+  Noteside app icon, the source of truth for src-tauri/app-icon.png and every
+  bundle icon `tauri icon` derives from it.
 
-  Render (Newsreader loads from Google Fonts, so be online):
-    chrome --headless=new --disable-gpu --hide-scrollbars \
+  The artwork is the 256-grid app icon from the brand guide in apps/brand: a #1d1a1f
+  rounded square, 220 units with rx 50, with a 10% white inner hairline, and the
+  32-unit pixel-grid mark scaled ×5 inside it, N in #f8f7f5 and the cursor in
+  #e48fc3. It is pure SVG, so rendering needs no fonts and no network.
+
+  Geometry: the viewBox maps the 220-unit tile onto an 824px square centred on
+  the 1024px canvas, 100px clear on every side. That is the macOS icon grid, the
+  same margins the previous icon used. viewBox x/y = tile origin minus
+  100 / (824 / 220); width = 1024 / (824 / 220).
+
+  Two more variants share this file, chosen with ?variant=:
+    touch     180px apple-touch-icon.png. The same tile, full bleed and
+              opaque with square corners, because iOS applies its own mask and
+              fills transparency with black. Window 180x180.
+    favicon   64px favicon.png. The 16-grid drawing of the mark ×4, so every
+              straight edge lands on a whole pixel at 16 and 32, on a paper
+              tile with transparent corners. Window 64x64.
+  The landing, docs and brand apps ship identical copies of both.
+
+  Render from apps/desktop:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+      --headless=new --disable-gpu --hide-scrollbars \
       --force-device-scale-factor=2 --window-size=1024,1024 \
-      --virtual-time-budget=8000 --default-background-color=00000000 \
-      --screenshot=out.png file://…/mark.html
+      --default-background-color=00000000 \
+      --screenshot=out.png "file://$PWD/scripts/mark.html"
     sips --resampleWidth 1024 out.png --out src-tauri/app-icon.png
-    pnpm --filter @noteside/desktop tauri icon src-tauri/app-icon.png
+    ./node_modules/.bin/tauri icon src-tauri/app-icon.png
+  For the web icons, add ?variant=touch or ?variant=favicon to the URL, set
+  --force-device-scale-factor=1 and the window size above, and copy the PNG into
+  apps/{landing,docs,brand}/public/.
 -->
 <html>
   <head>
     <meta charset="utf-8" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600&display=swap"
-      rel="stylesheet"
-    />
     <style>
-      :root {
-        --paper: #f9f5ed;
-        --ink: #3b2f27;
-        --plum: #a05e7e;
-        --rule: #e0d8ce;
-        --serif: "Newsreader", Georgia, serif;
-      }
       html,
       body {
         margin: 0;
         background: transparent;
       }
-      .canvas {
-        width: 1024px;
-        height: 1024px;
-        display: grid;
-        place-items: center;
+      svg {
+        display: none;
       }
-      /* exact brand .bmark, scaled to an 824px tile */
-      .bmark {
-        width: 824px;
-        height: 824px;
-        gap: 32px;
-        background: var(--paper);
-        box-shadow: inset 0 0 0 6px var(--rule);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 24%;
-      }
-      .bmark .n {
-        font-family: var(--serif);
-        font-weight: 600;
-        line-height: 1;
-        color: var(--ink);
-        font-size: 476px;
-      }
-      .bmark .cur {
-        background: var(--plum);
-        border-radius: 8%;
-        width: 77px;
-        height: 348px;
+      svg.on {
+        display: block;
       }
     </style>
   </head>
   <body>
-    <div class="canvas">
-      <span class="bmark"><span class="n">N</span><span class="cur"></span></span>
-    </div>
+    <svg
+      id="app"
+      width="1024"
+      height="1024"
+      viewBox="-8.6990 -10.6990 273.3981 273.3981"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect x="18" y="16" width="220" height="220" rx="50" fill="#1d1a1f" />
+      <rect
+        x="18.5"
+        y="16.5"
+        width="219"
+        height="219"
+        rx="49.5"
+        fill="none"
+        stroke="#ffffff"
+        stroke-opacity="0.1"
+      />
+      <g transform="translate(128 126) scale(5) translate(-16 -16)">
+        <g transform="translate(1 0)">
+          <!-- one path, so the brackets and stems antialias as one shape with no seams -->
+          <path
+            fill="#f8f7f5"
+            d="M2 6h4v2h-4z M4 6H10L20 26H14Z M4 6h2v20h-2z M2 24h6v2h-6z M18 6h2v20h-2z M16 6h6v2h-6z M4 21.5Q4 24 2 24L4 24Z M6 21.5Q6 24 8 24L6 24Z M4 10.5Q4 8 2 8L4 8Z M18 10.5Q18 8 16 8L18 8Z M20 10.5Q20 8 22 8L20 8Z"
+          />
+          <rect x="24" y="10" width="4" height="16" rx="1" fill="#e48fc3" />
+        </g>
+      </g>
+    </svg>
+
+    <svg id="touch" width="180" height="180" viewBox="18 16 220 220">
+      <rect x="18" y="16" width="220" height="220" fill="#1d1a1f" />
+      <g transform="translate(128 126) scale(5) translate(-16 -16)">
+        <g transform="translate(1 0)">
+          <path
+            fill="#f8f7f5"
+            d="M2 6h4v2h-4z M4 6H10L20 26H14Z M4 6h2v20h-2z M2 24h6v2h-6z M18 6h2v20h-2z M16 6h6v2h-6z M4 21.5Q4 24 2 24L4 24Z M6 21.5Q6 24 8 24L6 24Z M4 10.5Q4 8 2 8L4 8Z M18 10.5Q18 8 16 8L18 8Z M20 10.5Q20 8 22 8L20 8Z"
+          />
+          <rect x="24" y="10" width="4" height="16" rx="1" fill="#e48fc3" />
+        </g>
+      </g>
+    </svg>
+
+    <svg id="favicon" width="64" height="64" viewBox="0 0 16 16">
+      <rect width="16" height="16" rx="3" fill="#f8f7f5" />
+      <path
+        fill="#1d1a1f"
+        d="M1 3h2v1h-2z M2 3H5L10 13H7Z M2 3h1v10h-1z M1 12h3v1h-3z M9 3h1v10h-1z M8 3h3v1h-3z"
+      />
+      <rect x="12" y="5" width="2" height="8" fill="#8b2f6a" />
+    </svg>
+
+    <script>
+      var v = new URLSearchParams(location.search).get("variant") || "app";
+      (document.getElementById(v) || document.getElementById("app")).classList.add("on");
+    </script>
   </body>
 </html>

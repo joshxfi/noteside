@@ -1,18 +1,21 @@
-// Noteside nav lockup — mirrors apps/brand/src/logo.tsx: a serif "N" mark with a
-// plum block cursor, followed by the "Noteside" wordmark with the cursor trailing,
-// as if it's still being typed. Styling lives in app.css so it themes with the
-// Fumadocs color variables (light nav / dark nav).
+// Noteside nav lockup: the pixel-grid serif N with its plum cursor, then the
+// "Noteside" wordmark in Newsreader and a muted "Docs" label. With the mark beside
+// it, the wordmark drops its own cursor. Styling lives in app.css (.ns-logo) so it
+// themes with the Fumadocs color variables.
 export function Logo() {
   return (
     <span className="ns-logo">
-      <span className="ns-mark" aria-hidden="true">
-        <span className="ns-n">N</span>
-        <span className="ns-cur" />
-      </span>
-      <span className="ns-word">
-        Noteside
-        <span className="ns-blockcur" aria-hidden="true" />
-      </span>
+      <svg className="ns-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+        <g transform="translate(1 0)">
+          <path
+            fill="currentColor"
+            d="M2 6h4v2h-4z M4 6H10L20 26H14Z M4 6h2v20h-2z M2 24h6v2h-6z M18 6h2v20h-2z M16 6h6v2h-6z"
+          />
+          <rect className="ns-mark-cursor" x="24" y="10" width="4" height="16" rx="1" />
+        </g>
+      </svg>
+      <span className="ns-word">Noteside</span>
+      <span className="ns-docs">Docs</span>
     </span>
   );
 }

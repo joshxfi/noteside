@@ -32,6 +32,7 @@ import {
 import { backend, type FolderContents, isTrashUnavailable, type NoteMeta } from "./backend";
 import { TRASH } from "./trash-name";
 import type { AppCommand } from "./editor/commands";
+import { BrandMark } from "./components/brand-mark";
 import { Finder } from "./components/finder";
 import { SettingsPanel } from "./components/settings-panel";
 import { CommandPalette } from "./components/command-palette";
@@ -1018,7 +1019,7 @@ function VirtualNoteList({
     getScrollElement: () => scrollRef.current,
     estimateSize: (i) => {
       const k = rows[i].kind;
-      return k === "note" ? 52 : k === "divider" ? 15 : 30;
+      return k === "note" ? 54 : k === "divider" ? 15 : 30;
     },
     // Measurements cache by key, so a collapse (which shifts indices) doesn't
     // re-measure every surviving row against the wrong cached height.
@@ -1174,8 +1175,8 @@ const Sidebar = memo(function Sidebar({
       <div className="av-sidebar-inner">
         <div className="av-brand">
           <div className="av-brandmark">
+            <BrandMark size={28} className="av-brandlogo" />
             Noteside
-            <span className="av-brandcur" />
           </div>
           {/* The subline names the OPEN notebook (a multi-notebook user should
               never wonder which one they're in) and opens the switcher — the
@@ -1205,7 +1206,11 @@ const Sidebar = memo(function Sidebar({
               path to a FIRST folder (every other one hangs off an existing
               folder header or a note's menu). */}
           <div className="av-sidefoot-row">
-            <button className="av-config" title={tip("New note", "new", chords)} onClick={onNew}>
+            <button
+              className="av-config is-primary"
+              title={tip("New note", "new", chords)}
+              onClick={onNew}
+            >
               <IconPlus className="av-cfg-glyph" size={15} aria-hidden="true" />
               New note
             </button>
@@ -1248,9 +1253,8 @@ const Sidebar = memo(function Sidebar({
 function NotebookPicker({ onPick, onSwitcher }: { onPick: () => void; onSwitcher: () => void }) {
   return (
     <div className="av-empty">
-      <div className="av-mark" aria-label="Noteside">
-        <span className="n">N</span>
-        <span className="cur" />
+      <div className="av-mark" role="img" aria-label="Noteside">
+        <BrandMark size={48} cursorClassName="cur" />
       </div>
       <div className="av-empty-title">Open a notebook</div>
       <div className="av-empty-sub">
@@ -1300,9 +1304,8 @@ function EmptyState({
     .filter((h) => h.keys);
   return (
     <div className="av-empty">
-      <div className="av-mark" aria-label="Noteside">
-        <span className="n">N</span>
-        <span className="cur" />
+      <div className="av-mark" role="img" aria-label="Noteside">
+        <BrandMark size={48} cursorClassName="cur" />
       </div>
       {notebookEmpty ? (
         <>
@@ -2943,9 +2946,8 @@ export function App() {
               <Onboarding onChoose={finishOnboarding} />
             ) : status === "boot" ? (
               <div className="av-empty">
-                <div className="av-mark" aria-label="Noteside">
-                  <span className="n">N</span>
-                  <span className="cur" />
+                <div className="av-mark" role="img" aria-label="Noteside">
+                  <BrandMark size={48} cursorClassName="cur" />
                 </div>
               </div>
             ) : status === "no-notebook" ? (

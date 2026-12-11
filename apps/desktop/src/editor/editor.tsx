@@ -21,7 +21,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import "katex/dist/katex.min.css";
-import { isTauri } from "../use-window-controls";
+import { inUntouchedFrame, isTauri } from "../use-window-controls";
 import type { AppCommand, ChordOverrides, Command } from "./commands";
 import { buildExtensions } from "./extensions";
 import { ExBar } from "./ex-bar";
@@ -95,9 +95,9 @@ export interface EditorProps {
 }
 
 const MODE_LABEL: Record<string, string> = {
-  normal: "NORMAL",
-  insert: "INSERT",
-  visual: "VISUAL",
+  normal: "Normal",
+  insert: "Insert",
+  visual: "Visual",
 };
 
 /** Serialize a captured (immutable) PM doc back to full disk text. */
@@ -496,7 +496,9 @@ function RichEditor(props: EditorProps) {
         (active.tagName === "INPUT" ||
           active.tagName === "TEXTAREA" ||
           active.closest('[role="dialog"], [data-hold-focus]') !== null);
-      if (!overlayOwnsFocus) ed.view.focus();
+      // In the landing demo's iframe, focus would take the visitor's keys
+      // away from the page, so the editor waits until the frame is clicked.
+      if (!overlayOwnsFocus && !inUntouchedFrame()) ed.view.focus();
       setCursorStat(ed);
     },
     onUpdate({ editor: ed, transaction }) {
@@ -637,7 +639,7 @@ function RichEditor(props: EditorProps) {
       </div>
       <StatusBar
         modeClass={props.vimMode ? "mode-" + mode : "mode-text"}
-        modeLabel={props.vimMode ? (MODE_LABEL[mode] ?? mode.toUpperCase()) : "TEXT"}
+        modeLabel={props.vimMode ? (MODE_LABEL[mode] ?? mode) : "TEXT"}
         pendingLabel={props.vimMode ? pending : ""}
         fileLabel={props.fileLabel}
         stat={shownStat}

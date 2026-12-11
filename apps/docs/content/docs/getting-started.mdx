@@ -18,10 +18,8 @@ Releases](https://github.com/joshxfi/noteside/releases/latest):
 <Callout title="First launch">
   The macOS app is signed and notarized by Apple, so it opens without a warning. Drag **Noteside**
   into `/Applications` and open it. Windows builds aren't code-signed yet, so Windows shows a
-  one-time SmartScreen prompt.
+  one-time SmartScreen prompt. Click **More info**, then **Run anyway**.
 </Callout>
-
-**Windows** shows a SmartScreen prompt on first launch. Click **More info**, then **Run anyway**.
 
 ## Build from source
 
@@ -77,9 +75,12 @@ note you have open, or at the notebook root if you don't have one open. See
 2. otherwise the first heading or non-blank line,
 3. otherwise the prettified filename.
 
-So typing `# My ideas` at the top names the note "My ideas" in the sidebar. You can
-also **rename** a note directly with `:rename`, or by right-clicking it in the sidebar →
-**Rename…**, and Noteside updates the title for you. Either way, on an explicit save
+So typing `# My ideas` at the top names the note "My ideas" in the sidebar.
+
+### Renaming a note
+
+Rename a note with `:rename`, or right-click it in the sidebar and choose **Rename…**.
+Noteside updates the title for you. Either way, on an explicit save
 (`:w` / `⌘S`, never autosave) the file on disk is renamed to match the title too
 (`untitled.md` becomes `my-ideas.md`, staying in its folder), so filenames keep up with
 your notes. A `title:` in YAML frontmatter wins over the heading if you'd rather set it
@@ -89,15 +90,17 @@ explicitly.
 
 Noteside **autosaves** about a second after you stop typing, so your words are always
 on disk. You can still save explicitly with `:w` or `⌘S`, which is handy before quitting.
-Also:
 
-- `:q` closes the note and takes you back to the notebook.
-- `:rm` moves the current note to the Trash (the Recycle Bin on Windows), so you can
-  restore it from there. It asks you to confirm first, whether it came from `:rm`, the
-  `<Space> d` leader, the command palette, or a **right-click on a note → Move to
-  Trash**. If the folder can't use the Trash (a network drive, for example), Noteside
-  asks before deleting the note for good. That right-click menu also has **Duplicate**
-  and **Reveal in Finder/Explorer**.
+`:q` closes the note and takes you back to the notebook.
+
+### Deleting a note
+
+`:rm` moves the current note to the Trash (the Recycle Bin on Windows), so you can
+restore it from there. Noteside asks you to confirm first, whether the delete came from
+`:rm`, the `<Space> d` leader, the command palette, or a right-click on a note and
+**Move to Trash**. If the folder can't use the Trash (a network drive, for example),
+Noteside asks before deleting the note for good. That right-click menu also has
+**Duplicate** and **Reveal in Finder/Explorer**.
 
 Next: get to know the [editor](/editor), organize with [folders](/folders), learn the
 [keybindings](/keybindings), or theme your [`~/.notesiderc`](/configuration).

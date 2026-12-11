@@ -1,12 +1,15 @@
 {
   "title": "Documentation",
   "pages": [
+    "---Start here---",
     "index",
     "getting-started",
+    "---Using Noteside---",
     "editor",
     "folders",
-    "keybindings",
     "search",
+    "keybindings",
+    "---Reference---",
     "configuration",
     "performance"
   ]

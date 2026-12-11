@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render the branded Open Graph cards (1200x630) from og.html via headless Chrome,
 # the same pipeline as the app icon (mark.html). One template, two variants.
-# Be online — the Newsreader + IBM Plex Mono fonts load from Google Fonts.
+# Be online: Newsreader loads from Google Fonts. Allo loads from apps/landing/public/fonts.
 #   Usage:  pnpm og:build      (or: CHROME=/path/to/chrome bash apps/desktop/scripts/og-build.sh)
 set -euo pipefail
 
@@ -20,7 +20,7 @@ fi
 render() { # <url> <out>
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars \
     --force-device-scale-factor=1 --window-size=1200,630 \
-    --virtual-time-budget=8000 --default-background-color=fff9f5ed \
+    --virtual-time-budget=8000 --default-background-color=fff8f7f5 \
     --screenshot="$2" "$1" >/dev/null 2>&1
   echo "  → $2"
 }

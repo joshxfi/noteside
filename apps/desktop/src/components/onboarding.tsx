@@ -4,6 +4,8 @@
 // are first-class — there is no "skip", just two equally valid doors in.
 import { useEffect, useRef, useState } from "react";
 import { chordLabel } from "../editor/commands";
+import { BrandMark } from "./brand-mark";
+import { inUntouchedFrame } from "../use-window-controls";
 
 export function Onboarding({ onChoose }: { onChoose: (vim: boolean) => void }) {
   // Plain keyboard is the default highlight (pointer-parity reposition: vim is
@@ -12,7 +14,11 @@ export function Onboarding({ onChoose }: { onChoose: (vim: boolean) => void }) {
   const [sel, setSel] = useState<0 | 1>(1); // 0 = vim, 1 = plain keyboard
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    ref.current?.focus();
+    // In the landing demo this runs inside an iframe. Focusing there would
+    // take the visitor's keys (Space would pick a card instead of scrolling
+    // the page), so the frame waits until it is clicked.
+    if (inUntouchedFrame()) return;
+    ref.current?.focus({ preventScroll: true });
   }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -37,9 +43,8 @@ export function Onboarding({ onChoose }: { onChoose: (vim: boolean) => void }) {
 
   return (
     <div className="av-empty ob" ref={ref} tabIndex={0} onKeyDown={onKeyDown}>
-      <div className="av-mark" aria-label="Noteside">
-        <span className="n">N</span>
-        <span className="cur" />
+      <div className="av-mark" role="img" aria-label="Noteside">
+        <BrandMark size={48} cursorClassName="cur" />
       </div>
       <div className="av-empty-title">How do you want to edit?</div>
       <div className="av-empty-sub">
@@ -58,7 +63,7 @@ export function Onboarding({ onChoose }: { onChoose: (vim: boolean) => void }) {
         >
           <span className="ob-card-name">Vim</span>
           <span className="ob-card-desc">
-            Modal editing — opens in NORMAL mode. <kbd>i</kbd> to insert, <kbd>:w</kbd> to save,{" "}
+            Modal editing that opens in normal mode. <kbd>i</kbd> to insert, <kbd>:w</kbd> to save,{" "}
             <kbd>hjkl</kbd> to move. Vim essentials, built in.
           </span>
           <span className="ob-card-keys">

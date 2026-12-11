@@ -29,11 +29,11 @@ test.describe("new note", () => {
     await page.locator(".av-sidefoot").getByRole("button", { name: "New note" }).click();
     const title = page.locator(".av-cm .tiptap > h1").first();
     await expect(title).toHaveText("Untitled");
-    await expect(page.locator(".av-mode")).toHaveText("INSERT");
+    await expect(page.locator(".av-mode")).toHaveText("Insert");
     await expect(page.locator(".av-cm .tiptap")).toBeFocused();
     await page.keyboard.type("Groceries");
     await expect(title).toHaveText("Groceries");
     await page.keyboard.press("Escape");
-    await expect(page.locator(".av-mode")).toHaveText("NORMAL");
+    await expect(page.locator(".av-mode")).toHaveText("Normal");
   });
 });

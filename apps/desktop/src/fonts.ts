@@ -1,19 +1,23 @@
-// Locally-bundled fonts (offline-first). Covers every family selectable in
-// Settings so font choices work with no network (no Google Fonts request on
-// launch); weights match the design's usage (Geist Mono gets 400/500/600 — it's
-// the interface font + a selectable editor mono). Instead of @fontsource's per-weight
-// CSS side-effect imports (which ship every unicode subset in woff2 AND woff —
-// ~1.75 MB of assets, half of it dead weight), we import each subset's woff2
-// only and author the @font-face rules ourselves: WKWebView always picks woff2,
-// so the .woff copies were never used. Every subset a family ships (latin,
-// latin-ext, cyrillic, cyrillic-ext, greek, vietnamese, Geist Mono's symbols2 —
-// varies per family) is
-// kept so non-latin notes still render in the bundled fonts. Family names,
-// weights/styles, font-display, and unicode-ranges are copied verbatim from
-// @fontsource so typography (and the CSS var font stacks) render identically.
+// Locally-bundled fonts (offline-first). Covers the interface face (Allo) and
+// every family selectable as the editor font in Settings, so font choices work
+// with no network (no Google Fonts request on launch). Allo is one variable file
+// (wght 100–900, opsz, roundness baked in) plus an oblique, from src/assets/fonts
+// (OFL, see Allo-OFL.txt there). The rest are @fontsource files: instead of its
+// per-weight CSS side-effect imports (which ship every unicode subset in woff2
+// AND woff — ~1.75 MB of assets, half of it dead weight), we import each
+// subset's woff2 only and author the @font-face rules ourselves: WKWebView always
+// picks woff2, so the .woff copies were never used. Every subset a family ships
+// (latin, latin-ext, cyrillic, cyrillic-ext, greek, vietnamese, Geist Mono's
+// symbols2 — varies per family) is kept so non-latin notes still render in the
+// bundled fonts. Family names, weights/styles, font-display, and unicode-ranges
+// are copied verbatim from @fontsource so typography (and the CSS var font
+// stacks) render identically. The mono families are editor-font choices only;
+// code and keycaps use the system mono (the `--code` CSS var).
 // Imported for side effects: the rules are injected into <head> synchronously
 // at module eval, before first render.
 
+import alloOblique from "./assets/fonts/Allo-Oblique.woff2";
+import alloUpright from "./assets/fonts/Allo-R40.woff2";
 import geistMonoCyrillic400 from "@fontsource/geist-mono/files/geist-mono-cyrillic-400-normal.woff2";
 import geistMonoCyrillic500 from "@fontsource/geist-mono/files/geist-mono-cyrillic-500-normal.woff2";
 import geistMonoCyrillic600 from "@fontsource/geist-mono/files/geist-mono-cyrillic-600-normal.woff2";
@@ -132,13 +136,32 @@ function face(
 }`;
 }
 
+// Allo: one variable upright for every weight, and the oblique at 400. No
+// unicode-range: the file carries its whole glyph set (Latin and Cyrillic).
+const allo = [
+  `@font-face {
+  font-family: "Allo";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(${alloUpright}) format("woff2");
+}`,
+  `@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(${alloOblique}) format("woff2");
+}`,
+];
+
 // Per face, rules follow the @fontsource CSS order: cyrillic-ext, cyrillic,
 // (symbols2,) greek, vietnamese, latin-ext, latin. Subsets vary per family —
 // Newsreader ships no cyrillic/greek; only JetBrains Mono ships greek; only
 // Geist Mono ships symbols2.
 const css = [
-  // Geist Mono — the interface font + a selectable editor mono (subset order
-  // per @fontsource).
+  ...allo,
+  // Geist Mono — a selectable editor mono (subset order per @fontsource).
   face("Geist Mono", "normal", 400, CYRILLIC_EXT, geistMonoCyrillicExt400),
   face("Geist Mono", "normal", 400, CYRILLIC, geistMonoCyrillic400),
   face("Geist Mono", "normal", 400, SYMBOLS2, geistMonoSymbols400),

@@ -1,0 +1,67 @@
+/*
+  Noteside brand tokens, direction B, "Plum, sharpened".
+
+  This file is the code-side source of truth for the palette and font stacks.
+  The brand guide imports it. Other apps keep their own copies for now; when
+  they adopt this file, import it before their own CSS and theme with
+  data-theme="light" or data-theme="dark" on any element. A dark-themed element
+  inside a light page re-scopes every token below it.
+
+  Rules the values depend on:
+  - ink-mute is the muted TEXT token. It clears 4.5:1 on paper, paper-2 and
+    paper-3 in both themes.
+  - ink-faint is for glyphs and decoration only, never text.
+  - danger is not for text on paper-3.
+  - Derived colours mix from these tokens with color-mix() instead of adding
+    new hues. That covers selection, hover tints and focus rings.
+
+  The page must load the fonts. Newsreader comes from Google Fonts or a bundled
+  copy. Allo is self-hosted from public/fonts, with its licence in
+  public/fonts/Allo-OFL.txt. Code uses the system monospace stack and loads
+  nothing.
+*/
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --paper: #f8f7f5;
+  --paper-2: #ece9e6;
+  --paper-3: #dedad6;
+  --ink: #1d1a1f;
+  --ink-soft: #433d48;
+  --ink-mute: #5c5561;
+  --ink-faint: #a39ca6;
+  --rule: #d6d1cc;
+  --accent: #8b2f6a;
+  --accent-ink: #ffffff;
+  --danger: #b9301e;
+  --shadow-tint: rgba(29, 26, 31, 0.12);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #17141a;
+  --paper-2: #221d26;
+  --paper-3: #302a35;
+  --ink: #efeaf1;
+  --ink-soft: #cbc3cf;
+  --ink-mute: #a79eac;
+  --ink-faint: #675e6d;
+  --rule: #3b3441;
+  --accent: #e48fc3;
+  --accent-ink: #1d1a1f;
+  --danger: #ec5d50;
+  --shadow-tint: rgba(0, 0, 0, 0.4);
+}
+
+:root,
+[data-theme] {
+  /* derived: they follow whichever theme is in scope */
+  --sel: color-mix(in oklab, var(--accent) 22%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --focus-ring: color-mix(in oklab, var(--accent) 55%, transparent);
+
+  --serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}

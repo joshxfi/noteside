@@ -3,121 +3,499 @@
 @import "fumadocs-ui/css/preset.css";
 
 /* ── Noteside brand theme ──────────────────────────────────────────────────
-   Palette ported from apps/brand (light) and apps/desktop (dark): warm paper,
-   ink text, a single plum accent. Fonts mirror the app — IBM Plex Mono for the
-   chrome and code, Newsreader serif for the reading surface (prose + headings). */
+   The plum palette from the brand spec: three clearly stepped paper surfaces,
+   plum ink, one plum accent. Allo for body and interface, Newsreader for
+   headings and the wordmark, the system monospace stack for code only. */
+
+@font-face {
+  font-family: "Allo";
+  src: url("/fonts/Allo-R40-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Allo";
+  src: url("/fonts/Allo-Oblique-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Brand tokens. Everything below derives from these. */
 :root {
-  --font-sans: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-
-  --color-fd-background: oklch(0.971 0.011 79);
-  --color-fd-foreground: oklch(0.315 0.022 53);
-  --color-fd-muted: oklch(0.948 0.014 78);
-  --color-fd-muted-foreground: oklch(0.47 0.02 56);
-  --color-fd-popover: oklch(0.971 0.011 79);
-  --color-fd-popover-foreground: oklch(0.315 0.022 53);
-  --color-fd-card: oklch(0.948 0.014 78);
-  --color-fd-card-foreground: oklch(0.315 0.022 53);
-  --color-fd-border: oklch(0.886 0.016 75);
-  --color-fd-primary: oklch(0.565 0.095 350);
-  --color-fd-primary-foreground: oklch(0.985 0.01 80);
-  --color-fd-secondary: oklch(0.948 0.014 78);
-  --color-fd-secondary-foreground: oklch(0.315 0.022 53);
-  --color-fd-accent: oklch(0.918 0.017 77);
-  --color-fd-accent-foreground: oklch(0.315 0.022 53);
-  --color-fd-ring: oklch(0.565 0.095 350);
+  --ns-paper: #f8f7f5;
+  --ns-paper-2: #ece9e6;
+  --ns-paper-3: #dedad6;
+  --ns-ink: #1d1a1f;
+  --ns-ink-soft: #433d48;
+  --ns-ink-mute: #5c5561;
+  --ns-ink-faint: #a39ca6;
+  --ns-rule: #d6d1cc;
+  --ns-accent: #8b2f6a;
+  --ns-accent-ink: #ffffff;
+  --ns-danger: #b9301e;
+  --ns-shadow: rgba(29, 26, 31, 0.1);
+  --ns-overlay: rgba(29, 26, 31, 0.24);
 }
-
 .dark {
-  --color-fd-background: oklch(0.232 0.012 58);
-  --color-fd-foreground: oklch(0.892 0.016 78);
-  --color-fd-muted: oklch(0.262 0.013 58);
-  --color-fd-muted-foreground: oklch(0.72 0.017 72);
-  --color-fd-popover: oklch(0.262 0.013 58);
-  --color-fd-popover-foreground: oklch(0.892 0.016 78);
-  --color-fd-card: oklch(0.262 0.013 58);
-  --color-fd-card-foreground: oklch(0.892 0.016 78);
-  --color-fd-border: oklch(0.345 0.013 60);
-  --color-fd-primary: color-mix(in oklab, oklch(0.565 0.095 350), white 22%);
-  --color-fd-primary-foreground: oklch(0.2 0.02 60);
-  --color-fd-secondary: oklch(0.262 0.013 58);
-  --color-fd-secondary-foreground: oklch(0.892 0.016 78);
-  --color-fd-accent: oklch(0.312 0.015 58);
-  --color-fd-accent-foreground: oklch(0.892 0.016 78);
-  --color-fd-ring: color-mix(in oklab, oklch(0.565 0.095 350), white 22%);
+  --ns-paper: #17141a;
+  --ns-paper-2: #221d26;
+  --ns-paper-3: #302a35;
+  --ns-ink: #efeaf1;
+  --ns-ink-soft: #cbc3cf;
+  --ns-ink-mute: #a79eac;
+  --ns-ink-faint: #675e6d;
+  --ns-rule: #3b3441;
+  --ns-accent: #e48fc3;
+  --ns-accent-ink: #1d1a1f;
+  --ns-danger: #ec5d50;
+  --ns-shadow: rgba(0, 0, 0, 0.4);
+  --ns-overlay: rgba(0, 0, 0, 0.5);
 }
 
-/* neutral.css special-cases the dark sidebar; keep it warm too. */
-.dark #nd-sidebar {
-  --color-fd-muted: oklch(0.262 0.013 58);
-  --color-fd-secondary: oklch(0.262 0.013 58);
-  --color-fd-muted-foreground: oklch(0.72 0.017 72);
+/* Fumadocs tokens, mapped onto the brand ones. Same mapping in both modes; the
+   brand tokens above carry the light/dark difference. */
+:root,
+.dark {
+  --color-fd-background: var(--ns-paper);
+  --color-fd-foreground: var(--ns-ink);
+  --color-fd-muted: var(--ns-paper-2);
+  --color-fd-muted-foreground: var(--ns-ink-mute);
+  --color-fd-popover: var(--ns-paper);
+  --color-fd-popover-foreground: var(--ns-ink);
+  --color-fd-card: var(--ns-paper-2);
+  --color-fd-card-foreground: var(--ns-ink);
+  --color-fd-border: var(--ns-rule);
+  --color-fd-primary: var(--ns-accent);
+  --color-fd-primary-foreground: var(--ns-accent-ink);
+  --color-fd-secondary: var(--ns-paper-2);
+  --color-fd-secondary-foreground: var(--ns-ink);
+  --color-fd-accent: var(--ns-paper-3);
+  --color-fd-accent-foreground: var(--ns-ink);
+  --color-fd-ring: var(--ns-accent);
+  --color-fd-overlay: var(--ns-overlay);
+  --color-fd-info: var(--ns-accent);
+  --color-fd-error: var(--ns-danger);
+}
+.dark {
+  --color-fd-popover: var(--ns-paper-2);
 }
 
-/* IBM Plex Mono for chrome + body (more legible on the dark paper than serif),
-   Newsreader serif reserved for headings — the brand guide's split. */
-body {
-  font-family: var(--font-sans);
-}
-:is(h1, h2, h3, h4) {
-  font-family: "Newsreader", Georgia, serif;
-  letter-spacing: -0.01em;
-}
-
-/* ── logo lockup (nav) — mirrors apps/brand/src/logo.tsx ───────────────────── */
-.ns-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.ns-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.12em;
-  width: 1.55rem;
-  height: 1.55rem;
-  border-radius: 24%;
-  background: var(--color-fd-background);
-  box-shadow: inset 0 0 0 1px var(--color-fd-border);
-}
-.ns-mark .ns-n {
-  font-family: "Newsreader", Georgia, serif;
-  font-weight: 600;
-  font-size: 0.95rem;
-  line-height: 1;
-  color: var(--color-fd-foreground);
-}
-.ns-mark .ns-cur {
-  width: 0.17rem;
-  height: 0.6rem;
-  border-radius: 1px;
-  background: var(--color-fd-primary);
-}
-.ns-word {
-  display: inline-flex;
-  align-items: center;
-  font-family: "Newsreader", Georgia, serif;
-  font-weight: 600;
-  font-size: 1.0625rem;
-  letter-spacing: -0.015em;
-  color: var(--color-fd-foreground);
-}
-.ns-blockcur {
-  display: inline-block;
-  width: 0.42em;
-  height: 0.78em;
-  margin-left: 0.12em;
-  border-radius: 0.05em;
-  background: var(--color-fd-primary);
-  transform: translateY(0.04em);
+/* neutral.css repaints the dark sidebar in grey; the sidebar sits on paper-2,
+   so its hover fill has to step up to paper-3. */
+#nd-sidebar,
+#nd-sidebar-mobile,
+.dark #nd-sidebar,
+.dark #nd-sidebar-mobile {
+  --color-fd-muted: var(--ns-paper-3);
+  --color-fd-secondary: var(--ns-paper-3);
+  --color-fd-muted-foreground: var(--ns-ink-soft);
 }
 
 html {
   scrollbar-gutter: stable;
 }
-
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+:is(h1, h2, h3) {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+}
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+}
+::selection {
+  background: color-mix(in oklab, var(--ns-accent) 22%, transparent);
+}
+/* Most Fumadocs buttons draw their own ring-fd-ring (plum). These links and the
+   two header buttons without one get a plum outline instead of the browser's blue. */
+#nd-page .prose a:focus-visible,
+#nd-sidebar a:focus-visible,
+#nd-sidebar-mobile a:focus-visible,
+#nd-toc a:focus-visible,
+#nd-subnav a:focus-visible,
+button[data-search-full]:focus-visible,
+button[data-theme-toggle]:focus-visible {
+  outline: 2px solid var(--ns-accent);
+  outline-offset: 2px;
+}
+
+/* ── logo lockup (nav) ──────────────────────────────────────────────────── */
+.ns-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ns-ink);
+}
+.ns-mark {
+  flex: none;
+  color: var(--ns-ink);
+}
+.ns-mark-cursor {
+  fill: var(--ns-accent);
+}
+.ns-word {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+.ns-docs {
+  margin-left: 4px;
+  padding-left: 11px;
+  border-left: 1px solid var(--ns-rule);
+  font-size: 0.875rem;
+  font-weight: 450;
+  color: var(--ns-ink-mute);
+  line-height: 1.2;
+}
+
+/* ── header ─────────────────────────────────────────────────────────────── */
+#nd-subnav [data-header-body] {
+  border-color: var(--ns-rule);
+}
+#nd-subnav button[data-search-full] {
+  background: var(--ns-paper-2);
+  border-color: var(--ns-rule);
+  border-radius: 9px;
+  color: var(--ns-ink-mute);
+  font-size: 0.875rem;
+  padding-block: 7px;
+}
+#nd-subnav button[data-search-full]:hover {
+  background: var(--ns-paper-3);
+  color: var(--ns-ink);
+}
+#nd-subnav button[data-search-full] kbd {
+  background: var(--ns-paper);
+  border-color: var(--ns-rule);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+}
+#nd-subnav a[target="_blank"]:not([aria-label]) {
+  color: var(--ns-ink-soft);
+}
+#nd-subnav a[target="_blank"]:not([aria-label]):hover {
+  color: var(--ns-accent);
+}
+
+/* ── sidebar ────────────────────────────────────────────────────────────── */
+#nd-sidebar,
+#nd-sidebar-mobile {
+  background: var(--ns-paper-2);
+  border-inline-end: 1px solid var(--ns-rule);
+  font-size: 0.906rem;
+}
+#nd-sidebar a,
+#nd-sidebar-mobile a {
+  color: var(--ns-ink-soft);
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+#nd-sidebar a:hover,
+#nd-sidebar-mobile a:hover {
+  background: var(--ns-paper-3);
+  color: var(--ns-ink);
+}
+#nd-sidebar a[data-active="true"],
+#nd-sidebar-mobile a[data-active="true"] {
+  background: var(--ns-paper);
+  color: var(--ns-accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ns-rule);
+}
+/* Group labels from the `---Label---` separators in meta.json. */
+#nd-sidebar p,
+#nd-sidebar-mobile p {
+  color: var(--ns-ink-mute);
+  font-size: 0.8125rem;
+  font-weight: 450;
+  text-transform: none;
+  letter-spacing: 0;
+  padding-inline: 12px;
+}
+
+/* ── table of contents ──────────────────────────────────────────────────── */
+#nd-toc #toc-title {
+  font-family: var(--font-sans);
+  color: var(--ns-ink);
+  font-weight: 600;
+  font-size: 0.844rem;
+}
+#nd-toc a {
+  font-size: 0.844rem;
+  color: var(--ns-ink-mute);
+}
+#nd-toc a:hover {
+  color: var(--ns-ink);
+}
+#nd-toc a[data-active="true"] {
+  color: var(--ns-accent);
+  font-weight: 560;
+}
+
+/* ── page ───────────────────────────────────────────────────────────────── */
+#nd-page {
+  --ns-measure: 40rem;
+  font-size: 17px;
+}
+#nd-page > * {
+  max-width: var(--ns-measure);
+}
+#nd-page > h1 {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  line-height: 1.08;
+  color: var(--ns-ink);
+}
+#nd-page > h1 + p {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  line-height: 1.55;
+  color: var(--ns-ink-soft);
+}
+/* The Copy Markdown / Open row under the description. */
+#nd-page > h1 + p + div {
+  margin-top: 0;
+  padding-bottom: 22px;
+  border-color: var(--ns-rule);
+}
+
+/* ── prose ──────────────────────────────────────────────────────────────── */
+#nd-page .prose {
+  --tw-prose-body: var(--ns-ink-soft);
+  --tw-prose-headings: var(--ns-ink);
+  --tw-prose-links: var(--ns-accent);
+  --tw-prose-bold: var(--ns-ink);
+  --tw-prose-counters: var(--ns-ink-mute);
+  --tw-prose-bullets: var(--ns-ink-faint);
+  --tw-prose-hr: var(--ns-rule);
+  --tw-prose-quote-borders: var(--ns-rule);
+  --tw-prose-th-borders: var(--ns-rule);
+  --tw-prose-td-borders: var(--ns-rule);
+  --tw-prose-code: var(--ns-ink);
+  font-size: inherit;
+  line-height: 1.65;
+}
+#nd-page .prose p {
+  margin-block: 0 1em;
+}
+#nd-page .prose strong {
+  font-weight: 600;
+}
+#nd-page .prose :is(h2, h3, h4) {
+  color: var(--ns-ink);
+  scroll-margin-top: 5rem;
+}
+#nd-page .prose h2 {
+  margin: 2.1em 0 0.5em;
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+}
+#nd-page .prose h3 {
+  margin: 1.7em 0 0.4em;
+  font-size: 1.28rem;
+  font-weight: 550;
+  letter-spacing: -0.006em;
+  line-height: 1.3;
+}
+#nd-page .prose h4 {
+  margin: 1.5em 0 0.4em;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#nd-page .prose :is(h2, h3, h4) > a {
+  color: inherit;
+  text-decoration: none;
+}
+#nd-page .prose a:not([data-card]) {
+  color: var(--ns-accent);
+  font-weight: inherit;
+  text-decoration-color: color-mix(in oklab, var(--ns-accent) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+#nd-page .prose a:not([data-card]):hover {
+  opacity: 1;
+  color: var(--ns-ink);
+  text-decoration-color: currentColor;
+}
+#nd-page .prose :is(ul, ol) {
+  margin-block: 0.4em 1.1em;
+  padding-inline-start: 1.3em;
+}
+#nd-page .prose li {
+  margin-block: 0.35em;
+  padding-inline-start: 0.2em;
+}
+#nd-page .prose li > p {
+  margin-block: 0.35em;
+}
+
+/* Inline code: a quiet chip, no border. */
+#nd-page .prose :not(pre) > code {
+  padding: 0.12em 0.38em;
+  border: 0;
+  border-radius: 5px;
+  background: var(--ns-paper-3);
+  color: var(--ns-ink);
+  font-size: 0.875em;
+  font-weight: 450;
+  white-space: nowrap;
+}
+
+/* Code blocks. */
+#nd-page figure.shiki {
+  margin-block: 1.1em 1.6em;
+  background: var(--ns-paper-3);
+  border: 1px solid var(--ns-rule);
+  border-radius: 10px;
+}
+#nd-page figure.shiki pre {
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+/* Tables. Fumadocs wraps each one in a scroll container. */
+#nd-page .prose div:has(> table) {
+  margin-block: 1.1em 1.7em;
+  border: 1px solid var(--ns-rule);
+  border-radius: 10px;
+}
+#nd-page .prose table {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#nd-page .prose thead th {
+  padding: 10px 16px;
+  background: var(--ns-paper-2);
+  color: var(--ns-ink);
+  font-weight: 600;
+  border: 0;
+  border-bottom: 1px solid var(--ns-rule);
+}
+#nd-page .prose tbody td {
+  padding: 10px 16px;
+  border: 0;
+  border-top: 1px solid var(--ns-rule);
+  vertical-align: top;
+}
+#nd-page .prose tbody tr:first-child td {
+  border-top: 0;
+}
+#nd-page .prose tbody td:first-child {
+  color: var(--ns-ink);
+}
+#nd-page .prose tbody tr:hover td {
+  background: color-mix(in oklab, var(--ns-paper-2) 55%, transparent);
+}
+
+/* Callouts: a tinted panel, never an accent stripe. */
+.ns-callout {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+  margin: 1.2em 0 1.7em;
+  padding: 15px 18px;
+  background: var(--ns-paper-2);
+  border: 1px solid var(--ns-rule);
+  border-radius: 12px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--ns-ink-soft);
+}
+.ns-callout[data-tone="warn"] {
+  background: color-mix(in oklab, var(--ns-danger) 7%, var(--ns-paper-2));
+}
+.ns-callout-icon {
+  margin-top: 3px;
+  color: var(--ns-accent);
+}
+.ns-callout[data-tone="warn"] .ns-callout-icon {
+  color: var(--ns-danger);
+}
+.ns-callout-body > :first-child {
+  margin-top: 0;
+}
+.ns-callout-body > :last-child {
+  margin-bottom: 0;
+}
+#nd-page .prose .ns-callout-body :is(p, ul, ol) {
+  margin-block: 0 0.6em;
+}
+#nd-page .prose .ns-callout-body > :last-child {
+  margin-bottom: 0;
+}
+.ns-callout-title {
+  margin: 0 0 4px;
+  color: var(--ns-ink);
+  font-weight: 600;
+}
+
+/* Cards (the index page's "Start here" grid) and the prev/next footer. */
+#nd-page a[data-card="true"],
+#nd-page > div:last-child a {
+  background: var(--ns-paper-2);
+  border-color: var(--ns-rule);
+  border-radius: 12px;
+}
+#nd-page a[data-card="true"]:hover,
+#nd-page > div:last-child a:hover {
+  background: var(--ns-paper-3);
+}
+#nd-page a[data-card="true"] h3 {
+  margin: 0 0 4px;
+  line-height: 1.35;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ns-ink);
+}
+#nd-page a[data-card="true"] p {
+  color: var(--ns-ink-mute);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 767px) {
+  #nd-page {
+    font-size: 16px;
+  }
+  #nd-page .prose :not(pre) > code {
+    white-space: normal;
+  }
+  #nd-page > h1 {
+    font-size: 2.1rem;
+  }
+  #nd-page .prose h2 {
+    font-size: 1.45rem;
+  }
 }

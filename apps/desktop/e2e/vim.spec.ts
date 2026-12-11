@@ -129,7 +129,7 @@ test.describe("vim mode", () => {
     const items = page.locator(".av-cm .tiptap ul li");
     await expect(items).toHaveCount(1);
     await page.keyboard.press("o");
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.type("item two");
     await expect(items).toHaveCount(2);
     await expect(items.nth(1)).toContainText("item two");
@@ -141,7 +141,7 @@ test.describe("vim mode", () => {
     await page.keyboard.press("i");
     await page.keyboard.type("hello");
     await page.keyboard.type("jk");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await expect(page.locator(".av-cm .tiptap")).toContainText("hello");
     await expect(page.locator(".av-cm .tiptap")).not.toContainText("helloj");
   });
@@ -157,10 +157,10 @@ test.describe("vim mode", () => {
     await expect(page.locator(".av-find-input")).toBeFocused();
     await page.keyboard.type("zebra");
     await page.keyboard.press("Enter"); // from ON the first match → the second
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await expect(stat(page)).toHaveText(/:11$/);
     await page.keyboard.press("Escape"); // bar closes, highlights stay
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await page.keyboard.press("n");
     await expect(stat(page)).toHaveText(/:21$/);
     await page.keyboard.press("n"); // wraps
@@ -169,11 +169,11 @@ test.describe("vim mode", () => {
     await expect(stat(page)).toHaveText(/:21$/);
     await page.keyboard.press("x"); // one character, not the match
     await expect(lastBlock(page)).toHaveText("zebra one zebra two ebra");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await page.keyboard.press("0");
     await page.keyboard.press("*"); // word under the cursor, next occurrence
     await expect(stat(page)).toHaveText(/:11$/);
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
   });
 
   test("Space opens the leader palette from normal mode", async ({ page }) => {
@@ -234,7 +234,7 @@ test.describe("vim mode", () => {
     await page.keyboard.press("Quote"); // "
     await page.keyboard.up("Shift");
     await expect(lastBlock(page)).toHaveText('say "" now');
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
   });
 
   test("Esc closes an open slash menu AND leaves insert mode", async ({ page }) => {
@@ -247,7 +247,7 @@ test.describe("vim mode", () => {
     await page.keyboard.type("/he");
     await expect(page.locator(".av-slash")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await expect(page.locator(".av-slash")).toHaveCount(0);
   });
 
@@ -260,11 +260,11 @@ test.describe("vim mode", () => {
     await page.keyboard.press("c");
     await expect(page.locator(".av-showcmd")).toHaveText("c");
     await page.keyboard.press("w");
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.type("delta");
     await page.keyboard.press("Escape");
     await expect(lastBlock(page)).toHaveText("alpha delta gamma");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     // one undo restores both the cut and the typed text
     await page.keyboard.press("u");
     await expect(lastBlock(page)).toHaveText("alpha beta gamma");
@@ -322,15 +322,15 @@ test.describe("vim mode", () => {
     const title = page.locator(".av-cm .tiptap > h1").first();
     await expect(title).toHaveText("Untitled");
     // a fresh note opens in insert mode with the title selected; leave it first
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("g");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await page.keyboard.press("V");
-    await expect(mode(page)).toHaveText("VISUAL");
+    await expect(mode(page)).toHaveText("Visual");
     await page.keyboard.press("c");
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.type("Renamed");
     await expect(title).toHaveText("Renamed");
     await page.keyboard.press("Escape");
@@ -341,7 +341,7 @@ test.describe("vim mode", () => {
     await page.keyboard.press("d");
     await expect(lastBlock(page)).toHaveText(" world");
     await page.keyboard.press("i");
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.type("bye");
     await expect(lastBlock(page)).toHaveText("bye world");
     await page.keyboard.press("Escape");
@@ -366,9 +366,9 @@ test.describe("vim mode", () => {
     await page.mouse.down();
     await page.mouse.move(box.x + 60, y, { steps: 6 });
     await page.mouse.up();
-    await expect(mode(page)).toHaveText("VISUAL");
+    await expect(mode(page)).toHaveText("Visual");
     await page.keyboard.press("Escape");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
   });
 
   test("Tab on a paragraph is a swallowed no-op in normal mode, indents in insert (issue #23 semantics)", async ({
@@ -425,12 +425,12 @@ test.describe("vim mode", () => {
     await page.keyboard.type("Inserted");
     await page.keyboard.press("Escape");
     await page.keyboard.press("j");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await expect(list.locator("> li")).toHaveCount(3);
     await page.keyboard.press("Tab");
     await expect(list.locator("> li")).toHaveCount(2);
     await expect(list.locator("> li").nth(1).locator("ol > li")).toHaveText(["Second item"]);
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
     await expect(content).toBeFocused();
     await page.keyboard.down("Shift");
     await page.keyboard.press("Tab");
@@ -459,7 +459,7 @@ test.describe("vim mode", () => {
     await expect(items).toHaveText(["First item", ""]);
     // i on the empty item: the text lands THERE, not at the end of item 1
     await page.keyboard.press("i");
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.type("Second");
     await expect(items).toHaveText(["First item", "Second"]);
     await page.keyboard.press("Escape");
@@ -471,7 +471,7 @@ test.describe("vim mode", () => {
     await expect(items).toHaveText(["First item", "Second", ""]);
     // o on the empty item opens a fourth item below it and types there
     await page.keyboard.press("o");
-    await expect(mode(page)).toHaveText("INSERT");
+    await expect(mode(page)).toHaveText("Insert");
     await page.keyboard.type("Fourth");
     await expect(items).toHaveText(["First item", "Second", "", "Fourth"]);
     await page.keyboard.press("Escape");
@@ -481,6 +481,6 @@ test.describe("vim mode", () => {
     await page.keyboard.type("Third");
     await expect(items).toHaveText(["First item", "Second", "Third", "", "Fourth"]);
     await page.keyboard.press("Escape");
-    await expect(mode(page)).toHaveText("NORMAL");
+    await expect(mode(page)).toHaveText("Normal");
   });
 });
