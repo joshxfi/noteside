@@ -15,6 +15,7 @@ import {
 import { previewGradient, SYSTEM_THEME, type Theme, themeById } from "../themes";
 import { systemGradient, type ThemeSlot } from "./theme-picker";
 import { DOWNLOAD_PAGE, type UpdateCheck } from "../check-update";
+import { canSelfUpdate, type InstallState } from "../self-update";
 import { openExternal } from "../open-external";
 import { useAppVersion } from "../use-app-version";
 import { trapTab } from "./focus-trap";
@@ -151,6 +152,11 @@ export interface SettingsPanelProps {
   update: UpdateCheck | null;
   /** Force an on-demand re-check; resolves to the fresh result. */
   onCheckUpdate: () => Promise<UpdateCheck>;
+  /** In-app install state, owned by App so it survives closing Settings. */
+  install: InstallState;
+  /** Download and install the update, then relaunch. App ignores a second call
+   *  while one runs. */
+  onInstallUpdate: () => void;
   onClose: () => void;
   onEditFile: () => void;
   onShortcuts: () => void;
@@ -163,6 +169,8 @@ export function SettingsPanel({
   setCfg,
   update,
   onCheckUpdate,
+  install,
+  onInstallUpdate,
   onClose,
   onEditFile,
   onShortcuts,
@@ -183,6 +191,21 @@ export function SettingsPanel({
     kind: "idle",
   });
   const about = manual.kind === "checking" ? manual : (update ?? manual);
+  // In-app install: macOS, Windows and the Linux AppImage. A .deb/.rpm install
+  // (and the web demo) keeps the download link.
+  const [selfUpdate, setSelfUpdate] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void canSelfUpdate().then((ok) => {
+      if (live) setSelfUpdate(ok);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const runInstall = () => {
+    if (install.kind !== "working") onInstallUpdate();
+  };
 
   useEffect(() => {
     panelRef.current?.focus();
@@ -196,8 +219,10 @@ export function SettingsPanel({
   // landing's OS-aware download section; otherwise (never checked, up to date,
   // or the last check failed) it runs the check again.
   const onAboutAction = () => {
-    if (about.kind === "available") void openExternal(DOWNLOAD_PAGE);
-    else void runCheck();
+    if (about.kind === "available") {
+      if (selfUpdate && install.kind !== "failed") runInstall();
+      else void openExternal(DOWNLOAD_PAGE);
+    } else void runCheck();
   };
   const aboutControl = () => {
     switch (about.kind) {
@@ -218,6 +243,53 @@ export function SettingsPanel({
           </>
         );
       case "available":
+        if (selfUpdate && install.kind === "working") {
+          const p = install.progress;
+          return (
+            <span className="set-updnote" role="status">
+              {p === null
+                ? "Downloading…"
+                : p >= 1
+                  ? "Installing…"
+                  : `Downloading ${Math.round(p * 100)}%`}
+            </span>
+          );
+        }
+        if (selfUpdate && install.kind === "failed") {
+          // The download page stays one click away when the in-app install
+          // can't finish (offline, a blocked download, a failed install).
+          return (
+            <>
+              <span className="set-updnote">Update failed</span>
+              <button type="button" tabIndex={-1} className="set-editfile" onClick={runInstall}>
+                Try again
+              </button>
+              <button
+                type="button"
+                tabIndex={-1}
+                className="set-editfile"
+                onClick={() => void openExternal(DOWNLOAD_PAGE)}
+              >
+                Downloads&nbsp;→
+              </button>
+            </>
+          );
+        }
+        if (selfUpdate) {
+          return (
+            <>
+              <span className="set-updnote">v{about.latest} available</span>
+              <button
+                type="button"
+                tabIndex={-1}
+                className="set-editfile set-update"
+                onClick={onAboutAction}
+              >
+                Update and restart
+              </button>
+            </>
+          );
+        }
         return (
           <button
             type="button"
@@ -638,7 +710,7 @@ export function SettingsPanel({
             focus={cur}
             setFocus={setFocus}
             label="Check for updates on launch"
-            hint="at most once a day, never installs"
+            hint="at most once a day; installs only when you click"
           >
             <button
               type="button"

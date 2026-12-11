@@ -94,4 +94,13 @@ The text can be edited while the release is still a draft, because the publish j
 
 ## 5. Report
 
+Check the updater feed first. The four legs merge their entries into one `latest.json`, so a leg that lost the race leaves installed apps of that platform without the update:
+
+```bash
+curl -sL https://github.com/joshxfi/noteside/releases/latest/download/latest.json \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['version']); [print(k, bool(v.get('signature'))) for k,v in sorted(d['platforms'].items())]"
+```
+
+It should name the new version and list `darwin-aarch64`, `darwin-x86_64`, `linux-x86_64` and `windows-x86_64` (plus their `-app`, `-appimage`, `-nsis` and `-msi` variants), each with a signature. A missing platform means rerunning that leg.
+
 Report the release URL (`gh release view v<version> --json url,assets`), the builds and their results, and any rerun. The landing caches release data per browser session. Users on the previous version see the update badge at their next launch.

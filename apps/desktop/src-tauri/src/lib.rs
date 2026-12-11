@@ -32,6 +32,11 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }));
+        // In-app updates: the updater downloads and installs a signed bundle
+        // (see plugins.updater in tauri.conf.json), the process plugin relaunches.
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init());
     }
 
     builder
@@ -63,6 +68,7 @@ pub fn run() {
             commands::record_open,
             commands::search_files,
             commands::search_content,
+            commands::can_self_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
