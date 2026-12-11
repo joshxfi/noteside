@@ -401,10 +401,14 @@ samp {
   gap: 4px;
   min-width: 0;
 }
+/* Geist has no small-text cut, so at sidebar sizes 400 reads spindly under
+   macOS antialiasing; 450 with a hair of negative tracking sits like a text
+   face. Folder names stay one step heavier (500). */
 .av-item-title {
   font-family: var(--ui);
   font-size: calc(14px * var(--ui-scale));
-  font-weight: 400;
+  font-weight: 450;
+  letter-spacing: -0.005em;
   color: var(--ink);
   display: flex;
   align-items: center;
@@ -436,6 +440,11 @@ samp {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Geist's middle dot is narrow and its spaces tight, so "tag · 3w ago" ran
+   together: widen only the separator (word-spacing would also stretch "3w ago") */
+.av-item-sep {
+  margin: 0 0.15em;
 }
 /* hover-revealed row actions (pin toggle, note menu). CSS-only reveal: the row
    is memoized and pointer motion must never re-render it. pointer-events off at
@@ -528,7 +537,8 @@ samp {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 450;
+  font-weight: 500;
+  letter-spacing: -0.005em;
 }
 /* the OPEN note's folder — "where am I", even when the note row is off screen */
 .av-grouphead.is-here .av-group-name {

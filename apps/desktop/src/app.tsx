@@ -344,7 +344,12 @@ const NoteRow = memo(function NoteRow({
           {note.pinned && <IconPinned className="av-item-pin" size={11} aria-label="pinned" />}
         </span>
         <span className="av-item-meta" title={new Date(note.updated).toLocaleString()}>
-          {note.tags[0] ? `${note.tags[0]} · ` : ""}
+          {note.tags[0] && (
+            <>
+              {note.tags[0]}
+              <span className="av-item-sep"> · </span>
+            </>
+          )}
           {relTime(note.updated, now)}
         </span>
       </span>
