@@ -129,6 +129,11 @@ function largeSeeds(): Seed[] {
 }
 
 const DEMO = "/demo-notebook";
+
+/** The landing page's demo iframe loads the app with `?embed`. There a first
+ *  visit opens the seeded notebook directly, with no onboarding or picker. */
+const isEmbedDemo = (): boolean =>
+  typeof location !== "undefined" && new URLSearchParams(location.search).has("embed");
 const NOW0 = Date.now();
 const demoNb: Notebook = {
   recs: seedRecs(NOTES, NOW0),
@@ -808,10 +813,14 @@ export const mockBackend: Backend = {
   async getConfig() {
     try {
       const v = localStorage.getItem(LS("config"));
-      return v ? (JSON.parse(v) as Partial<Config>) : null;
+      if (v) return JSON.parse(v) as Partial<Config>;
     } catch {
-      return null;
+      /* fall through */
     }
+    // The landing demo opens straight into the seeded notebook: an empty
+    // stored config (not null) skips the vim/plain-keyboard choice and keeps
+    // the defaults, so a visitor sees plain-keyboard mode.
+    return isEmbedDemo() ? {} : null;
   },
   async setConfig(cfg) {
     try {
@@ -822,10 +831,13 @@ export const mockBackend: Backend = {
   },
   async getLastNotebook() {
     try {
-      return localStorage.getItem(LS("lastNotebook"));
+      const v = localStorage.getItem(LS("lastNotebook"));
+      if (v) return v;
     } catch {
-      return null;
+      /* fall through */
     }
+    // The landing demo skips the notebook picker too (see getConfig).
+    return isEmbedDemo() ? DEMO : null;
   },
   async setLastNotebook(path) {
     try {
