@@ -2441,7 +2441,7 @@ dependencies = [
 
 [[package]]
 name = "noteside"
-version = "1.10.0"
+version = "1.11.0"
 dependencies = [
  "criterion",
  "notify",

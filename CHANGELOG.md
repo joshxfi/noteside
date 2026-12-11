@@ -1,3 +1,9 @@
+## [1.11.0](https://github.com/joshxfi/noteside/compare/v1.10.0...v1.11.0) (2026-12-11)
+
+### Features
+
+* install updates from inside the app ([b9dd80c](https://github.com/joshxfi/noteside/commit/b9dd80c02e977b108a266fbdd9043626112ead07))
+
 ## [1.10.0](https://github.com/joshxfi/noteside/compare/v1.9.0...v1.10.0) (2026-12-11)
 
 ### Features
