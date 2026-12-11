@@ -94,7 +94,7 @@ test.describe("pointer ergonomics", () => {
 
   test("the notebook create form has a clickable submit", async ({ page }) => {
     await boot(page);
-    await page.locator(".av-titlebar").getByRole("button", { name: "switch notebook" }).click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "New notebook" }).click();
     const create = page.locator(".nb-createactions .cfm-btn");
     await expect(create).toBeDisabled(); // no name typed yet

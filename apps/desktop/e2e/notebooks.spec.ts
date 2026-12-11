@@ -10,7 +10,7 @@ test.describe("notebook switcher", () => {
       1,
     );
 
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await expect(page.locator(".nb-panel")).toBeVisible();
     // both seeded notebooks are listed, current one marked
     await expect(page.locator(".nb-list .fnd-row").filter({ hasText: "demo-journal" })).toHaveCount(
@@ -31,7 +31,7 @@ test.describe("notebook switcher", () => {
 
   test("New notebook… creates and opens an empty notebook", async ({ page }) => {
     await boot(page);
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "New notebook" }).click();
 
     // create mode: name field + a location line
@@ -46,7 +46,7 @@ test.describe("notebook switcher", () => {
     await expect(page.locator(".av-empty .av-link")).toHaveCount(0);
 
     // reopening the switcher shows it as the current notebook
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await expect(page.locator(".fnd-row").filter({ hasText: "My Fresh Notebook" })).toContainText(
       "current",
     );
@@ -59,10 +59,10 @@ test.describe("notebook switcher", () => {
     await target.click();
     await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(title);
 
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "demo-journal" }).click();
     await expect(page.locator(".av-item").filter({ hasText: "Monday" })).toHaveCount(1);
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "demo-notebook" }).click();
     await expect(page.locator(".av-item.is-active .av-item-titletext")).toHaveText(title);
   });
@@ -76,10 +76,10 @@ test.describe("notebook switcher", () => {
     await page.keyboard.type("\nSWITCH_MARKER_42");
 
     // switch to the journal, then back — without waiting out the autosave debounce
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "demo-journal" }).click();
     await expect(page.locator(".av-item").filter({ hasText: "Monday" })).toHaveCount(1);
-    await page.locator('button[aria-label="switch notebook"]').click();
+    await page.locator(".av-sidehead .av-notebook").click();
     await page.locator(".nb-list .fnd-row").filter({ hasText: "demo-notebook" }).click();
 
     // back in the origin notebook: the just-saved note is the freshest, so it

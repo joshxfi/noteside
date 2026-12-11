@@ -1182,8 +1182,8 @@ const Sidebar = memo(function Sidebar({
         {/* The header is the OPEN notebook, not the app's name: the dock icon,
             titlebar and window title already say Noteside, and a
             multi-notebook user should never wonder which one they're in. The
-            row opens the switcher — the pointer twin of Mod-o / :notebook
-            beside the titlebar button. */}
+            row opens the switcher — the pointer twin of Mod-o / :notebook (the
+            titlebar has no notebook button; the palette reaches it too). */}
         <div className="av-sidehead">
           <button
             type="button"
@@ -2883,14 +2883,6 @@ export function App() {
             aria-label="search"
           >
             <IconSearch size={15} aria-hidden="true" />
-          </button>
-          <button
-            className="av-iconbtn"
-            onClick={() => setNotebookSwitcherOpen(true)}
-            title={tip("switch notebook", "notebooks", cfg.chords)}
-            aria-label="switch notebook"
-          >
-            <IconBooks size={15} aria-hidden="true" />
           </button>
           <button
             className="av-iconbtn"
