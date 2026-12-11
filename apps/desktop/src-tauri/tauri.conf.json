@@ -48,6 +48,13 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1MTlDNjVBMDU1QkUyNjMKUldSajRsc0ZXc1laZGNUK012eE5ESkJvcTVxNTE0V3dkbHI4NlZGZGkwMFBsTU1zcVlyZ1JsZHkK",
+      "endpoints": ["https://github.com/joshxfi/noteside/releases/latest/download/latest.json"]
+    }
   }
 }

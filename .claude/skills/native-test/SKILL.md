@@ -23,9 +23,14 @@ Ask the user before quitting a copy you didn't start, since it may be their inst
 **As a desktop app.** Use this when the user wants to test it the way they'd use it:
 
 ```bash
-cd apps/desktop && pnpm tauri build --bundles app       # about 1 to 2 minutes
+cd apps/desktop
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/noteside.key)"
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(security find-generic-password -s 'noteside tauri updater key password' -w)"
+pnpm tauri build --bundles app       # about 1 to 2 minutes
 open src-tauri/target/release/bundle/macos/Noteside.app
 ```
+
+The build also writes the signed updater bundle, so it fails at the end without the updater key. On a machine without the key, add `--config '{"bundle":{"createUpdaterArtifacts":false}}'` instead.
 
 The bundle is a release build with an ad hoc signature. Its version is the last released one, because only the Release workflow raises the version. It opens the user's real notebooks.
 

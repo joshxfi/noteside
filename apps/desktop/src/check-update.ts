@@ -1,9 +1,9 @@
 // Lightweight "check for updates": ask GitHub for the latest release and compare
 // its tag to the running version. Runs on launch when the `auto-update` setting is
 // on (throttled — see dueForCheck), and on demand from the Settings About row.
-// There's no auto-updater. macOS builds are signed and notarized, but Windows and
-// Linux builds are not, and nothing here installs: a found update only surfaces a
-// badge and the About row's download link.
+// This module only detects: a found update surfaces a badge and the About row.
+// Installing is self-update.ts (Tauri's updater, on the user's click), and a
+// Linux .deb/.rpm install, which can't update itself, gets the download link.
 // The repo mirrors apps/landing/src/downloads.ts (a separate package we can't import).
 const REPO = "joshxfi/noteside";
 const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;

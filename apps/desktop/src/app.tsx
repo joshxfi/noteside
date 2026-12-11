@@ -86,6 +86,7 @@ import { useGlobalChords } from "./use-global-chords";
 import { isTauri } from "./use-window-controls";
 import { useAppVersion } from "./use-app-version";
 import { checkForUpdate, dueForCheck, isNewer, type UpdateCheck } from "./check-update";
+import { installUpdate, type InstallState } from "./self-update";
 import { disposeNativeMenus, showFolderContextMenu, showNoteContextMenu } from "./native-menu";
 import { sanitizeChordOverrides } from "./shortcut";
 import {
@@ -1683,6 +1684,29 @@ export function App() {
     }
     await configWriteTail.current;
   }, [persistConfig]);
+  // The About row's "Update and restart". The state lives here, not in the
+  // panel: closing Settings mid-download keeps the progress, and the ref
+  // refuses a second install while one runs. Success relaunches the app.
+  const [install, setInstall] = useState<InstallState>({ kind: "idle" });
+  const installing = useRef(false);
+  const installAndRelaunch = useCallback(async () => {
+    if (installing.current) return;
+    installing.current = true;
+    setInstall({ kind: "working", progress: null });
+    try {
+      const installed = await installUpdate(
+        (progress) => setInstall({ kind: "working", progress }),
+        async () => {
+          await Promise.allSettled([flushConfig(), session.flush()]);
+        },
+      );
+      if (!installed) setInstall({ kind: "failed" });
+    } catch {
+      setInstall({ kind: "failed" });
+    } finally {
+      installing.current = false;
+    }
+  }, [flushConfig, session]);
   useEffect(() => {
     const flushAll = async () => {
       // allSettled keeps a failed config write from preventing note durability
@@ -3034,6 +3058,8 @@ export function App() {
             setCfg={setCfgPatch}
             update={update}
             onCheckUpdate={runUpdateCheck}
+            install={install}
+            onInstallUpdate={installAndRelaunch}
             onClose={closeSettings}
             onEditFile={openConfig}
             onShortcuts={() => openFromSettings(() => setCheatsheetOpen(true))}

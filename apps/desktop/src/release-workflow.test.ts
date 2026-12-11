@@ -37,4 +37,18 @@ describe("release publication ordering", () => {
       workflow.indexOf("--draft=false --latest"),
     );
   });
+
+  // The in-app updater reads releases/latest/download/latest.json and checks
+  // each bundle's signature. Without the key the builds fail (the config asks
+  // for updater artifacts); without the JSON installed apps never see updates.
+  it("signs updater bundles and uploads latest.json", () => {
+    expect(workflow).toContain(
+      "TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}",
+    );
+    expect(workflow).toContain(
+      "TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}",
+    );
+    expect(workflow).toContain("includeUpdaterJson: true");
+    expect(workflow).toContain("updaterJsonPreferNsis: true");
+  });
 });

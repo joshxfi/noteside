@@ -40,6 +40,24 @@ describe("tauri capabilities", () => {
     expect(caps.permissions).toContain("opener:allow-reveal-item-in-dir");
   });
 
+  // Settings → About's "Update and restart" (self-update.ts): the updater's
+  // check/download/install and the process plugin's relaunch. Without either
+  // grant the invoke is denied and the row just says "Update failed".
+  it("grants the updater and relaunch (in-app updates)", () => {
+    expect(caps.permissions).toContain("updater:default");
+    expect(caps.permissions).toContain("process:allow-restart");
+  });
+
+  // The updater verifies every download against this key and reads the
+  // published release's latest.json; a draft is never served from that URL.
+  it("configures the updater with a pubkey and the latest-release endpoint", () => {
+    expect(conf.bundle.createUpdaterArtifacts).toBe(true);
+    expect(conf.plugins.updater.pubkey.length).toBeGreaterThan(40);
+    expect(conf.plugins.updater.endpoints).toEqual([
+      "https://github.com/joshxfi/noteside/releases/latest/download/latest.json",
+    ]);
+  });
+
   // Relative image srcs render through convertFileSrc (editor/image.ts). The
   // STATIC scope stays EMPTY on purpose (least privilege): open_notebook
   // grants the opened folder at runtime via asset_protocol_scope(), so the

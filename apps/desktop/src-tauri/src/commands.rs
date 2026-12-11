@@ -1521,3 +1521,16 @@ mod tests {
         assert!(g.root.is_none());
     }
 }
+
+/// Whether this install can replace itself through the updater. macOS and
+/// Windows always can. On Linux only an AppImage can (the updater swaps the
+/// file named by `APPIMAGE`); a .deb or .rpm install belongs to the package
+/// manager, so the app sends those users to the downloads page instead.
+#[tauri::command]
+pub fn can_self_update() -> bool {
+    if cfg!(target_os = "linux") {
+        std::env::var_os("APPIMAGE").is_some()
+    } else {
+        true
+    }
+}
