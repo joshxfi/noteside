@@ -1,5 +1,5 @@
 import { useLoaderData, type LoaderFunctionArgs } from "react-router";
-import { DocsLayout } from "fumadocs-ui/layouts/docs";
+import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import {
   DocsBody,
   DocsDescription,
@@ -7,7 +7,7 @@ import {
   DocsTitle,
   MarkdownCopyButton,
   ViewOptionsPopover,
-} from "fumadocs-ui/layouts/docs/page";
+} from "fumadocs-ui/layouts/notebook/page";
 import { getPageMarkdownUrl, source } from "@/lib/source";
 import browserCollections from "collections/browser";
 import { baseOptions } from "@/lib/layout.shared";
@@ -38,7 +38,8 @@ const clientLoader = browserCollections.docs.createClientLoader({
     const title = `${frontmatter.title} — Noteside Docs`;
     const ogType = url === "/" ? "website" : "article";
     return (
-      <DocsPage toc={toc}>
+      // The rail lists h2 and h3 only; the h4 group labels above tables would crowd it.
+      <DocsPage toc={toc.filter((item) => item.depth <= 3)}>
         {/* SEO — React 19 hoists these into the prerendered <head>. */}
         <title>{title}</title>
         <meta name="description" content={frontmatter.description} />
@@ -92,8 +93,12 @@ export default function Page() {
   const loaderData = useLoaderData<typeof loader>();
   const { pageTree, path, markdownUrl } = useFumadocsLoader(loaderData);
 
+  const base = baseOptions();
+
+  // The notebook layout with a top nav: logo, search and links in one header bar,
+  // the page tree in a sidebar below it.
   return (
-    <DocsLayout {...baseOptions()} tree={pageTree}>
+    <DocsLayout {...base} nav={{ ...base.nav, mode: "top" }} tree={pageTree}>
       {clientLoader.useContent(loaderData.path, { markdownUrl, path, url: loaderData.url })}
     </DocsLayout>
   );

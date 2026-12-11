@@ -48,7 +48,7 @@ export interface Downloads {
   version: string | null;
   /** One direct download per platform (most common variant), in mac/windows/linux order. */
   platforms: PlatformLink[];
-  /** The Releases page ("All downloads ↗") — the escape hatch for other arches/variants. */
+  /** The Releases page ("All downloads") — the escape hatch for other arches/variants. */
   allDownloads: Cta;
 }
 
@@ -167,7 +167,7 @@ export function buildDownloads(os: OS, macArch: MacArch, release: Release | null
   // new-tab link and as the transient target for a known OS before the release
   // loads, so the button always shows the right OS label from first paint.
   const page = (label: string): Cta => ({ label, href: LATEST_PAGE, download: false });
-  const allDownloads = page("All downloads ↗");
+  const allDownloads = page("All downloads");
   // Fields common to every branch — the inline platform links, the Releases-page
   // escape hatch, and the version.
   const base = { version, platforms: platformLinks(a), allDownloads };

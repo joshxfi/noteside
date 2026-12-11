@@ -1,44 +1,60 @@
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Noteside landing — design tokens (oklch palette, ported from the design).
-   Switched by `data-theme`; light is active today, dark kept for a future toggle.
+   Noteside landing — design tokens (direction B, "plum, sharpened").
+   Switched by `data-theme`; light is the page default, and the dark block also
+   paints the closing call-to-action panel.
    ───────────────────────────────────────────────────────────────────────── */
+
+/* Geist (sans) and Newsreader (serif) load from Google Fonts in index.html. */
+
 :root {
   --serif: "Newsreader", Georgia, "Times New Roman", serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --accent-base: oklch(0.565 0.095 350);
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Code and keycaps only; nothing is loaded for it. */
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 [data-theme="light"] {
-  --paper: oklch(0.971 0.011 79);
-  --paper-2: oklch(0.948 0.014 78);
-  --paper-3: oklch(0.918 0.017 77);
-  --ink: oklch(0.315 0.022 53);
-  --ink-soft: oklch(0.47 0.02 56);
-  --ink-faint: oklch(0.635 0.016 60);
-  --rule: oklch(0.886 0.016 75);
-  --rule-soft: oklch(0.918 0.013 76);
-  --accent: var(--accent-base);
-  --accent-ink: oklch(0.985 0.01 80);
-  --shadow: 0 30px 70px -28px rgba(90, 55, 25, 0.4), 0 8px 24px -16px rgba(90, 55, 25, 0.28);
+  --paper: #f8f7f5;
+  --paper-2: #ece9e6;
+  --paper-3: #dedad6;
+  --ink: #1d1a1f;
+  --ink-soft: #433d48;
+  --ink-mute: #5c5561;
+  --ink-faint: #a39ca6;
+  --rule: #d6d1cc;
+  --accent: #8b2f6a;
+  --accent-ink: #ffffff;
+  --danger: #b9301e;
+  --shadow-tint: rgba(29, 26, 31, 0.35);
+  --shadow: 0 40px 80px -40px rgba(29, 26, 31, 0.35), 0 10px 24px -18px rgba(29, 26, 31, 0.25);
+  color-scheme: light;
 }
 [data-theme="dark"] {
-  --paper: oklch(0.222 0.012 58);
-  --paper-2: oklch(0.262 0.013 58);
-  --paper-3: oklch(0.312 0.015 58);
-  --ink: oklch(0.892 0.016 78);
-  --ink-soft: oklch(0.72 0.017 72);
-  --ink-faint: oklch(0.56 0.016 66);
-  --rule: oklch(0.345 0.013 60);
-  --rule-soft: oklch(0.3 0.012 60);
-  --accent: color-mix(in oklab, var(--accent-base), white 18%);
-  --accent-ink: oklch(0.2 0.02 60);
-  --shadow: 0 34px 80px -24px rgba(0, 0, 0, 0.6);
+  --paper: #17141a;
+  --paper-2: #221d26;
+  --paper-3: #302a35;
+  --ink: #efeaf1;
+  --ink-soft: #cbc3cf;
+  --ink-mute: #a79eac;
+  --ink-faint: #675e6d;
+  --rule: #3b3441;
+  --accent: #e48fc3;
+  --accent-ink: #1d1a1f;
+  --danger: #ec5d50;
+  --shadow-tint: rgba(0, 0, 0, 0.6);
+  --shadow: 0 40px 80px -36px rgba(0, 0, 0, 0.7), 0 10px 24px -18px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+/* The drawn window frame is a touch darker than a hairline, as in the design. */
+[data-theme] {
+  --frame: color-mix(in oklab, var(--rule), var(--ink) 6%);
 }
 
 /* Expose the tokens to Tailwind utilities. `inline` resolves to the data-theme vars
    at runtime, so bg-paper / text-ink / font-serif / text-accent follow the theme. */
 @theme inline {
+  --font-sans: var(--sans);
   --font-serif: var(--serif);
   --font-mono: var(--mono);
   --color-paper: var(--paper);
@@ -46,47 +62,38 @@
   --color-paper-3: var(--paper-3);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
+  --color-ink-mute: var(--ink-mute);
   --color-ink-faint: var(--ink-faint);
   --color-rule: var(--rule);
-  --color-rule-soft: var(--rule-soft);
+  --color-frame: var(--frame);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
 }
 
 @theme {
   /* the design's single mobile breakpoint (720px) */
   --breakpoint-sm: 45rem;
-
-  --animate-keydrop: keydrop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
-  --animate-capfade: capfade 0.3s ease;
-  @keyframes keydrop {
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes capfade {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* in-page anchors land below the 76px sticky header */
+    scroll-padding-top: 90px;
   }
   body {
     margin: 0;
     background: var(--paper);
     color: var(--ink);
-    font-family: var(--serif);
-    font-size: 18px;
+    font-family: var(--sans);
+    font-optical-sizing: auto;
+    font-size: 16px;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+  }
+  .font-serif {
+    font-optical-sizing: auto;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -101,143 +108,96 @@
 }
 
 @layer components {
-  /* centered page container */
+  /* centered page container (the design's 1200px measure, 40px gutters) */
   .wrap {
-    width: min(1120px, 92vw);
+    width: 100%;
+    max-width: 1200px;
     margin: 0 auto;
+    padding-inline: 40px;
+    box-sizing: border-box;
+  }
+  @media (max-width: 45rem) {
+    .wrap {
+      padding-inline: 20px;
+    }
   }
 
   /* buttons */
   .btn {
-    font-family: var(--mono);
-    font-size: 13.5px;
-    padding: 10px 18px;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    padding: 12px 20px;
     border-radius: 10px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    border: 1px solid transparent;
     white-space: nowrap;
+    text-decoration: none;
     transition:
       transform 0.12s ease,
-      filter 0.12s ease;
+      filter 0.12s ease,
+      background-color 0.12s ease;
   }
   .btn:hover {
     transform: translateY(-1px);
+  }
+  .btn-sm {
+    font-size: 15px;
+    padding: 9px 16px;
   }
   .btn-primary {
     background: var(--accent);
     color: var(--accent-ink);
   }
   .btn-primary:hover {
-    filter: brightness(1.05);
+    filter: brightness(1.08);
   }
   .btn-ghost {
-    background: transparent;
-    color: var(--ink-soft);
-    border-color: var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--rule);
   }
   .btn-ghost:hover {
     background: var(--paper-3);
-    color: var(--ink);
   }
 
-  /* logo: wordmark (trailing block cursor) + mark (serif N + plum caret tile) */
-  .wordtype {
-    line-height: 1;
-    white-space: nowrap;
-  }
-  .blockcur {
-    display: inline-block;
-    width: 0.46em;
-    height: 0.82em;
-    background: var(--accent);
-    border-radius: 0.05em;
-    margin-left: 0.1em;
-    vertical-align: baseline;
-    transform: translateY(0.05em);
-  }
-  .bmark {
-    width: 30px;
+  /* a keycap */
+  .kbd {
+    display: inline-flex;
+    min-width: 30px;
     height: 30px;
-    flex: none;
-    border-radius: 8px;
-    background: var(--paper);
-    box-shadow: inset 0 0 0 1px var(--rule);
-    display: inline-flex;
+    padding: 0 6px;
+    box-sizing: border-box;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-  }
-  .bmark .n {
-    font-family: var(--serif);
-    font-weight: 600;
-    font-size: 18px;
+    border: 1px solid var(--rule);
+    border-bottom-width: 2px;
+    border-radius: 7px;
+    background: var(--paper);
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 400;
     line-height: 1;
     color: var(--ink);
+    vertical-align: middle;
   }
-  .bmark .cur {
-    width: 4px;
-    height: 14px;
-    border-radius: 1px;
-    background: var(--accent);
-  }
-  .bmark-lg {
-    width: 76px;
-    height: 76px;
-    border-radius: 19px;
-    gap: 4px;
-    box-shadow:
-      inset 0 0 0 1px var(--rule),
-      0 14px 32px -16px rgba(60, 30, 55, 0.4);
-  }
-  .bmark-lg .n {
-    font-size: 44px;
-  }
-  .bmark-lg .cur {
-    width: 9px;
-    height: 35px;
-    border-radius: 2px;
+  .kbd-sm {
+    min-width: 24px;
+    height: 24px;
+    font-size: 13px;
   }
 
-  /* keycast keys + caption */
-  .kc-key {
-    min-width: 48px;
-    height: 56px;
-    padding: 0 16px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 22px;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: 11px;
-    box-shadow: 0 3px 0 var(--rule);
-    opacity: 0;
-    transform: translateY(-8px);
-    animation: var(--animate-keydrop);
-  }
-  .kc-key.on {
-    color: var(--accent-ink);
+  /* the plum block cursor that ends a display heading */
+  .caret {
+    display: inline-block;
+    width: 0.3em;
+    height: 0.68em;
+    margin-left: 0.08em;
+    border-radius: 0.05em;
     background: var(--accent);
-    border-color: transparent;
-    box-shadow: 0 3px 0 color-mix(in oklab, var(--accent), black 18%);
-  }
-  .kc-cap {
-    font-family: var(--serif);
-    font-size: clamp(1.2rem, 2.6vw, 1.7rem);
-    color: var(--ink-soft);
-    max-width: 52ch;
-    transition: opacity 0.3s ease;
-    animation: var(--animate-capfade);
-  }
-  .kc-cap .k {
-    font-family: var(--mono);
-    font-size: 0.82em;
-    color: var(--accent);
   }
 
   /* scroll reveal (JS toggles `.in`) */
@@ -255,16 +215,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kc-key {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-  .kc-cap {
-    animation: none;
-  }
   .reveal {
     opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .btn,
+  .btn:hover {
     transform: none;
     transition: none;
   }

@@ -12,7 +12,7 @@ export function baseOptions(): BaseLayoutProps {
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
     links: [
-      { text: "Noteside", url: SITE_URL, external: true },
+      { text: "noteside.app", url: SITE_URL, external: true },
       { text: "Built by Josh Daniel", url: "https://github.com/joshxfi", external: true },
     ],
   };

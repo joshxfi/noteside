@@ -23,7 +23,7 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
+    href: "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap",
   },
 ];
 
@@ -33,8 +33,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#f9f5ed" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#232323" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#f8f7f5" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#17141a" media="(prefers-color-scheme: dark)" />
         <Meta />
         <Links />
       </head>

@@ -86,7 +86,7 @@ export const EDITOR_FONTS: FontOption[] = [
   },
 ];
 
-// The interface font is fixed to Geist Mono (the `--mono` CSS var in styles.css);
+// The interface font is fixed to Geist (the `--ui` CSS var in styles.css);
 // only the editor font is user-selectable.
 
 export const ESC_PRESETS = [{ label: "Esc", value: "" }];

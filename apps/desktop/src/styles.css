@@ -1,6 +1,10 @@
 :root {
   --serif: "Newsreader", Georgia, "Times New Roman", serif;
-  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  /* The interface face: sidebar, titlebar, status bar, overlays, menus. */
+  --ui: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Code blocks, inline code, keycaps and the config textarea only. The system
+     mono, nothing bundled (the selectable mono EDITOR fonts are separate). */
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --editor-font: var(--serif);
   --editor-size: 19px;
   --editor-lh: 1.75;
@@ -10,57 +14,59 @@
   /* Interface-size knob: multiplies the chrome font-sizes (calc below). The
      editor is immune — it sizes from --editor-size, never from --ui-scale. */
   --ui-scale: 1;
-  --accent-base: oklch(0.565 0.095 350);
-  /* Danger/error red — theme-independent by default; a base16 theme overrides it
-     (with its base08) via an inline var on :root. */
-  --danger: oklch(0.56 0.13 26);
 }
 
+/* The builtin palettes (noteside-light / noteside-dark). A base16 theme writes
+   the primitives inline on <html> (themes.ts THEME_VARS), and every derived
+   token below recomputes from them. */
 [data-theme="light"] {
-  --paper: oklch(0.971 0.011 79);
-  --paper-2: oklch(0.948 0.014 78);
-  --paper-3: oklch(0.918 0.017 77);
-  --ink: oklch(0.315 0.022 53);
-  --ink-soft: oklch(0.47 0.02 56);
+  --paper: #f8f7f5;
+  --paper-2: #ece9e6;
+  --paper-3: #dedad6;
+  --ink: #1d1a1f;
+  --ink-soft: #433d48;
   /* --ink-mute is the quietest TEXT (metadata, hints, placeholders, the status
      bar): at least 4.5:1 on --paper, --paper-2 and --paper-3
      (styles-contrast.test.ts).
      --ink-faint is for glyphs and decoration only: scrollbars, chevrons, the grip. */
-  --ink-mute: oklch(0.505 0.016 60);
-  --ink-faint: oklch(0.635 0.016 60);
-  --rule: oklch(0.886 0.016 75);
-  --rule-soft: oklch(0.918 0.013 76);
-  --accent: var(--accent-base);
-  --accent-ink: oklch(0.985 0.01 80);
-  --active-line: color-mix(in oklab, var(--paper), var(--accent) 5%);
-  --sel: color-mix(in oklab, var(--paper), var(--accent) 24%);
-  --desk-a: color-mix(in oklab, var(--paper), var(--accent) 6%);
-  --desk-b: color-mix(in oklab, var(--paper), var(--accent) 15%);
+  --ink-mute: #5c5561;
+  --ink-faint: #a39ca6;
+  --rule: #d6d1cc;
+  --rule-soft: color-mix(in oklab, var(--rule), var(--paper) 45%);
+  --accent: #8b2f6a;
+  --accent-ink: #ffffff;
+  /* Destructive actions. Never as text on --paper-3 (about 4.3:1). */
+  --danger: #b9301e;
+  --active-line: color-mix(in oklab, var(--paper), var(--accent) 4%);
+  --sel: color-mix(in oklab, var(--paper), var(--accent) 20%);
+  --desk-a: color-mix(in oklab, var(--paper), var(--accent) 5%);
+  --desk-b: color-mix(in oklab, var(--paper-3), var(--accent) 9%);
   --shadow:
-    0 1px 0 rgba(120, 80, 40, 0.04), 0 34px 70px -26px rgba(90, 55, 25, 0.42),
-    0 8px 24px -16px rgba(90, 55, 25, 0.3);
-  --win-border: rgba(110, 75, 40, 0.16);
+    0 1px 0 rgba(29, 26, 31, 0.04), 0 34px 70px -26px rgba(29, 26, 31, 0.36),
+    0 8px 24px -16px rgba(29, 26, 31, 0.26);
+  --win-border: rgba(29, 26, 31, 0.14);
 }
 [data-theme="dark"] {
-  --paper: oklch(0.232 0.012 58);
-  --paper-2: oklch(0.262 0.013 58);
-  --paper-3: oklch(0.312 0.015 58);
-  --ink: oklch(0.892 0.016 78);
-  --ink-soft: oklch(0.72 0.017 72);
-  --ink-mute: oklch(0.68 0.016 66);
-  --ink-faint: oklch(0.56 0.016 66);
-  --rule: oklch(0.345 0.013 60);
-  --rule-soft: oklch(0.3 0.012 60);
-  --accent: color-mix(in oklab, var(--accent-base), white 20%);
-  --accent-ink: oklch(0.2 0.02 60);
-  --active-line: color-mix(in oklab, var(--paper), var(--accent) 9%);
-  --sel: color-mix(in oklab, var(--paper), var(--accent) 30%);
-  /* Derive the backdrop from --paper (darkened) rather than hardcoded oklch bases,
+  --paper: #17141a;
+  --paper-2: #221d26;
+  --paper-3: #302a35;
+  --ink: #efeaf1;
+  --ink-soft: #cbc3cf;
+  --ink-mute: #a79eac;
+  --ink-faint: #675e6d;
+  --rule: #3b3441;
+  --rule-soft: color-mix(in oklab, var(--rule), var(--paper) 45%);
+  --accent: #e48fc3;
+  --accent-ink: #1d1a1f;
+  --danger: #ec5d50;
+  --active-line: color-mix(in oklab, var(--paper), var(--accent) 6%);
+  --sel: color-mix(in oklab, var(--paper), var(--accent) 24%);
+  /* Derive the backdrop from --paper (darkened) rather than hardcoded bases,
      so a full theme that overrides --paper re-skins the desk gradient too. */
   --desk-a: color-mix(in oklab, color-mix(in oklab, var(--paper), black 22%), var(--accent) 7%);
   --desk-b: color-mix(in oklab, color-mix(in oklab, var(--paper), black 42%), var(--accent) 5%);
   --shadow: 0 34px 80px -24px rgba(0, 0, 0, 0.66), 0 10px 30px -18px rgba(0, 0, 0, 0.6);
-  --win-border: rgba(255, 235, 210, 0.1);
+  --win-border: rgba(239, 234, 241, 0.1);
 }
 
 * {
@@ -126,7 +132,8 @@ body {
   margin: 0;
 }
 body {
-  font-family: var(--mono);
+  font-family: var(--ui);
+  font-optical-sizing: auto;
   background: radial-gradient(120% 120% at 30% 0%, var(--desk-a), var(--desk-b) 78%);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
@@ -134,6 +141,14 @@ body {
 }
 #root {
   height: 100%;
+}
+/* Anything code-shaped in the chrome (keycaps, a path in a hint) takes the
+   system mono; the interface itself is Geist. */
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--code);
 }
 
 /* ── desktop + window ─────────────────────────────────────── */
@@ -185,14 +200,14 @@ body {
   cursor: default;
 }
 .av-dot.red {
-  background: #e0664f;
+  background: #ff5f57;
   cursor: pointer;
 }
 .av-dot.amber {
-  background: #e2a93c;
+  background: #febc2e;
 }
 .av-dot.green {
-  background: #5ba85a;
+  background: #28c840;
 }
 .av-dot.red:hover {
   filter: brightness(1.08);
@@ -202,11 +217,10 @@ body {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: calc(12.5px * var(--ui-scale));
-  letter-spacing: 0.04em;
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink-soft);
   pointer-events: none;
-  font-weight: 500;
+  font-weight: 450;
 }
 .av-title .av-ext {
   color: var(--ink-mute);
@@ -302,28 +316,28 @@ body {
   padding: 20px 20px 14px;
 }
 .av-brandmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--serif);
-  font-size: calc(25px * var(--ui-scale));
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-optical-sizing: auto;
+  font-size: calc(24px * var(--ui-scale));
+  font-weight: 500;
+  letter-spacing: -0.02em;
   color: var(--ink);
   line-height: 1;
 }
-/* brand wordmark: trailing plum block cursor (see brand guide) */
-.av-brandcur {
-  display: inline-block;
-  width: 0.44em;
-  height: 0.8em;
-  margin-left: 0.08em;
-  border-radius: 0.05em;
-  background: var(--accent);
-  vertical-align: baseline;
-  transform: translateY(0.06em);
+/* the lockup's mark: with it, the wordmark drops its own cursor */
+.av-brandlogo {
+  flex: none;
+  display: block;
+  width: calc(28px * var(--ui-scale));
+  height: calc(28px * var(--ui-scale));
+  margin-left: -4px;
 }
 .av-brandsub {
   margin-top: 6px;
-  font-size: calc(10.5px * var(--ui-scale));
-  letter-spacing: 0.04em;
+  font-size: calc(11.5px * var(--ui-scale));
   color: var(--ink-mute);
 }
 /* the subline as the open notebook's name — a quiet button that opens the
@@ -338,8 +352,7 @@ body {
   border: none;
   border-radius: 6px;
   background: transparent;
-  font-family: var(--mono);
-  letter-spacing: 0.02em;
+  font-family: var(--ui);
   cursor: pointer;
 }
 .av-notebook:hover {
@@ -387,20 +400,25 @@ body {
   padding: 9px 10px 10px;
   border-radius: 9px;
   color: inherit;
-  font-family: var(--mono);
+  font-family: var(--ui);
 }
 .av-item {
   /* the row's own fill, read by the hover actions' fade so they mask the title */
   --row-bg: var(--paper-2);
 }
 .av-item:hover {
-  --row-bg: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
+  --row-bg: color-mix(in oklab, var(--paper-2), var(--ink) 3.5%);
   background: var(--row-bg);
 }
 .av-item.is-active {
+  /* --paper, not --paper-3: base16 maps --paper-3 to base02 (the selection
+     slot), and --ink-mute is only pinned against paper and paper-2. */
   --row-bg: var(--paper);
   background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--rule-soft);
+}
+.av-item.is-active .av-item-title {
+  font-weight: 500;
 }
 .av-item-main {
   flex: 1;
@@ -410,10 +428,9 @@ body {
   min-width: 0;
 }
 .av-item-title {
-  font-family: var(--mono);
-  font-size: calc(15px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(14px * var(--ui-scale));
   font-weight: 400;
-  letter-spacing: -0.02em;
   color: var(--ink);
   display: flex;
   align-items: center;
@@ -440,8 +457,7 @@ body {
   color: var(--accent);
 }
 .av-item-meta {
-  font-size: calc(10.5px * var(--ui-scale));
-  letter-spacing: 0.02em;
+  font-size: calc(11.5px * var(--ui-scale));
   color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
@@ -508,11 +524,9 @@ body {
   align-items: center;
   gap: 5px;
   padding: 7px 8px 7px 6px;
-  margin-top: 3px;
   border-radius: 8px;
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
-  letter-spacing: -0.01em;
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink-soft);
   cursor: pointer;
   user-select: none;
@@ -540,7 +554,7 @@ body {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 500;
+  font-weight: 450;
 }
 /* the OPEN note's folder — "where am I", even when the note row is off screen */
 .av-grouphead.is-here .av-group-name {
@@ -565,10 +579,13 @@ body {
 }
 /* the hairline between the last group and the loose root notes */
 .av-divider {
+  /* The hairline is drawn inside a 15px box rather than spaced with margins:
+     the virtualized list measures each row's border box, so margins vanished
+     there and the hairline crossed the next row. */
   flex: none;
-  height: 1px;
-  margin: 8px 6px 6px;
-  background: var(--rule-soft);
+  height: 15px;
+  margin: 0 6px;
+  background: linear-gradient(var(--rule-soft), var(--rule-soft)) 0 8px / 100% 1px no-repeat;
 }
 /* drag-and-drop affordances: the nav tints while a note row is dragged over it
    ("anywhere not in a group = root"), the resolved group header gets a ring */
@@ -593,7 +610,7 @@ body {
   margin-right: calc(48px * var(--ui-scale));
 }
 .av-item.is-drop::after {
-  content: "new folder";
+  content: "New folder";
   position: absolute;
   right: 10px;
   top: 50%;
@@ -601,10 +618,8 @@ body {
   padding: 3px 7px;
   border-radius: 6px;
   background: color-mix(in oklab, var(--paper), var(--accent) 14%);
-  font-family: var(--mono);
-  font-size: calc(10px * var(--ui-scale));
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--ui);
+  font-size: calc(11px * var(--ui-scale));
   color: var(--accent);
   pointer-events: none;
 }
@@ -618,15 +633,14 @@ body {
    a pseudo-element at the list's end, so the row model's child-index mapping
    (scrollRowIntoView, the virtualizer) never sees an extra child. */
 .av-list.is-drag-nested::after {
-  content: "notebook root · drop here";
+  content: "Drop here to move to the notebook root";
   flex: none;
   margin: 6px 2px 2px;
   padding: 9px 10px;
   border: 1px dashed color-mix(in oklab, var(--accent), transparent 45%);
   border-radius: 8px;
-  font-family: var(--mono);
-  font-size: calc(10.5px * var(--ui-scale));
-  letter-spacing: 0.04em;
+  font-family: var(--ui);
+  font-size: calc(11.5px * var(--ui-scale));
   text-align: center;
   color: var(--ink-mute);
 }
@@ -667,12 +681,28 @@ body {
   cursor: pointer;
   padding: 7px 8px;
   border-radius: 8px;
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink-soft);
 }
 .av-config:hover {
   background: color-mix(in oklab, var(--paper-2), var(--ink) 5%);
+}
+/* New note: the sidebar's one filled button */
+.av-config.is-primary {
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.av-config.is-primary:hover {
+  background: color-mix(in oklab, var(--accent), var(--ink) 12%);
+}
+.av-config.is-primary .av-cfg-glyph {
+  color: inherit;
+}
+.av-sidefoot-row .av-config-icon {
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 .av-config.is-active {
   background: var(--paper);
@@ -760,9 +790,10 @@ body {
 .av-cm .tiptap h4,
 .av-cm .tiptap h5,
 .av-cm .tiptap h6 {
-  font-weight: 600;
-  color: var(--accent);
-  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.3;
+  font-optical-sizing: auto;
 }
 .av-cm .tiptap > h1 + *,
 .av-cm .tiptap > h2 + *,
@@ -770,10 +801,12 @@ body {
   margin-top: calc(var(--editor-size) * 0.3);
 }
 .av-cm .tiptap h1 {
-  font-size: 1.5em;
+  font-size: 1.6em;
+  letter-spacing: -0.02em;
 }
 .av-cm .tiptap h2 {
   font-size: 1.3em;
+  letter-spacing: -0.012em;
 }
 .av-cm .tiptap h3 {
   font-size: 1.15em;
@@ -830,7 +863,7 @@ body {
 }
 .av-cm .tiptap code,
 .av-cm .tiptap .av-fnref {
-  font-family: var(--mono);
+  font-family: var(--code);
   font-size: 0.85em;
   color: var(--ink-soft);
   background: color-mix(in oklab, var(--ink) 7%, transparent);
@@ -838,7 +871,7 @@ body {
   padding: 1px 4px;
 }
 .av-cm .tiptap pre {
-  font-family: var(--mono);
+  font-family: var(--code);
   font-size: calc(var(--editor-size) * 0.82);
   line-height: 1.6;
   background: color-mix(in oklab, var(--ink) 5%, transparent);
@@ -965,8 +998,8 @@ body {
   top: 5px;
   color: var(--ink-mute);
   font: inherit;
-  font-size: 0.85em;
-  letter-spacing: 0.06em;
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   background: transparent;
   border: 1px solid transparent;
   border-radius: 5px;
@@ -990,8 +1023,8 @@ body {
   position: absolute;
   right: 8px;
   top: 6px;
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-soft);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -1073,7 +1106,7 @@ body {
 .av-cm .tiptap .block-math-error,
 .av-cm .tiptap .inline-math-error {
   color: var(--danger);
-  font-family: var(--mono);
+  font-family: var(--code);
 }
 
 /* The floating panel shared by the math editor and the code-language picker
@@ -1086,7 +1119,7 @@ body {
   border-radius: 10px;
   box-shadow: var(--shadow);
   padding: 6px;
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
   color: var(--ink);
 }
 .av-mathpop {
@@ -1099,8 +1132,8 @@ body {
   width: 100%;
   box-sizing: border-box;
   resize: none;
-  font-family: var(--mono);
-  font-size: calc(13px * var(--ui-scale));
+  font-family: var(--code);
+  font-size: calc(13.5px * var(--ui-scale));
   line-height: 1.45;
   color: var(--ink);
   background: var(--paper-2);
@@ -1125,8 +1158,8 @@ body {
 }
 .av-mathpop-preview.is-empty,
 .av-mathpop-preview.is-error {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--code);
+  font-size: calc(12.5px * var(--ui-scale));
   text-align: left;
   white-space: pre-wrap;
 }
@@ -1144,11 +1177,11 @@ body {
 }
 .av-mathpop-hint {
   color: var(--ink-mute);
-  font-size: calc(11.5px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .av-mathpop-apply {
   font: inherit;
-  font-size: calc(12px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--accent-ink);
   background: var(--accent);
   border: none;
@@ -1191,8 +1224,8 @@ body {
   padding: 4px 9px;
   cursor: pointer;
   color: var(--ink);
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
 }
 .av-langpick-row.is-selected {
   background: color-mix(in oklab, var(--paper), var(--accent) 12%);
@@ -1251,7 +1284,7 @@ body {
   color: var(--danger);
 }
 .av-blockmenu-keys {
-  font-family: var(--mono);
+  font-family: var(--code);
   font-size: 0.85em;
   color: var(--ink-mute);
 }
@@ -1281,11 +1314,10 @@ body {
 .av-cm .tiptap .av-callout::before {
   content: attr(data-callout);
   display: block;
-  font-family: var(--mono);
+  font-family: var(--ui);
   font-size: 0.7em;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: capitalize;
   color: var(--callout, var(--accent));
   margin-bottom: 2px;
   user-select: none;
@@ -1323,7 +1355,7 @@ body {
   border-radius: 10px;
   box-shadow: var(--shadow);
   padding: 4px;
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
 }
 .av-slash-row {
   display: flex;
@@ -1347,7 +1379,7 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
 }
 .av-slash-hint {
-  font-family: var(--mono);
+  font-family: var(--code);
   font-size: 0.8em;
   color: var(--ink-mute);
 }
@@ -1372,8 +1404,8 @@ body {
   display: flex;
 }
 .av-tablebar-btn {
-  font-family: var(--mono);
-  font-size: calc(10.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(11.5px * var(--ui-scale));
   color: var(--ink-soft);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -1406,8 +1438,8 @@ body {
 }
 .av-selbar-btn {
   min-width: 26px;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   line-height: 1.5;
   color: var(--ink-soft);
   background: transparent;
@@ -1460,8 +1492,8 @@ body {
 .av-linkedit-input {
   box-sizing: border-box;
   width: 100%;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -1474,8 +1506,8 @@ body {
 }
 .av-linkedit-hint {
   margin-top: 5px;
-  font-family: var(--mono);
-  font-size: calc(10.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(11.5px * var(--ui-scale));
   color: var(--ink-mute);
 }
 
@@ -1484,7 +1516,7 @@ body {
 .av-grip {
   position: absolute;
   z-index: 5;
-  font-family: var(--mono);
+  font-family: var(--ui);
   font-size: 11px;
   letter-spacing: -0.12em;
   line-height: 1;
@@ -1519,13 +1551,13 @@ body {
   padding: 7px 14px;
   border-bottom: 1px solid var(--rule-soft);
   background: var(--paper-2);
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .av-find-input,
 .av-replace-input {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -1539,12 +1571,13 @@ body {
   border-color: var(--accent);
 }
 .av-find-count {
+  font-variant-numeric: tabular-nums;
   color: var(--ink-mute);
   min-width: 3.5em;
 }
 .av-find-btn {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-soft);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -1611,7 +1644,7 @@ body {
 /* Raw HTML blocks survive as opaque source chips (html-passthrough.ts) —
    shown as source, never executed. */
 .av-cm .tiptap .av-htmlblock {
-  font-family: var(--mono);
+  font-family: var(--code);
   font-size: calc(var(--editor-size) * 0.72);
   line-height: 1.6;
   color: var(--ink-mute);
@@ -1637,7 +1670,7 @@ body {
   outline: none;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--mono);
+  font-family: var(--code);
   font-size: calc(var(--editor-size) * 0.8);
   line-height: 1.8;
   padding: 32px 40px;
@@ -1662,9 +1695,8 @@ body {
   height: 30px;
   display: flex;
   align-items: stretch;
-  font-family: var(--mono);
-  font-size: calc(11.5px * var(--ui-scale));
-  letter-spacing: 0.03em;
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   background: var(--paper-2);
   border-top: 1px solid var(--rule-soft);
   color: var(--ink-soft);
@@ -1674,7 +1706,6 @@ body {
   align-items: center;
   padding: 0 13px;
   font-weight: 600;
-  letter-spacing: 0.12em;
   color: var(--ink-mute);
 }
 .av-mode.mode-insert,
@@ -1686,11 +1717,11 @@ body {
 }
 /* vim showcmd: the pending count/operator ("2d", "ci") beside the mode */
 .av-showcmd {
+  font-family: var(--code);
   display: flex;
   align-items: center;
   padding: 0 10px 0 0;
   color: var(--ink-soft);
-  letter-spacing: 0.08em;
 }
 .av-file {
   display: flex;
@@ -1726,6 +1757,7 @@ body {
   flex: 1;
 }
 .av-stat {
+  font-variant-numeric: tabular-nums;
   flex: none;
   white-space: nowrap;
   display: flex;
@@ -1750,32 +1782,24 @@ body {
   padding: 40px;
   text-align: center;
 }
-/* brand mark (logo tile) on the empty states — serif N + blinking plum caret */
+/* brand mark (logo tile) on the empty states: the pixel N + blinking plum cursor */
 .av-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   width: 64px;
   height: 64px;
   border-radius: 16px;
   background: var(--paper);
+  color: var(--ink);
   box-shadow:
     inset 0 0 0 1px var(--rule),
-    0 14px 32px -18px rgba(60, 30, 55, 0.35);
+    0 14px 32px -18px rgba(29, 26, 31, 0.3);
 }
-.av-mark .n {
-  font-family: var(--serif);
-  font-weight: 600;
-  font-size: 37px;
-  line-height: 1;
-  color: var(--ink);
+.av-mark svg {
+  display: block;
 }
 .av-mark .cur {
-  width: 8px;
-  height: 30px;
-  border-radius: 2px;
-  background: var(--accent);
   animation: av-blink 1.15s steps(1) infinite;
 }
 .av-empty-title {
@@ -1784,7 +1808,7 @@ body {
   color: var(--ink);
 }
 .av-empty-sub {
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
   color: var(--ink-mute);
   max-width: 360px;
   line-height: 1.6;
@@ -1807,8 +1831,8 @@ body {
   margin-top: 14px;
 }
 .av-emptybtn {
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   padding: 7px 14px;
   border-radius: 8px;
   border: 1px solid var(--rule);
@@ -1860,7 +1884,7 @@ body {
   background: color-mix(in oklab, var(--accent), transparent 93%);
   box-shadow:
     inset 0 0 0 1px var(--accent),
-    0 14px 32px -20px rgba(60, 30, 55, 0.3);
+    0 14px 32px -20px rgba(29, 26, 31, 0.26);
 }
 .ob-card-name {
   font-family: var(--serif);
@@ -1869,7 +1893,7 @@ body {
   color: var(--ink);
 }
 .ob-card-desc {
-  font-size: calc(12.5px * var(--ui-scale));
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink-mute);
   line-height: 1.55;
 }
@@ -1898,9 +1922,8 @@ body {
   width: max-content;
   max-width: min(560px, calc(100% - 32px));
   overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
-  letter-spacing: 0.03em;
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   background: var(--accent);
   color: var(--accent-ink);
   padding: 7px 14px;
@@ -1984,8 +2007,8 @@ body {
   cursor: pointer;
   padding: 6px 10px;
   border-radius: 6px;
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink);
 }
 /* the selected item wears the finder row's selection (.fnd-row.is-sel) */
@@ -2069,9 +2092,8 @@ body {
 }
 .set-head p {
   margin: 4px 0 0;
-  font-family: var(--mono);
-  font-size: calc(10.5px * var(--ui-scale));
-  letter-spacing: 0.01em;
+  font-family: var(--ui);
+  font-size: calc(11.5px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .set-x {
@@ -2095,11 +2117,9 @@ body {
   padding: 6px 20px 14px;
 }
 .set-sec {
-  font-family: var(--mono);
-  font-size: calc(10px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(11px * var(--ui-scale));
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--ink-mute);
   padding: 16px 0 8px;
 }
@@ -2118,8 +2138,8 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent), transparent 60%);
 }
 .set-rowlabel {
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink);
   display: flex;
   flex-direction: column;
@@ -2127,7 +2147,7 @@ body {
   white-space: nowrap;
 }
 .set-rowhint {
-  font-size: calc(10px * var(--ui-scale));
+  font-size: calc(11px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .set-rowctl {
@@ -2146,8 +2166,8 @@ body {
   align-items: center;
 }
 .set-pill {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   padding: 5px 11px;
   border-radius: 7px;
   border: 1px solid var(--rule);
@@ -2194,10 +2214,11 @@ body {
   color: var(--ink-soft);
 }
 .set-stepper span {
+  font-variant-numeric: tabular-nums;
   min-width: 56px;
   text-align: center;
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink);
 }
 .set-switch {
@@ -2230,8 +2251,8 @@ body {
 }
 .set-custom {
   width: 66px;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   padding: 5px 9px;
   border-radius: 7px;
   border: 1px solid var(--rule);
@@ -2251,8 +2272,8 @@ body {
   display: inline-flex;
 }
 .set-select {
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   padding: 6px 28px 6px 11px;
   border-radius: 8px;
   border: 1px solid var(--rule);
@@ -2277,11 +2298,11 @@ body {
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--ink-faint);
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
 }
 .set-note {
-  font-family: var(--mono);
-  font-size: calc(10.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(11.5px * var(--ui-scale));
   line-height: 1.6;
   color: var(--ink-mute);
   margin: 12px 0 4px;
@@ -2313,8 +2334,8 @@ body {
   border-top: 1px solid var(--rule-soft);
 }
 .set-editfile {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-soft);
   background: transparent;
   border: none;
@@ -2327,8 +2348,8 @@ body {
   color: var(--ink);
 }
 .set-updnote {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .set-update {
@@ -2339,8 +2360,8 @@ body {
   filter: brightness(1.05);
 }
 .set-done {
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   padding: 7px 18px;
   border-radius: 8px;
   border: none;
@@ -2386,17 +2407,16 @@ body {
   border-bottom: 1px solid var(--rule-soft);
 }
 .fnd-promptchar {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   font-weight: 600;
-  letter-spacing: 0.04em;
   color: var(--accent);
   flex: none;
 }
 .fnd-input {
   flex: 1;
   min-width: 0;
-  font-family: var(--mono);
+  font-family: var(--ui);
   font-size: calc(15px * var(--ui-scale));
   background: transparent;
   border: none;
@@ -2409,10 +2429,8 @@ body {
 }
 .fnd-grepmode {
   flex: none;
-  font-family: var(--mono);
-  font-size: calc(10px * var(--ui-scale));
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--ui);
+  font-size: calc(11px * var(--ui-scale));
   color: var(--accent);
   border: 1px solid var(--accent);
   border-radius: 6px;
@@ -2449,8 +2467,8 @@ body {
   gap: 4px;
 }
 .fnd-tab {
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   padding: 4px 10px;
   border-radius: 7px;
   border: 1px solid var(--rule);
@@ -2485,8 +2503,8 @@ body {
   padding: 6px 9px;
   border-radius: 7px;
   cursor: pointer;
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   white-space: nowrap;
   overflow: hidden;
   position: relative;
@@ -2533,10 +2551,9 @@ body {
 }
 .thm-colhead {
   flex: none;
-  font-family: var(--mono);
-  font-size: calc(9.5px * var(--ui-scale));
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--ui);
+  font-size: calc(10.5px * var(--ui-scale));
+  text-transform: capitalize;
   color: var(--ink-mute);
   padding: 9px 12px 5px;
 }
@@ -2557,7 +2574,7 @@ body {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .git-modified {
@@ -2570,11 +2587,11 @@ body {
   color: oklch(0.58 0.08 250);
 }
 .git-deleted {
-  color: oklch(0.56 0.13 26);
+  color: var(--danger);
 }
 .fnd-name {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 450;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -2582,7 +2599,7 @@ body {
 }
 .fnd-path {
   color: var(--ink-mute);
-  font-size: calc(11.5px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -2591,9 +2608,7 @@ body {
 .fnd-frec {
   flex: none;
   margin-left: auto;
-  font-size: calc(9px * var(--ui-scale));
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: calc(10px * var(--ui-scale));
   color: var(--ink-mute);
   border: 1px solid var(--rule);
   border-radius: 4px;
@@ -2604,7 +2619,7 @@ body {
   flex: none;
   margin-left: auto;
   color: var(--ink-mute);
-  font-size: calc(12px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .fnd-ex + .fnd-frec {
   margin-left: 0;
@@ -2624,7 +2639,7 @@ body {
   min-width: 0;
   display: flex;
   color: var(--ink-mute);
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
 }
 .fnd-locdir,
 .fnd-loctitle {
@@ -2651,8 +2666,8 @@ mark.fnd-hl {
   padding: 26px 14px;
   text-align: center;
   color: var(--ink-mute);
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
 }
 .fnd-preview {
   flex: 1;
@@ -2665,8 +2680,8 @@ mark.fnd-hl {
   flex: none;
   padding: 9px 16px;
   border-bottom: 1px solid var(--rule-soft);
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
@@ -2700,8 +2715,8 @@ mark.fnd-hl {
 .fnd-prevempty {
   padding: 26px;
   color: var(--ink-mute);
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
 }
 /* a search or preview that failed reads as a failure, not as "no matches" */
 .fnd-empty.is-error,
@@ -2721,8 +2736,8 @@ mark.fnd-hl {
   justify-content: space-between;
   padding: 0 14px;
   border-top: 1px solid var(--rule-soft);
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .fnd-hint b {
@@ -2762,16 +2777,14 @@ mark.fnd-hl {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-soft);
 }
 .nb-createlabel {
   flex: none;
   color: var(--ink-mute);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: calc(10px * var(--ui-scale));
+  font-size: calc(11px * var(--ui-scale));
 }
 .nb-createpath {
   flex: 1;
@@ -2782,8 +2795,8 @@ mark.fnd-hl {
 }
 .nb-change {
   flex: none;
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--accent);
   background: transparent;
   border: 1px solid var(--rule);
@@ -2800,8 +2813,8 @@ mark.fnd-hl {
   color: var(--ink-mute);
 }
 .nb-createhint {
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 /* the create form's clickable submit (Enter's pointer twin) */
@@ -2881,16 +2894,16 @@ html.tauri.macos .av-titlebar {
   height: calc(30px * var(--ui-scale));
   border-top: 1px solid var(--rule-soft);
   background: var(--paper-2);
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink);
 }
 .av-exbar-prompt {
   color: var(--ink-mute);
 }
 .av-exbar-input {
-  font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13px * var(--ui-scale));
   color: var(--ink);
   background: transparent;
   border: none;
@@ -2900,43 +2913,43 @@ html.tauri.macos .av-titlebar {
 
 /* ── legibility: bump the smallest UI fonts (settings panel, status, meta) ── */
 .set-head p {
-  font-size: calc(11.5px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .set-sec {
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
 }
 .set-rowlabel {
-  font-size: calc(13.5px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
 }
 .set-rowhint {
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
 }
 .set-pill {
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
 }
 .set-stepper span {
-  font-size: calc(13.5px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
 }
 .set-select {
-  font-size: calc(13.5px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
 }
 .set-custom {
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
 }
 .set-note {
-  font-size: calc(11.5px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .set-editfile,
 .set-updnote,
 .set-done {
-  font-size: calc(13.5px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
 }
 .av-status {
-  font-size: calc(12.5px * var(--ui-scale));
+  font-size: calc(13px * var(--ui-scale));
 }
 .av-item-meta,
 .av-brandsub {
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
 }
 /* legibility (cont.): the finder, command palette + sidebar hints were never
    bumped — raise them to the same readable floor, keeping tiers
@@ -2944,15 +2957,15 @@ html.tauri.macos .av-titlebar {
 .fnd-row,
 .fnd-empty,
 .fnd-prevempty {
-  font-size: calc(13.5px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
 }
 .fnd-promptchar {
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
 }
 .fnd-path,
 .pal-key,
 .pal-leader {
-  font-size: calc(12.5px * var(--ui-scale));
+  font-size: calc(13px * var(--ui-scale));
 }
 .fnd-tab,
 .fnd-foot,
@@ -2962,10 +2975,10 @@ html.tauri.macos .av-titlebar {
 .pal-head,
 .pal-hint,
 .pal-foot {
-  font-size: calc(12px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .fnd-grepmode {
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
 }
 
 /* ── command palette (leader / which-key) ── */
@@ -2999,10 +3012,8 @@ html.tauri.macos .av-titlebar {
   gap: 9px;
   padding: 13px 16px;
   border-bottom: 1px solid var(--rule-soft);
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .pal-leader {
@@ -3013,7 +3024,7 @@ html.tauri.macos .av-titlebar {
   border: 1px solid var(--rule);
   border-radius: 5px;
   color: var(--accent);
-  font-size: calc(12px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
 }
 .pal-list {
   display: flex;
@@ -3035,7 +3046,7 @@ html.tauri.macos .av-titlebar {
   cursor: pointer;
   padding: 9px 10px;
   border-radius: 9px;
-  font-family: var(--mono);
+  font-family: var(--ui);
   color: var(--ink);
 }
 /* hover and the Tab-focused row wear the finder row's selection (.fnd-row.is-sel),
@@ -3057,8 +3068,8 @@ html.tauri.macos .av-titlebar {
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--code);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-soft);
   background: var(--paper-2);
   border: 1px solid var(--rule);
@@ -3070,11 +3081,11 @@ html.tauri.macos .av-titlebar {
   border-color: color-mix(in oklab, var(--rule), var(--danger) 40%);
 }
 .pal-label {
-  font-size: calc(13.5px * var(--ui-scale));
+  font-size: calc(14px * var(--ui-scale));
 }
 .pal-hint {
   margin-left: auto;
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .pal-confirm {
@@ -3088,12 +3099,12 @@ html.tauri.macos .av-titlebar {
   color: var(--ink);
 }
 .pal-confirm .pal-keys {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .pal-confirm kbd {
-  font-family: var(--mono);
+  font-family: var(--code);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 0 5px;
@@ -3119,8 +3130,8 @@ html.tauri.macos .av-titlebar {
   gap: 16px;
   padding: 9px 16px;
   border-top: 1px solid var(--rule-soft);
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .pal-foot b {
@@ -3176,8 +3187,8 @@ html.tauri.macos .av-titlebar {
 }
 .cfm-msg {
   margin-top: 7px;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   line-height: 1.5;
   color: var(--ink-soft);
 }
@@ -3193,8 +3204,8 @@ html.tauri.macos .av-titlebar {
   border: 1px solid var(--rule);
   background: var(--paper-2);
   color: var(--ink-soft);
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   cursor: pointer;
 }
 .cfm-btn:hover {
@@ -3203,11 +3214,11 @@ html.tauri.macos .av-titlebar {
 }
 .cfm-btn.danger {
   border-color: color-mix(in oklab, var(--rule), var(--danger) 45%);
-  background: color-mix(in oklab, var(--paper-2), var(--danger) 10%);
+  background: color-mix(in oklab, var(--paper), var(--danger) 8%);
   color: var(--danger);
 }
 .cfm-btn.danger:hover {
-  background: color-mix(in oklab, var(--paper), var(--danger) 16%);
+  background: color-mix(in oklab, var(--paper), var(--danger) 12%);
 }
 .cfm-btn.primary {
   border-color: color-mix(in oklab, var(--rule), var(--accent) 45%);
@@ -3229,8 +3240,8 @@ html.tauri.macos .av-titlebar {
   border: 1px solid var(--rule);
   background: var(--paper-2);
   color: var(--ink);
-  font-family: var(--mono);
-  font-size: calc(13px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13.5px * var(--ui-scale));
   outline: none;
 }
 .cfm-input:focus {
@@ -3242,8 +3253,8 @@ html.tauri.macos .av-titlebar {
   width: min(680px, 100%);
 }
 .cheat-subhead {
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
   padding: 8px 18px 10px;
 }
@@ -3270,16 +3281,16 @@ html.tauri.macos .av-titlebar {
   border: none;
   background: transparent;
   color: var(--ink);
-  font-family: var(--mono);
-  font-size: calc(13px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(13.5px * var(--ui-scale));
   outline: none;
 }
 .cheat-search-input::placeholder {
   color: var(--ink-mute);
 }
 .cheat-empty {
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-mute);
   padding: 16px 6px;
   text-align: center;
@@ -3298,10 +3309,8 @@ html.tauri.macos .av-titlebar {
   margin-bottom: 10px;
 }
 .cheat-grouphead {
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--ui);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
   padding: 6px 4px 4px;
 }
@@ -3319,7 +3328,7 @@ html.tauri.macos .av-titlebar {
 }
 .cheat-ex {
   margin-left: 8px;
-  font-size: calc(11px * var(--ui-scale));
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .cheat-title {
@@ -3328,20 +3337,26 @@ html.tauri.macos .av-titlebar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--mono);
+  font-family: var(--ui);
   font-size: calc(14px * var(--ui-scale));
   color: var(--ink);
 }
 .cheat-key {
   flex: none;
-  font-family: var(--mono);
-  font-size: calc(12px * var(--ui-scale));
+  font-family: var(--code);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-soft);
   background: var(--paper-2);
   border: 1px solid var(--rule);
   border-radius: 6px;
   box-shadow: 0 1px 0 var(--rule);
   padding: 1px 7px;
+}
+/* words, not keys: "Press keys…", "Add shortcut" */
+.cheat-key.is-recording,
+.cheat-key.is-unbound,
+.cheat-key.is-none {
+  font-family: var(--ui);
 }
 .cheat-key.is-recording {
   color: var(--accent);
@@ -3363,7 +3378,7 @@ html.tauri.macos .av-titlebar {
   border: 0;
   color: var(--ink-mute);
   cursor: pointer;
-  font-size: calc(13px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
   line-height: 1;
   padding: 0 2px;
 }
@@ -3376,8 +3391,8 @@ html.tauri.macos .av-titlebar {
   align-items: center;
   gap: 8px 14px;
   padding: 2px 8px 8px 10px;
-  font-family: var(--mono);
-  font-size: calc(11.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--accent);
 }
 .cheat-cbtn {
@@ -3414,14 +3429,14 @@ html.tauri.macos .av-titlebar {
 /* empty-state keyboard hint */
 .av-empty-keys {
   margin-top: 14px;
-  font-family: var(--mono);
-  font-size: calc(11.5px * var(--ui-scale));
+  font-family: var(--ui);
+  font-size: calc(12.5px * var(--ui-scale));
   color: var(--ink-mute);
 }
 .av-empty-keys kbd,
 .ob kbd {
-  font-family: var(--mono);
-  font-size: calc(11px * var(--ui-scale));
+  font-family: var(--code);
+  font-size: calc(12px * var(--ui-scale));
   color: var(--ink-soft);
   background: var(--paper-2);
   border: 1px solid var(--rule);

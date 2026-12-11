@@ -102,8 +102,7 @@ export const THEME_VARS = [
   "--danger",
   // Deliberately NOT set for base16: --sel/--active-line/--desk-a/--desk-b derive
   // from --paper/--accent in the [data-theme] blocks; --shadow/--win-border inherit
-  // the mode default; --accent-base is a builtins-only input to the block's --accent
-  // definition, which the inline --accent above already shadows.
+  // the mode default.
 ] as const;
 
 // Guard thresholds. base16 schemes are authored for SYNTAX, not UI, so a couple of
@@ -185,8 +184,9 @@ export function readableSoft(
   const floor = Math.max(MUTE_MIN, minContrast(mute, surfaces)) * SOFT_OVER_MUTE;
   return deepenUntil(base04, base05, surfaces, floor);
 }
-/** The builtins' --ink-soft reads about 1.16 times the contrast of --ink-mute
- *  (6.31 vs 5.42 on light paper); base16 secondary ink keeps that step. */
+/** base16 secondary ink (--ink-soft) reads at least 1.15 times the contrast of
+ *  --ink-mute, so the hierarchy holds. The builtins step further (9.81 vs 6.70
+ *  on light paper); this is the floor, tuned on the original palette. */
 export const SOFT_OVER_MUTE = 1.15;
 
 /** The worst contrast of `fg` across `surfaces`. */
@@ -300,14 +300,14 @@ const BUILTIN: Theme[] = [
     label: "Noteside Light",
     mode: "light",
     kind: "builtin",
-    preview: ["oklch(0.971 0.011 79)", "oklch(0.315 0.022 53)", "oklch(0.565 0.095 350)"],
+    preview: ["#f8f7f5", "#1d1a1f", "#8b2f6a"],
   },
   {
     id: "noteside-dark",
     label: "Noteside Dark",
     mode: "dark",
     kind: "builtin",
-    preview: ["oklch(0.232 0.012 58)", "oklch(0.892 0.016 78)", "oklch(0.66 0.09 350)"],
+    preview: ["#17141a", "#efeaf1", "#e48fc3"],
   },
 ];
 

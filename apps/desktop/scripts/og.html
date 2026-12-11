@@ -1,18 +1,19 @@
 <!doctype html>
 <!--
-  Branded Open Graph card (1200×630) for Noteside, rendered with the real
-  Newsreader + IBM Plex Mono fonts via headless Chrome — the same pipeline as
-  mark.html. Two variants via the query string: ?variant=landing (default) | docs.
+  Open Graph card for Noteside, 1200×630 and opaque. Two variants, chosen with
+  the query string: ?variant=landing is the default on a paper ground, and
+  ?variant=docs is on an ink ground.
 
-  Render (be online — fonts load from Google Fonts; background is baked opaque):
+  Fonts: Geist and Newsreader load from Google Fonts, so be online. The mark is inline SVG, the 32-unit pixel-grid master.
+
+  Render with `pnpm og:build` from the repo root, or by hand:
     CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     "$CHROME" --headless=new --disable-gpu --hide-scrollbars \
       --force-device-scale-factor=1 --window-size=1200,630 \
-      --virtual-time-budget=8000 --default-background-color=fff9f5ed \
+      --virtual-time-budget=8000 \
       --screenshot=apps/landing/public/og.png \
       'file://ABS/apps/desktop/scripts/og.html?variant=landing'
     "$CHROME" … --screenshot=apps/docs/public/og.png 'file://ABS/apps/desktop/scripts/og.html?variant=docs'
-  (or run `pnpm og:build` from the repo root)
 -->
 <html>
   <head>
@@ -20,137 +21,137 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Newsreader:opsz,wght@6..72,500&display=block"
       rel="stylesheet"
     />
     <style>
       :root {
-        --paper: #f9f5ed;
-        --ink: #3b2f27;
-        --ink-soft: #6b5d52;
-        --plum: #a05e7e;
-        --rule: #e0d8ce;
+        --paper: #f8f7f5;
+        --ink: #1d1a1f;
+        --ink-soft: #433d48;
+        --ink-mute: #5c5561;
+        --rule: #d6d1cc;
+        --accent: #8b2f6a;
         --serif: "Newsreader", Georgia, serif;
-        --mono: "IBM Plex Mono", ui-monospace, monospace;
+        --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      :root.docs {
+        --paper: #1d1a1f;
+        --ink: #efeaf1;
+        --ink-soft: #cbc3cf;
+        --ink-mute: #a79eac;
+        --rule: #3b3441;
+        --accent: #e48fc3;
       }
       html,
       body {
         margin: 0;
+        background: var(--paper);
       }
       .og {
         width: 1200px;
         height: 630px;
         box-sizing: border-box;
-        background: var(--paper);
-        padding: 96px;
+        padding: 72px 88px 64px;
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 34px;
-        position: relative;
-        overflow: hidden;
-      }
-      .og::after {
-        content: "";
-        position: absolute;
-        inset: 26px;
-        border: 1px solid var(--rule);
-        border-radius: 22px;
-        pointer-events: none;
-      }
-      .eyebrow {
-        margin: 0;
-        font-family: var(--mono);
-        font-size: 22px;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        color: var(--plum);
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-optical-sizing: auto;
       }
       .lockup {
         display: flex;
         align-items: center;
-        gap: 30px;
+        gap: 14px;
       }
-      .mark {
-        flex: none;
-        width: 128px;
-        height: 128px;
-        border-radius: 24%;
-        background: var(--paper);
-        box-shadow: inset 0 0 0 2px var(--rule);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 9px;
-      }
-      .mark .n {
-        font-family: var(--serif);
-        font-weight: 600;
-        font-size: 74px;
-        line-height: 1;
+      .lockup svg {
+        display: block;
         color: var(--ink);
-      }
-      .mark .cur {
-        width: 13px;
-        height: 54px;
-        border-radius: 3px;
-        background: var(--plum);
       }
       .word {
-        display: inline-flex;
-        align-items: center;
         font-family: var(--serif);
-        font-weight: 600;
-        font-size: 100px;
-        letter-spacing: -0.02em;
-        line-height: 1;
-        color: var(--ink);
-      }
-      .word .bcur {
-        display: inline-block;
-        width: 0.4em;
-        height: 0.74em;
-        margin-left: 0.14em;
-        border-radius: 0.05em;
-        background: var(--plum);
-        transform: translateY(0.04em);
-      }
-      .tagline {
-        margin: 0;
-        max-width: 20ch;
-        font-family: var(--serif);
+        font-optical-sizing: auto;
+        font-weight: 500;
         font-size: 44px;
-        line-height: 1.22;
+        letter-spacing: -0.025em;
+        line-height: 1;
+      }
+      .body {
+        margin-top: auto;
+      }
+      .label {
+        margin: 0 0 18px;
+        font-size: 24px;
+        font-weight: 560;
+        color: var(--accent);
+      }
+      h1 {
+        margin: 0;
+        max-width: 17ch;
+        font-family: var(--serif);
+        font-optical-sizing: auto;
+        font-weight: 500;
+        font-size: 76px;
+        letter-spacing: -0.025em;
+        line-height: 1.04;
+      }
+      .sub {
+        margin: 26px 0 0;
+        max-width: 40ch;
+        font-size: 28px;
+        line-height: 1.45;
         color: var(--ink-soft);
       }
       .foot {
-        position: absolute;
-        left: 96px;
-        bottom: 78px;
-        font-family: var(--mono);
+        margin-top: auto;
+        padding-top: 22px;
+        border-top: 1px solid var(--rule);
+        display: flex;
+        justify-content: space-between;
         font-size: 22px;
-        color: var(--ink-soft);
+        color: var(--ink-mute);
       }
     </style>
   </head>
   <body>
     <div class="og">
-      <p class="eyebrow" id="eyebrow">Fast, minimalist notes</p>
       <div class="lockup">
-        <span class="mark"><span class="n">N</span><span class="cur"></span></span>
-        <span class="word">Noteside<span class="bcur"></span></span>
+        <svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true">
+          <g transform="translate(1 0)">
+            <path
+              fill="currentColor"
+              d="M2 6h4v2h-4z M4 6H10L20 26H14Z M4 6h2v20h-2z M2 24h6v2h-6z M18 6h2v20h-2z M16 6h6v2h-6z M4 21.5Q4 24 2 24L4 24Z M6 21.5Q6 24 8 24L6 24Z M4 10.5Q4 8 2 8L4 8Z M18 10.5Q18 8 16 8L18 8Z M20 10.5Q20 8 22 8L20 8Z"
+            />
+            <rect x="24" y="10" width="4" height="16" rx="1" fill="var(--accent)" />
+          </g>
+        </svg>
+        <span class="word">Noteside</span>
       </div>
-      <p class="tagline" id="tagline">
-        Offline notes in plain Markdown. Mouse or keyboard, your call.
-      </p>
-      <div class="foot" id="foot">noteside.app</div>
+      <div class="body">
+        <p class="label" id="label" hidden></p>
+        <h1 id="headline">A quiet page that keeps up with your hands.</h1>
+        <p class="sub" id="sub">
+          An offline notes app over plain Markdown files. Every command works with the mouse and
+          with the keyboard.
+        </p>
+      </div>
+      <div class="foot">
+        <span id="url">noteside.app</span>
+        <span>Free and open source · macOS, Windows, Linux</span>
+      </div>
     </div>
     <script>
       var v = new URLSearchParams(location.search).get("variant") || "landing";
       if (v === "docs") {
-        document.getElementById("eyebrow").textContent = "Documentation";
-        document.getElementById("tagline").textContent = "Guides, keybindings, and configuration.";
-        document.getElementById("foot").textContent = "docs.noteside.app";
+        document.documentElement.classList.add("docs");
+        var label = document.getElementById("label");
+        label.textContent = "Documentation";
+        label.hidden = false;
+        document.getElementById("headline").textContent = "Guides, shortcuts and settings.";
+        document.getElementById("sub").textContent =
+          "Install Noteside, sort notes into folders, and set up themes and key bindings.";
+        document.getElementById("url").textContent = "docs.noteside.app";
       }
     </script>
   </body>

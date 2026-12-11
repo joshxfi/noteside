@@ -10,14 +10,9 @@ leader key never drift apart. Prefer the mouse? Everything here is also clickabl
 the `⌘⇧P` command palette has a titlebar button and lists it all.
 
 <Callout title="Three places to search">
-  These are easy to mix up:
-
-- `⌘P` **finds files & content** across the notebook (fuzzy)
-- `⌘⇧F` **searches note contents** (grep, with a preview pane)
-- `⌘F` **finds in the current note** (toggles the in-note search bar)
-
-See [Search](/search) for the difference.
-
+  These are easy to mix up. `⌘P` finds files and content across the notebook, with fuzzy matching.
+  `⌘⇧F` searches note contents, with a preview pane. `⌘F` finds text in the current note. See
+  [Search](/search) for the difference.
 </Callout>
 
 ## Conventional chords
@@ -84,53 +79,74 @@ the everyday edit grammar, meaning operators, motions, text objects, and `.`, wi
 straight into the block editor. Turn it on with `set vim = on` in `~/.notesiderc`, or in
 Settings → Keys.
 
-**Modes.** Normal, insert, and visual. `v` is charwise, `V` linewise; in visual mode `o`
+### Modes
+
+Normal, insert, and visual. `v` is charwise, `V` linewise; in visual mode `o`
 swaps the ends, `v`/`V` switch flavor, and the same key (or `Esc`) leaves. Selecting text
 with the mouse drops you into visual mode too. The cursor sits _on_ a character in normal
 mode, the way vim's does: `$` lands on the last one, `l` stops there, and `Esc` from
 insert steps back onto what you just typed.
 
-**Motions.** `h j k l w b e 0 ^ $ gg G { } %`, all count-aware (`3w`, `5j`). `f t F T`
+### Motions
+
+`h j k l w b e 0 ^ $ gg G { } %`, all count-aware (`3w`, `5j`). `f t F T`
 jump to a character on the line; `;` and `,` repeat that jump forward and backward. `5G`
 (or `:5`) goes to the 5th top-level block. `Enter` and `Backspace` move like `j` and `h`.
 `zz` / `zt` / `zb` scroll the cursor line to the middle / top / bottom. `Ctrl-d` /
 `Ctrl-u` scroll half a page and `Ctrl-f` / `Ctrl-b` a full one, **macOS only**, since
 everywhere else Ctrl is the chord modifier.
 
-**Operators.** `d` delete, `c` change, `y` yank, `>` / `<` shift. Each takes any motion
+### Operators
+
+`d` delete, `c` change, `y` yank, `>` / `<` shift. Each takes any motion
 or text object, with counts on either side (`2d3w` is six words). Doubling an operator
 makes it linewise: `dd cc yy >> <<`. The shorthands are there too: `D` `C` `S` `Y` `s`
 `x` `X`. `cw` changes to the end of the word without eating the blank after it, exactly
 as vim does.
 
-**Text objects.** `iw` / `aw` (word), `ip` (the block), `i"` `i'` `` i` `` (quotes), and
+### Text objects
+
+`iw` / `aw` (word), `ip` (the block), `i"` `i'` `` i` `` (quotes), and
 `i(` `i[` `i{` `i<` (bracket pairs, where `ib` / `iB` and the closing brackets work as
 aliases). `a` instead of `i` includes the delimiters. So `ciw`, `di"`, `da(`, `yi{`.
 
-**Edits.** `p` / `P` paste, `r` replaces a character, `~` toggles case, `J` joins lines,
+### Edits
+
+`p` / `P` paste, `r` replaces a character, `~` toggles case, `J` joins lines,
 `u` / `Ctrl-r` undo and redo, `.` repeats the last change, including the text you typed
 after a `cw` or an `o`. Everything shares one unnamed register. **An insert session is
 one undo step**: `cw` + typing + `Esc`, then `u`, brings the whole word back.
 
-**Visual.** `d`/`x`, `c`/`s`, `y`, `p` (replace the selection), `>` / `<`, `~` `u` `U`
+### Visual mode
+
+`d`/`x`, `c`/`s`, `y`, `p` (replace the selection), `>` / `<`, `~` `u` `U`
 (toggle / lower / upper), `J`, and `iw`/`i(`/… to grow the selection to an object.
 
-**The line-unit rule.** Linewise commands act on what the line _is_: `dd` deletes a
+### The line-unit rule
+
+Linewise commands act on what the line _is_: `dd` deletes a
 heading, a list item, a table row, a source line inside a code block, or a paragraph inside
 a quote. `o` / `O` open a sibling item in a list (an empty item included) and a new
 **row** in a table. `>>` / `<<` nest and unnest list items and indent code lines by
 `tab-width`; `Tab` / `⇧Tab` in normal mode do the same.
 
-**Search.** `/` opens the same find bar as `⌘F`; `n` / `N` step through matches, `*` /
+### Search
+
+`/` opens the same find bar as `⌘F`; `n` / `N` step through matches, `*` /
 `#` search the word under the cursor, and `:noh` clears the highlights.
 
-**The rest.** `:` opens the ex bar, `<Space>` the leader palette, and `gx` follows the
+### Everything else
+
+`:` opens the ex bar, `<Space>` the leader palette, and `gx` follows the
 link under the cursor. `Ctrl-[` works as `Esc`. The status bar echoes a pending count or
 operator (`2d`, `ci`) while you type a command.
 
-**Leaving insert mode.** `imap jj <Esc>` in `~/.notesiderc` (or the "Exit insert mode with"
-field in Settings → Keys, shown while vim mode is on) drops you back to normal mode when you type `jj`, removing the
-keys as you go. This is the one mapping directive that actually applies.
+### Leaving insert mode
+
+`imap jj <Esc>` in `~/.notesiderc` drops you back to normal mode when you type `jj`,
+removing the keys as you go. The "Exit insert mode with" field in Settings → Keys, shown
+while vim mode is on, sets the same thing. This is the one mapping directive that
+applies.
 
 ### Not in the subset
 
@@ -146,7 +162,7 @@ the toast.
 
 The `:` bar exact-matches the names below and runs the same command the chord would.
 
-**Note**
+#### Note
 
 | Command             | Does                                         |
 | ------------------- | -------------------------------------------- |
@@ -163,7 +179,7 @@ The `:` bar exact-matches the names below and runs the same command the chord wo
 | `:follow`           | Open the URL under the cursor                |
 | `:N`                | Jump to the Nth top-level block (e.g. `:42`) |
 
-**Folders**
+#### Folders
 
 | Command                   | Does                                               |
 | ------------------------- | -------------------------------------------------- |
@@ -178,7 +194,7 @@ The `:` bar exact-matches the names below and runs the same command the chord wo
 The folder commands act on the **open note's** folder. Empty folders are managed from
 their header in the sidebar; see [Folders](/folders).
 
-**Tables**
+#### Tables
 
 | Command   | Does               |
 | --------- | ------------------ |
@@ -189,7 +205,7 @@ their header in the sidebar; see [Folders](/folders).
 
 These need the cursor inside a table; the floating table toolbar runs the same four.
 
-**App**
+#### App
 
 | Command                         | Does                                          |
 | ------------------------------- | --------------------------------------------- |
@@ -205,7 +221,7 @@ These need the cursor inside a table; the floating table toolbar runs the same f
 | `:config`                       | Edit `~/.notesiderc`                          |
 | `:help`                         | Keyboard shortcuts                            |
 
-### The sidebar from the keyboard
+## The sidebar from the keyboard
 
 `⌘⇧E` (or `:sidebar`) moves focus to the note list. `↑`/`↓`, `Home`/`End` and
 `PageUp`/`PageDown` move; `Enter` opens a note and returns to the editor, while `Space`
@@ -277,4 +293,4 @@ the editor never drift.
 
 A few keys belong to the editor rather than the command table: `Tab` in tables and
 lists, the `/` slash menu, and opening links (`⌘`-click, `gx`, `⌥↵`). See
-[The editor](/editor).
+[Editor](/editor).

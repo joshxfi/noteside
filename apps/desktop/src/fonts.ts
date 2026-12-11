@@ -1,19 +1,30 @@
-// Locally-bundled fonts (offline-first). Covers every family selectable in
-// Settings so font choices work with no network (no Google Fonts request on
-// launch); weights match the design's usage (Geist Mono gets 400/500/600 — it's
-// the interface font + a selectable editor mono). Instead of @fontsource's per-weight
-// CSS side-effect imports (which ship every unicode subset in woff2 AND woff —
-// ~1.75 MB of assets, half of it dead weight), we import each subset's woff2
-// only and author the @font-face rules ourselves: WKWebView always picks woff2,
-// so the .woff copies were never used. Every subset a family ships (latin,
-// latin-ext, cyrillic, cyrillic-ext, greek, vietnamese, Geist Mono's symbols2 —
-// varies per family) is
-// kept so non-latin notes still render in the bundled fonts. Family names,
-// weights/styles, font-display, and unicode-ranges are copied verbatim from
-// @fontsource so typography (and the CSS var font stacks) render identically.
+// Locally-bundled fonts (offline-first). Covers the interface face (Geist) and
+// every family selectable as the editor font in Settings, so font choices work
+// with no network (no Google Fonts request on launch). All are @fontsource
+// files (Geist from its variable package): instead of its
+// per-weight CSS side-effect imports (which ship every unicode subset in woff2
+// AND woff — ~1.75 MB of assets, half of it dead weight), we import each
+// subset's woff2 only and author the @font-face rules ourselves: WKWebView always
+// picks woff2, so the .woff copies were never used. Every subset a family ships
+// (latin, latin-ext, cyrillic, cyrillic-ext, greek, vietnamese, Geist Mono's
+// symbols2 — varies per family) is kept so non-latin notes still render in the
+// bundled fonts. Family names, weights/styles, font-display, and unicode-ranges
+// are copied verbatim from @fontsource so typography (and the CSS var font
+// stacks) render identically. The mono families are editor-font choices only;
+// code and keycaps use the system mono (the `--code` CSS var).
 // Imported for side effects: the rules are injected into <head> synchronously
 // at module eval, before first render.
 
+import geistCyrillicExtNormal from "@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2";
+import geistCyrillicExtItalic from "@fontsource-variable/geist/files/geist-cyrillic-ext-wght-italic.woff2";
+import geistCyrillicNormal from "@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2";
+import geistCyrillicItalic from "@fontsource-variable/geist/files/geist-cyrillic-wght-italic.woff2";
+import geistVietnameseNormal from "@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2";
+import geistVietnameseItalic from "@fontsource-variable/geist/files/geist-vietnamese-wght-italic.woff2";
+import geistLatinExtNormal from "@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2";
+import geistLatinExtItalic from "@fontsource-variable/geist/files/geist-latin-ext-wght-italic.woff2";
+import geistLatinNormal from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2";
+import geistLatinItalic from "@fontsource-variable/geist/files/geist-latin-wght-italic.woff2";
 import geistMonoCyrillic400 from "@fontsource/geist-mono/files/geist-mono-cyrillic-400-normal.woff2";
 import geistMonoCyrillic500 from "@fontsource/geist-mono/files/geist-mono-cyrillic-500-normal.woff2";
 import geistMonoCyrillic600 from "@fontsource/geist-mono/files/geist-mono-cyrillic-600-normal.woff2";
@@ -132,13 +143,48 @@ function face(
 }`;
 }
 
+// Geist (the interface face): one variable file per subset covering every
+// weight, from @fontsource-variable/geist. Its unicode-ranges differ slightly
+// from the static families below, so they are copied verbatim here.
+const GEIST_CYRILLIC_EXT = "U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F";
+const GEIST_CYRILLIC = "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116";
+const GEIST_VIETNAMESE =
+  "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB";
+const GEIST_LATIN_EXT =
+  "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF";
+const GEIST_LATIN =
+  "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
+
+function geistFace(style: "normal" | "italic", range: string, url: string): string {
+  return `@font-face {
+  font-family: "Geist";
+  font-style: ${style};
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(${url}) format("woff2");
+  unicode-range: ${range};
+}`;
+}
+const geist = [
+  geistFace("normal", GEIST_CYRILLIC_EXT, geistCyrillicExtNormal),
+  geistFace("normal", GEIST_CYRILLIC, geistCyrillicNormal),
+  geistFace("normal", GEIST_VIETNAMESE, geistVietnameseNormal),
+  geistFace("normal", GEIST_LATIN_EXT, geistLatinExtNormal),
+  geistFace("normal", GEIST_LATIN, geistLatinNormal),
+  geistFace("italic", GEIST_CYRILLIC_EXT, geistCyrillicExtItalic),
+  geistFace("italic", GEIST_CYRILLIC, geistCyrillicItalic),
+  geistFace("italic", GEIST_VIETNAMESE, geistVietnameseItalic),
+  geistFace("italic", GEIST_LATIN_EXT, geistLatinExtItalic),
+  geistFace("italic", GEIST_LATIN, geistLatinItalic),
+];
+
 // Per face, rules follow the @fontsource CSS order: cyrillic-ext, cyrillic,
 // (symbols2,) greek, vietnamese, latin-ext, latin. Subsets vary per family —
 // Newsreader ships no cyrillic/greek; only JetBrains Mono ships greek; only
 // Geist Mono ships symbols2.
 const css = [
-  // Geist Mono — the interface font + a selectable editor mono (subset order
-  // per @fontsource).
+  ...geist,
+  // Geist Mono — a selectable editor mono (subset order per @fontsource).
   face("Geist Mono", "normal", 400, CYRILLIC_EXT, geistMonoCyrillicExt400),
   face("Geist Mono", "normal", 400, CYRILLIC, geistMonoCyrillic400),
   face("Geist Mono", "normal", 400, SYMBOLS2, geistMonoSymbols400),
