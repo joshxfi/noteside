@@ -2892,7 +2892,9 @@ export function App() {
           >
             <IconSquareChevronRight size={15} aria-hidden="true" />
           </button>
-          {status === "ready" && (
+          {status === "ready" && !navOpen && (
+            // The sidebar footer's New note button covers this while the
+            // sidebar is open, so + appears only when it's collapsed.
             <button
               className="av-iconbtn"
               onClick={onNewNote}

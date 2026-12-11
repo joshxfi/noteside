@@ -5,10 +5,13 @@ import { boot, expect, test } from "./fixtures";
 // and × dismissal, hover-moves-selection, click-commit, status-bar actions,
 // clickable empty state, toast dismissal, and plain-click table links.
 test.describe("pointer ergonomics", () => {
-  test("titlebar: + creates a note", async ({ page }) => {
+  test("titlebar: + shows with the sidebar collapsed and creates a note", async ({ page }) => {
     await boot(page);
     const before = await page.locator(".av-item").count();
-    await page.locator(".av-titlebar").getByRole("button", { name: "new note" }).click();
+    const plus = page.locator(".av-titlebar").getByRole("button", { name: "new note" });
+    await expect(plus).toHaveCount(0); // the sidebar's New note covers it
+    await page.locator(".av-titlebar").getByRole("button", { name: "toggle sidebar" }).click();
+    await plus.click();
     await expect(page.locator(".av-item")).toHaveCount(before + 1);
     await expect(page.locator(".av-item.is-active")).toContainText("Untitled");
   });
